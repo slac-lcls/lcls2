@@ -6,7 +6,7 @@
 
 ## Results
 
-All rates are aggregate events/s, medians of three primary runs. Acceptance, bridge and anchor cases are excluded from these medians. All **159 executions** passed their case audits: 39 in Stage 1, 72 in Stage 2 and 48 in Stage 3. All 12 measurement allocations and their steps completed with exit 0:0. No additional benchmarks were run for closeout.
+All rates are aggregate events/s, medians of three primary runs. Acceptance, bridge and anchor cases are excluded from these medians. All **159 Perlmutter executions** passed their case audits: 39 in Stage 1, 72 in Stage 2 and 48 in Stage 3. All 12 measurement allocations and their steps completed with exit 0:0. No additional benchmarks were run for closeout.
 
 ### Stage 1: reproduce the historical single-node campaign
 
@@ -36,7 +36,7 @@ Positive paired time change means slower: `100*(median(C_seconds/P_seconds)-1)` 
 
 ### Stage 3: 100k events/node, four BDs and four GPUs/node
 
-Candidate C only; batch 200; one Smd0 and one EB globally. Total events were 100k/200k/400k, with 6/10/18 MPI ranks.
+Perlmutter candidate C only; batch 200; one Smd0 and one EB globally. Total events were 100k/200k/400k, with 6/10/18 MPI ranks. Aggregate rates below are events/s.
 
 | Stage | 1 node | 2 nodes | 4 nodes | 2-node efficiency | 4-node efficiency |
 |---|---:|---:|---:|---:|---:|
@@ -49,13 +49,41 @@ Efficiency is `R(N)/(N*R(1))`. Stage 3 time CV was below 0.7% in every cell; max
 
 Actual runtime records verified **four BDs and four distinct GPUs on every node**, seven nonoverlapping physical cores/BD, and nonzero work on every BD, in all 32 two-/four-node cases. Smd0/EB occupied separate three-core sets on the first node. Full-run node event counts ranged 97.8k–102.2k at two nodes and 94.4k–103.2k at four nodes. There is no evidence of BDs accidentally concentrated on one node.
 
+#### SDF comparison: same Stage 3 workload
+
+The SDF campaign ran on **Ampere compute nodes, coordinated from sdfiana**. Both sites used PR331, prjdatpsana run 4, S/E/EC/ECC, **four BDs/four GPUs per node (one BD/GPU)**, batch 200, 100k events/node, three primary repeats and one global Smd0/EB. SDF did not repeat the one-BD/one-GPU cases from Stages 1/2.
+
+**Node efficiency comparison.** Each site is normalized to its own one-node median: `100 * R(N)/(N * R(1))`; one-node efficiency is 100% by definition. These are weak-scaling efficiencies with increasing total work, not fixed-work speedups.
+
+| Mode | Perlmutter, 2 nodes | SDF, 2 nodes | Perlmutter, 4 nodes | SDF, 4 nodes |
+|---|---:|---:|---:|---:|
+| S | 69.23% | 87.93% | 53.19% | 81.85% |
+| E | 68.56% | 87.21% | 53.19% | 80.34% |
+| EC | 71.07% | 87.89% | 54.97% | 85.13% |
+| ECC | 71.29% | 93.73% | 54.96% | 88.62% |
+
+SDF aggregate throughput (events/s, medians of three primary repeats):
+
+| Mode | 1 node | 2 nodes | 4 nodes |
+|---|---:|---:|---:|
+| S | 1978.82 | 3480.03 | 6478.51 |
+| E | 1978.49 | 3450.90 | 6358.34 |
+| EC | 1882.07 | 3308.24 | 6408.95 |
+| ECC | 1774.92 | 3327.26 | 6291.64 |
+
+**SDF reached 80–89% four-node efficiency versus 53–55% on Perlmutter.** SDF used shared WekaFS; Perlmutter used Lustre. Hardware, compiler/runtime and shared-storage conditions differ, so this comparison does not isolate the cause of the performance difference.
+
+All 48 SDF cases and 112 client-cache gates passed, with maximum timing CV 2.66% and absolute anchor drift 3.01%. Loops lasted about 49–65 seconds; backend caches were uncontrolled, numerical acceptance was sampled, and no steady-state plateau is established. Jobs 47288926/47313914/47358696 completed 0:0. See the [SDF source report](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-results.md), [sample rows](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-runs.csv), [summary](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-summary.json) and [comparison check](../../../../../../notes/archives/io-decoupling-followup-20261128/stage3-comparison-validation.json).
+
+#### Original Perlmutter allocation record
+
 | Group | Job(s) | Elapsed |
 |---|---|---|
 | Stage 1 repeats | 61901036, 61902144, 61903166 | 31m37s, 30m37s, 35m18s |
 | Stage 2 paired allocations | 61907442, 61907941, 61908317, 61908615, 61909393, 61910183 | 38m44s, 22m57s, 23m12s, 40m56s, 43m16s, 27m51s |
 | Stage 3, 1 / 2 / 4 nodes | 61945080 / 61946856 / 61949106 | 53m03s / 54m10s / 55m17s |
 
-## Conditions and limits
+## Conditions and limits: original Perlmutter campaign
 
 S reads/stages the seed; E expands to 32 uint16 panels; EC adds offset-enabled FP32 calibration; ECC accumulates a distributed FP32 cube. No cube export or global cube reduction was timed. The maximum-rank processing interval includes delivery, drain, final synchronization and in-loop safety/memory checks; setup/JIT/constants, cache conditioning and post-loop checks are separate. Device integration and ECC numerical acceptance ran before primary timings. Stage 2/3 numerical checks sampled pixels, panels, events and bins; they were not exhaustive comparisons of all timed pixels.
 

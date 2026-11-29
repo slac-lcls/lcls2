@@ -1,0 +1,110 @@
+{
+  "status": "pass",
+  "checked_at_utc": "2026-11-29T01:16:12.418626+00:00",
+  "scope": "Documentation-only comparison; no new measurements",
+  "formula": "100 * median_rate(N) / (N * median_rate(1)), separate baseline per site",
+  "cells": [
+    {
+      "mode": "S",
+      "site": "Perlmutter",
+      "nodes": 2,
+      "efficiency_percent": 69.23371079301005
+    },
+    {
+      "mode": "S",
+      "site": "Perlmutter",
+      "nodes": 4,
+      "efficiency_percent": 53.188367011480764
+    },
+    {
+      "mode": "S",
+      "site": "SDF",
+      "nodes": 2,
+      "efficiency_percent": 87.93189407954392
+    },
+    {
+      "mode": "S",
+      "site": "SDF",
+      "nodes": 4,
+      "efficiency_percent": 81.84808777892295
+    },
+    {
+      "mode": "E",
+      "site": "Perlmutter",
+      "nodes": 2,
+      "efficiency_percent": 68.55840070985926
+    },
+    {
+      "mode": "E",
+      "site": "Perlmutter",
+      "nodes": 4,
+      "efficiency_percent": 53.18673733854556
+    },
+    {
+      "mode": "E",
+      "site": "SDF",
+      "nodes": 2,
+      "efficiency_percent": 87.21032928164803
+    },
+    {
+      "mode": "E",
+      "site": "SDF",
+      "nodes": 4,
+      "efficiency_percent": 80.3432023983441
+    },
+    {
+      "mode": "EC",
+      "site": "Perlmutter",
+      "nodes": 2,
+      "efficiency_percent": 71.07176371218472
+    },
+    {
+      "mode": "EC",
+      "site": "Perlmutter",
+      "nodes": 4,
+      "efficiency_percent": 54.970406134535374
+    },
+    {
+      "mode": "EC",
+      "site": "SDF",
+      "nodes": 2,
+      "efficiency_percent": 87.88808422373626
+    },
+    {
+      "mode": "EC",
+      "site": "SDF",
+      "nodes": 4,
+      "efficiency_percent": 85.13158403744049
+    },
+    {
+      "mode": "ECC",
+      "site": "Perlmutter",
+      "nodes": 2,
+      "efficiency_percent": 71.29213389657977
+    },
+    {
+      "mode": "ECC",
+      "site": "Perlmutter",
+      "nodes": 4,
+      "efficiency_percent": 54.96212590958793
+    },
+    {
+      "mode": "ECC",
+      "site": "SDF",
+      "nodes": 2,
+      "efficiency_percent": 93.72964518817376
+    },
+    {
+      "mode": "ECC",
+      "site": "SDF",
+      "nodes": 4,
+      "efficiency_percent": 88.61841047587284
+    }
+  ],
+  "source_sha256": {
+    "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/summary.json": "9c5311d5d25e5a8e329d385fb8b120034834b7782ee86b220387c478cfcb3062",
+    "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-summary.json": "407f3ea1015ad00adfd234395401a9a7899463cd55251e7d72242d3af078749f"
+  },
+  "SDF_rates": "12 source medians formatted to2decimal places",
+  "historical_rates": "Original Perlmutter tables unchanged"
+}
