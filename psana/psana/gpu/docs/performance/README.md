@@ -13,9 +13,11 @@ scratch paths and checksums remain historical evidence, not current input
 defaults. The published full runs still require a verified Perlmutter transfer;
 this location update does not establish cross-site regression qualification.
 
-## Sim10 scaleout closeout — November 25, 2026
+<a id="sim10-scaleout-closeout--november-25-2026"></a>
 
-[Final campaign report](campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md): historical replay and single-node PR331 qualification passed their diagnostic screens, but **weak scaling was unsuccessful**. Four-node efficiency was only 53–55%. All 159 cases completed; actual BD placement was correct. The archive retains per-case results, exact script bundles and tests. Next: characterize multi-node Lustre reads and psana staging before further application scaling.
+## Sim10 weak scaling: Perlmutter and SDF
+
+[Scaling results and comparison](campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md): with four BDs/four GPUs per node and 100k events/node, SDF reached **80–89% four-node efficiency** (88.62% for ECC), versus **53–55% on Perlmutter**. The report compares 1/2/4-node S/E/EC/ECC results and preserves the Perlmutter qualification history. SDF ran on Ampere nodes coordinated from sdfiana, using WekaFS; Perlmutter used Lustre. The cross-site difference motivates investigation of Perlmutter's read path but does not isolate its cause.
 
 The [single-node MPI read follow-up](campaigns/perlmutter/cpp-read/2026-11-25-single-node-mpi/README.md) fixes forty workers while varying MPI ranks. The 400k dataset had median rates of 9.70–9.87 GiB/s; this is isolated C++ I/O and does not establish multi-node or psana scaling.
 

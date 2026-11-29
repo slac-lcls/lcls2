@@ -1,0 +1,17 @@
+{
+  "status": "pass",
+  "checked_at_utc": "2026-11-29T01:31:55.011663+00:00",
+  "scope": "Documentation coherence revision; no native measurements",
+  "base": "1817da9b5bea578447ee033a1f4a7bca5822b760",
+  "old_measurement_table_lines_retained": 39,
+  "efficiency_cells_recomputed": 16,
+  "local_links_checked": 28,
+  "original_PM_outcome": "unsuccessful_scaleout",
+  "manifest_hashes_refreshed": [
+    "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md"
+  ],
+  "source_hashes": {
+    "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/summary.json": "9c5311d5d25e5a8e329d385fb8b120034834b7782ee86b220387c478cfcb3062",
+    "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-summary.json": "407f3ea1015ad00adfd234395401a9a7899463cd55251e7d72242d3af078749f"
+  }
+}

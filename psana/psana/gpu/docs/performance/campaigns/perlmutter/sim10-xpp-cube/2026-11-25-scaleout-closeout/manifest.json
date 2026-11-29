@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "perlmutter-sim10-scaleout-20261125",
-  "title": "Sim10 closeout: unsuccessful weak scaling after replay and PR331 qualification",
+  "title": "Sim10 weak scaling on Perlmutter and SDF",
   "site": "perlmutter",
   "workload": "sim10-xpp-cube",
   "status": "complete",
@@ -2393,8 +2393,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
-      "bytes": 12081,
-      "sha256": "c440e0198fda53b3812b31f2f6d8ee85c64dfe6d426431b42fd4866fc25ad1df"
+      "bytes": 13361,
+      "sha256": "e554dd403fbff604483a2052e2da8b09209d61e46d1e55b722dd23479ece2208"
     },
     {
       "role": "evidence",
@@ -2551,6 +2551,12 @@
       "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/stage3-comparison-validation.json",
       "bytes": 2682,
       "sha256": "1b9b5787c1c7a11cca21a3626a0b2c5fcfbac7460313b169c2e57ee0b92065ca"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/reframe-validation.json",
+      "bytes": 884,
+      "sha256": "eb007c7ed62ac02837880a1e2dd51488edf4c75301dddb6d2a9d046c7a3eee56"
     }
   ],
   "kind": "scaling",
@@ -2571,5 +2577,6 @@
   "snapshot_utc": "2026-11-25",
   "supersedes": null,
   "application_source": "exact frozen per-stage vendor and runner bundles",
-  "analysis_source": "psana/psana/gpu/scripts/campaigns/perlmutter-sim10-scaleout-20261125/verify_archive.py"
+  "analysis_source": "psana/psana/gpu/scripts/campaigns/perlmutter-sim10-scaleout-20261125/verify_archive.py",
+  "report_scope": "Cross-site Stage3 comparison plus original Perlmutter qualification history. Measurement metadata and unsuccessful_scaleout outcome describe the original Perlmutter campaign; SDF comparison sources are separately archived."
 }
