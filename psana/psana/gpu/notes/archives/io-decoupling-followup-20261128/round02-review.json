@@ -1,0 +1,59 @@
+{
+  "reviewed_commit": "d8814e2f5f17c7d6003ded9c6729a4817e41ef97",
+  "verdict": "pass",
+  "summary": "Round 2 of 3, a documentation-only re-review at d8814e2f5. All three round-1 findings are closed, and the changes introduced no regressions in numbers, links or scope.\n\nF-IOFU-01 (blocking) is closed. FOLLOWUP:18 now gives A/C four-node efficiency as 86.5%/82.6%, the one-node B/A ratio as about 2.7x, and A4 as about 3x the original four-BD S rate. It says plainly that these diagnostics do not establish that a Lustre throughput ceiling caused the original 53-55% efficiency. The lead (FOLLOWUP:3) now asks for investigation of read throughput, concurrency and scaling, without naming a root cause. README:3 and NEXT_STEPS:3 carry the same qualification ('83-87%', 'not a demonstrated explanation').\n\nI recomputed the figures by hand from the archived medians:\n- A: 34.5454/(4 x 9.9841) = 86.50%\n- C: 32.3903/(4 x 9.8013) = 82.62%\n- B/A: 26.7827/9.9841 = 2.68\n- A4 over the original S4: 34.55/11.22 GiB/s = 3.08\n\nAll four match round02-validation.json.\n\nF-IOFU-02 is closed. D-n01-verification.json is archived, linked from the archive README and has a SHA256 entry in sources.json. It shows job 62168516: the batch, extern and steps 0-20 COMPLETED 0:0, the CUDA check passes and cleanup passes. Its medians (B 27.475, D 25.1556, D/B 0.91558) match the report.\n\nF-IOFU-03 is closed. FOLLOWUP:22 now attributes the 30-43 s loops to C only, matching C-results.md:40-41. FOLLOWUP:24 adds the Python offset/identity checks to the list of replay overheads.\n\nOne low, non-blocking wording residual remains at README:75.",
+  "checks": [
+    "Read IO_DECOUPLING_FOLLOWUP.md, README.md and NEXT_STEPS.md in the closeout directory in full at d8814e2f5",
+    "Read archive round01-review.json, round01-response.md, round02-validation.json, D-n01-verification.json, sources.json and README.md; listed the archive directory (18 files, all link targets present)",
+    "F-IOFU-01: FOLLOWUP:3/18/41, README:3 and NEXT_STEPS:3 add the qualifiers; hand-recomputed A 86.50%, C 82.62%, B/A 2.68 and A4/S4 3.08, matching the round02-validation derived_metrics",
+    "F-IOFU-02: the D-n01 receipt shows job 62168516 with the batch, extern and steps .0-.20 COMPLETED 0:0, CUDA pass (6600 events, 33 batches), cleanup pass on nid001296; medians match FOLLOWUP:20 (27.48 B control, 8.4% slower)",
+    "F-IOFU-03: C-results.md:40-41 confirms the C-only 30-43 s; FOLLOWUP:24 lists the Python offset/identity checks",
+    "Stage 1-3 tables and the Conditions text match the values checked in round 1 (for example S4 3586.6, 53.2%/55.0%); I accepted byte-equality from round02-validation.json",
+    "Dates are consistent: README follow-up dated 2026-11-29; round02-validation checked_at is 2026-11-29T00:41Z",
+    "Scope respected: no new jobs/code claimed; D dropped at the user's request; SDF section unchanged from the round-1-verified values"
+  ],
+  "limitations": [
+    "No commands were run. I did not regenerate the SHA256 values in sources.json (including the new D-n01-verification entry), the 28-link check or the historical byte-equality check; I accepted them from round02-validation.json.",
+    "I did not inspect the git diff against 826e6ed7b; I judged that there were no regressions by reading the current files.",
+    "D-n01-verification.json contains a 'source_sequence' entry with status 'failed' (ValueError 'Stable recomputed summary') alongside a rounding_difference of about 8.7e-19 on the CVs. The archive README refers to a reviewed CV-rounding fix at 244a6e28; this explanation fits, but I did not read the fix itself. The frozen executable SHA 91601d95 is not in this receipt.",
+    "I did not read source paths outside the repository."
+  ],
+  "findings": [
+    {
+      "id": "F-IOFU-01",
+      "severity": "medium",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
+      "line": 18,
+      "evidence": "CLOSED. FOLLOWUP:18 states the A/C efficiencies of 86.5%/82.6%, B/A about 2.7x and A4 about 3x the original S rate, and says these do not establish the cause of the 53-55% efficiency. FOLLOWUP:3, README:3 and NEXT_STEPS:3 are qualified the same way. The numbers match my hand recomputation.",
+      "requested_change": "None; closed."
+    },
+    {
+      "id": "F-IOFU-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-verification.json",
+      "line": 165,
+      "evidence": "CLOSED. The receipt for job 62168516 is archived with a hash in sources.json and a link in the archive README:6. It shows all scheduler rows COMPLETED 0:0, plus CUDA and cleanup passes.",
+      "requested_change": "None; closed. Optional: note in the archive README that the source_sequence 'failed' entry is the CV-rounding artifact fixed at 244a6e28."
+    },
+    {
+      "id": "F-IOFU-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
+      "line": 22,
+      "evidence": "CLOSED. The 30-43 s loop durations are now attributed to C only (C-results.md:40-41), and the Python offset/identity checks were added at :24.",
+      "requested_change": "None; closed."
+    },
+    {
+      "id": "F-IOFU-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
+      "line": 75,
+      "evidence": "The closing 'Next: investigate Lustre file-read scaling before further application scaling' keeps the round-1 'file-read scaling' framing, while README:3 and FOLLOWUP now speak of read throughput/concurrency and residual scaling. The line ends with 'makes no specific Lustre root-cause claim', and README:3 carries the qualification, so this is not an overclaim.",
+      "requested_change": "Optional: reword to 'investigate Lustre read throughput, concurrency and residual scaling' for consistency with FOLLOWUP:3."
+    }
+  ]
+}

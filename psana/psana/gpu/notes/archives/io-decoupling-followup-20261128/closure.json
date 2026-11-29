@@ -1,0 +1,16 @@
+{
+  "status": "pass",
+  "reviewed_commit": "d8814e2f5f17c7d6003ded9c6729a4817e41ef97",
+  "checked_at_utc": "2026-11-29T00:43:33.920479+00:00",
+  "closed": [
+    "F-IOFU-01",
+    "F-IOFU-02",
+    "F-IOFU-03"
+  ],
+  "optional_deferred": {
+    "F-IOFU-04": "Optional closing-sentence wording consistency; lead and linked follow-up already explicitly distinguish throughput/concurrency/residual scaling. No overclaim per reviewer."
+  },
+  "D": "Closed by user after1/2nodes; no further jobs",
+  "scope": "Documentation-only update,12sourcehashes/28links andderivedmetrics checked; originalResults/Conditions byte-identical; no newnativeexecution",
+  "publication": "Local task branch only; not pushed"
+}
