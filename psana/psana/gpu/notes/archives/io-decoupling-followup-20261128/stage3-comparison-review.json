@@ -1,0 +1,35 @@
+{
+  "reviewed_commit": "716495dcf233c458eae52111ff9f3e71dffb8bd8",
+  "verdict": "pass",
+  "summary": "The new Stage 3 SDF subsection in the Perlmutter closeout README is accurate and correctly limited in scope. I checked every one of the 16 node-efficiency values against stage3-comparison-validation.json, and against summary.json (Perlmutter weak_efficiency_percent) and SDF-summary.json (weak_efficiency). All 16 match to two decimal places. All 12 SDF rates match SDF-summary.json median_rate. The README states other SDF claims, and each matches SDF-summary.json and SDF-results.md: 80-89% four-node efficiency, 48 cases, 112 cache gates, maximum CV 2.66%, maximum anchor drift 3.01%, loops of about 49-65 s, jobs 47288926/47313914/47358696 at 0:0, Ampere compute nodes coordinated from sdfiana, shared WekaFS, the PR331 framework 5bd5c7ba (the same as Perlmutter candidate C), 4 BDs/4 GPUs per node, batch 200, 100k events/node, and one global Smd0/EB. Each site uses its own one-node baseline, and the README says so explicitly. It also states that these are weak-scaling efficiencies, not fixed-work speedups, and that SDF did not repeat the one-BD cases. The causal claim is properly limited: the README says hardware, compiler/runtime and storage differ and that the comparison does not isolate a cause. The 159-case count and the Conditions section are now explicitly Perlmutter-only, and the original Perlmutter rate tables match summary.json. All four new README links resolve to existing files. There is one nonblocking issue: the linked SDF source report is an imported copy, and its own internal links do not resolve in this repository.",
+  "checks": [
+    "README.md lines 52-76: read the new SDF subsection in full and checked it for ambiguity. It is labelled as a comparison, the per-site baselines and the weak-scaling definition are explicit, and it does not claim to isolate a cause.",
+    "Efficiency table (16 cells): every cell matches stage3-comparison-validation.json, summary.json (Perlmutter campaign_stage 3 weak_efficiency_percent) and SDF-summary.json (weak_efficiency x100), to 2 decimal places.",
+    "SDF rate table (12 cells): every value matches SDF-summary.json median_rate rounded to 2 decimal places.",
+    "Perlmutter Stage 3 rate table (lines 41-46): matches summary.json medians to 1 decimal place. The original efficiencies are unchanged.",
+    "The '80-89%' claim matches the SDF 4-node range of 80.34-88.62%. The '53-55%' claim matches the Perlmutter range of 53.19-54.97%.",
+    "Maximum SDF CV of 2.66% (4-node EC, 2.6617) and maximum anchor drift of 3.01% (1.0301) match SDF-summary.json. Loops of 49.26-64.82 s match 'about 49-65 seconds'.",
+    "SDF-results.md confirms 48 cases, 112 gates, jobs completing 0:0, Ampere compute nodes coordinated from sdfiana with no GPU work on the login host, shared WekaFS, PR331 5bd5c7ba, GCC 14.3 versus 13.2, and the 'passed_pending_scheduler_review' label explained as the runner's terminal label.",
+    "The SDF framework SHA 5bd5c7ba matches Perlmutter Stage 2 candidate C (README line 26), which supports the 'both sites used PR331' statement.",
+    "Lines 9 and 86 now explicitly scope the 159 executions, the 12 allocations and the Conditions section to Perlmutter.",
+    "Link resolution: ../../../../../../notes/archives/io-decoupling-followup-20261128/{SDF-results.md, SDF-runs.csv, SDF-summary.json, stage3-comparison-validation.json} all exist (confirmed with Glob).",
+    "The scope statement in stage3-comparison-validation.json ('Documentation-only comparison; no new measurements') is consistent with the agreed scope."
+  ],
+  "limitations": [
+    "I did not run any commands. The source_sha256 values in stage3-comparison-validation.json were not recomputed, and the git diff against 4afb3fcb4 was not inspected directly. 'Only the README and the validation JSON changed' is taken from the agreed scope.",
+    "I did not read SDF-runs.csv row by row. The SDF medians were checked against SDF-summary.json only.",
+    "I did not re-review IO_DECOUPLING_FOLLOWUP.md, NEXT_STEPS.md, or the earlier follow-up findings and conclusions. They are out of scope and were previously closed.",
+    "The SDF raw scratch data and the source repository at /sdf/scratch are outside this checkout and could not be inspected."
+  ],
+  "findings": [
+    {
+      "id": "R3-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-results.md",
+      "line": 144,
+      "evidence": "The README (line 76) now links this file as the 'SDF source report'. The file is an imported copy (SDF-provenance.json source_commit c8bb0c1a, from the SDF repository). Its relative links point to its original location, for example runs.csv, summary.json, validation.json and ../../../../../../notes/archives/sdf-sim10-scaleout-20261128-complete/. Glob for psana/psana/gpu/notes/archives/sdf-sim10-*/** returns no files, so these links do not resolve in this checkout. This predates the current commit, and the README's own links do resolve.",
+      "requested_change": "Optional: add a one-line note at the top of the imported SDF-results.md, or next to the README link, saying that it is a verbatim import and that its internal links refer to the SDF source repository (see SDF-provenance.json)."
+    }
+  ]
+}

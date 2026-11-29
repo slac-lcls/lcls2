@@ -28,3 +28,15 @@ its CVs differed by about8.7e-19 on recomputation. The separately reviewed
 CV-rounding correction allowed reconciliation without changing the scientific
 5% gates or original measurements. D* was subsequently closed by the user after
 successful1/2-node measurements; its rates are exploratory, not direct MPI costs.
+
+
+## Direct Stage3 SDF comparison
+
+**PASS**, round3, reviewed commit `716495dcf233c458eae52111ff9f3e71dffb8bd8`.
+All16 efficiency cells and12SDF rates agree with the preserved summaries.
+Separate site baselines, worker density and cross-site limitations are explicit.
+No blocking findings. Optional R3-01 is deferred: the imported SDF report remains
+byte-identical, and the archive README already explains that its internal links
+refer to the original source layout. The comparison's direct data links resolve.
+[Review](../../../../../../notes/archives/io-decoupling-followup-20261128/stage3-comparison-review.json) ·
+[calculation check](../../../../../../notes/archives/io-decoupling-followup-20261128/stage3-comparison-validation.json).
