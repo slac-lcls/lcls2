@@ -1,0 +1,54 @@
+{
+  "reviewed_commit": "826e6ed7b2b276be56aca183257c6bb221c13af8",
+  "verdict": "changes_requested",
+  "summary": "Round 1 of 3: documentation-only review of the scaling follow-up at 826e6ed7b. I checked the numbers by hand against the archived source copies and found no errors. Perlmutter table: B 26.78/53.49/109.20 comes from B-results.md medians 26.782658/53.487097/109.199242. A 9.98/17.04/34.55 and C 9.80/17.49/32.39 come from the C-results.md paired medians. D* 25.16/46.59 and its paired B controls 27.48/53.98 come from the D-n01/D-n02 summaries; D/B = 0.91558/0.86296, so D* is 8.44%/13.70% slower. All 12 SDF medians and 4 four-node efficiencies match SDF-summary.json, SDF-import-verification.json and SDF-source-review.json. These qualifications are all stated: exclusion of A4, B's 800k vs A/C's 100k events/node with different allocations and GPU memory, no overhead subtraction, D* not an MPI-overhead estimate, C's 15% gate vs 5% for paired A and D/B, template payload repetition and patch overhead, the 4- vs 16-BD distinction for SDF, the descriptive cross-site comparison, client-cache-only gates, and no NIC saturation claim. One blocking gap remains in how the cause is presented. The lead and the 'Next' text frame the finding as Lustre file-read scaling, but the report never says that Lustre-backed A/C in its own table scale with about 83-89% efficiency at 16 BDs/node. A also reaches about 3x the original application's 4-node logical payload rate. Most of the A-vs-B gap is the roughly 2.7x lower per-node rate, not a scaling collapse. Without that sentence, readers may take B as evidence that Lustre read throughput explains the application's 53-55% efficiency. The narrow 'investigate the read path next' conclusion still holds once that qualification is added. Two low, non-blocking findings concern D* n01 job evidence and the A loop-duration attribution.",
+  "checks": [
+    "Read IO_DECOUPLING_FOLLOWUP.md, README.md and NEXT_STEPS.md in the closeout directory in full",
+    "Read all 14 archive files except the body of SDF-runs.csv (accepted the 48-row count from SDF-import-verification.json and SDF-source-review.json)",
+    "B rates: 26.782658/53.487097/109.199242 -> 26.78/53.49/109.20 (B-results.md:15-17); every primary over 60 s (91.5-93.7 s); 800k events/node",
+    "A/C rates: paired A 9.9841/17.0360/34.5454 -> 9.98/17.04/34.55; C 9.8013/17.4944/32.3903 -> 9.80/17.49/32.39 (C-results.md:9-11); C4 CV 6.96% is within the disclosed 15% gate; C primaries 30-43 s",
+    "D*: D-n01 median 25.1556 vs paired B 27.4750, ratio 0.915581 -> 8.44% slower; D-n02 46.5869 vs 53.9850, ratio 0.862960 -> 13.70% slower; matches report-validation.json and FOLLOWUP line 18; both summaries status pass, stability_limit 0.05",
+    "D-n02-verification.json: job 62172454, all 21 steps plus batch/extern COMPLETED 0:0, rank-2 CUDA counts, cleanup pass; four-node projection does not fit the allocation (consistent with no four-node run)",
+    "SDF: all 12 medians and the 4-node efficiencies 81.85/80.34/85.13/88.62% match SDF-summary.json; max CV 2.66%, max anchor drift 3.01%, 112 cache gates, loops 49.26-64.82 s, 4 BDs/node, PM 53.19-54.97% comparison; source review at ab2554cd5 passed",
+    "Checked relative link depth from the closeout directory to notes/archives/io-decoupling-followup-20261128 (six levels up to psana/psana/gpu); targets exist",
+    "Checked that README.md's historical Stage 1-3 tables, which match the original campaign text, and the NEXT_STEPS matrix are unchanged in substance; only the README/NEXT_STEPS opening text and conclusion add follow-up framing",
+    "Computed A/C weak-scaling efficiency from the report's own table: A 85.4%/86.5%, C 89.2%/82.6%; paired B/A 2.68/3.14/3.16; original application S at 4 nodes about 3586.6 x 3,358,200 B = 11.2 GiB/s, vs A at 4 nodes 34.55 GiB/s",
+    "No prior finding IDs existed for this follow-up scope; new IDs are F-IOFU-01 to F-IOFU-03"
+  ],
+  "limitations": [
+    "No commands were run. Hashes in sources.json, the 27-link check and the 2073-file SDF packet hashes were not regenerated; I accepted them from report-validation.json and SDF-import-verification.json.",
+    "Source paths outside the repository (pscratch, /sdf, worktree notes such as final-verification.json and CUDA_PROFILE_ANALYSIS.md) were not read. Copied Markdown keeps original-layout links that do not resolve inside the archive; this is disclosed in the archive README.",
+    "I did not inspect the git diff against e3322b972; I accepted that the historical results tables and raw archives are unchanged from report-validation.json and from reading the current README.",
+    "No D* one-node scheduler or verification record is in the archive, so job 62168516's 0:0 status could not be confirmed from committed evidence.",
+    "I read the SDF-runs.csv row count and contents only through the import-verification and source-review records, not directly."
+  ],
+  "findings": [
+    {
+      "id": "F-IOFU-01",
+      "severity": "medium",
+      "blocking": true,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
+      "line": 3,
+      "evidence": "The lead (FOLLOWUP:3, :16, :39; README:3, :75; NEXT_STEPS:3) frames the result as 'Lustre file-read scaling'. The report's own table (FOLLOWUP:11,13) shows Lustre-backed A at 9.98/17.04/34.55 GiB/s, about 85%/86% weak efficiency, and C at 9.80/17.49/32.39, about 89%/83%. B/A is 2.68x at 1 node and about 3.15x at 2 and 4 nodes. Most of the gap is lower per-node throughput with a 16-BD Lustre read path, plus about 13-17 points of scaling loss. It is not a collapse in Lustre scaling. A at 4 nodes (34.55 GiB/s) is also about 3x the original application's 4-node logical rate (3586.6 ev/s x 3,358,200 B is about 11.2 GiB/s, README:43), so these 16-BD diagnostics do not show a Lustre aggregate ceiling at the application's observed rate. None of this is stated. Readers may conclude that B shows Lustre read throughput explains the application's 53-55% efficiency, which goes beyond the agreed narrow conclusion.",
+      "requested_change": "Add one concise qualifying sentence near FOLLOWUP:16, and briefly in README:3 or :75: with 16 BDs/node, Lustre-backed A/C scaled about 83-89% to four nodes but ran about 2.7x below B per node; A's four-node rate was about 3x the original 4-BD application rate, so the diagnostics do not by themselves show that read throughput caused the 53-55% application efficiency. Keep 'investigate the Lustre read path next', but word it as per-node read throughput/concurrency plus residual scaling loss, not as a demonstrated scaling collapse. No new measurements needed."
+    },
+    {
+      "id": "F-IOFU-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/README.md",
+      "line": 10,
+      "evidence": "The archive README states that D* jobs 62168516/62172454 and 'All accepted allocations completed0:0'. FOLLOWUP:20 says all listed accepted cases passed. For two nodes, D-n02-verification.json backs this with scheduler steps and case counts. For one node, D-n01-summary.json holds only rates/status 'pass', with no job ID, scheduler accounting, completed-case count or cleanup record, and sources.json binds no n01 verification file. The one-node job ID, 0:0 status and executable SHA 91601d95... therefore cannot be traced to a committed copy.",
+      "requested_change": "Copy the one-node D* verification/scheduler receipt, if it exists, into the archive and add it to sources.json, or state in the archive README that the n01 job/0:0 status comes from the coordinator record and is not archived here."
+    },
+    {
+      "id": "F-IOFU-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
+      "line": 20,
+      "evidence": "'A/C use 100k original events/node with approximately 30-43-second loops.' C-results.md:40-41 gives 30-43 s for C primaries only. The archived copies give no loop durations for the paired A controls. FOLLOWUP:22 also lists the replay additions as the timestamp patch and 80 metadata H2D bytes/event, but omits the Python offset/identity validation that B-results.md:47 also discloses.",
+      "requested_change": "Change to 'C loops lasted approximately 30-43 s' or cite where the A-control durations are recorded, and optionally add 'Python offset/identity checks' to the list of replay overheads."
+    }
+  ]
+}

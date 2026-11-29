@@ -42,5 +42,9 @@
   "SDF-source-review.json": {
     "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/source-review.json",
     "sha256": "e9df2dfa0764a4856a6a21ce5d420ed666940afae24b5d67e5d85eef4f067018"
+  },
+  "D-n01-verification.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_d_20261128/round-03/validation.json",
+    "sha256": "6eafc69549fca1ae739c4e073d7d4de7c11e66cd3145d60eef9ccb632cbfd435"
   }
 }

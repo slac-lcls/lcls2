@@ -3,7 +3,7 @@
 Compact reference copies for the report update. Original campaign evidence and execution scripts are unchanged. No new GPU jobs were run for this report. Large native results, traces and input remain at source paths and are subject to retention.
 
 - [B results](B-results.md) and [C results](C-results.md): accepted rates, correctness, placement and qualifications. Historical next-step statements are preserved as originally written; the new follow-up report is current.
-- D*: [one-node summary](D-n01-summary.json), [two-node summary](D-n02-summary.json), [two-node verification](D-n02-verification.json). User dropped D after these passed runs; no four-node run. D/B is not an isolated MPI-overhead estimate.
+- D*: [one-node summary](D-n01-summary.json), [one-node native/scheduler verification](D-n01-verification.json), [two-node summary](D-n02-summary.json), [two-node verification](D-n02-verification.json). User dropped D after these passed runs; no four-node run. D/B is not an isolated MPI-overhead estimate.
 - SDF: [reviewed source report](SDF-results.md), [48 sample rows](SDF-runs.csv), [summary](SDF-summary.json), [local import verification](SDF-import-verification.json), [provenance](SDF-provenance.json), [source review](SDF-source-review.json). All2073 packet hashes and48rates/12cells/9anchors/112cachegates were previously reconciled. Source review is distinct from the new report review.
 - [Source paths and SHA256](sources.json) bind each unmodified copied source. Copied Markdown retains original-layout links; use its source path in this manifest for navigation. SDF absolute source paths describe another host and need not exist on Perlmutter. The SDF packet is a reference snapshot; execute no archived launchers.
 

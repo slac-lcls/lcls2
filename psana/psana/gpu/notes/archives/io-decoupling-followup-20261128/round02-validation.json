@@ -1,0 +1,15 @@
+{
+  "status": "pass",
+  "checked_at_utc": "2026-11-29T00:41:22.281090+00:00",
+  "source_hashes_checked": 12,
+  "local_links_checked": 28,
+  "derived_metrics": {
+    "A_four_node_efficiency_percent": 86.50130212380557,
+    "C_four_node_efficiency_percent": 82.61772766221632,
+    "one_node_B_over_A": 2.6825395423610665,
+    "A4_over_original_S4": 3.0796442252754312
+  },
+  "D_one_node_scheduler": "all rows COMPLETED0:0; native verification pass",
+  "historical_results": "Results and Conditions sections byte-identical to published base",
+  "scope": "Documentation-only; no new native tests"
+}

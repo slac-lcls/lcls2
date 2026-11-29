@@ -1,0 +1,503 @@
+{
+  "checked_at_utc": "2026-11-28T20:38:18.882447+00:00",
+  "status": "pass",
+  "cpu_tests": 20,
+  "inherited_checks": "37 previously passed; dependencies unchanged",
+  "native_reconciliation": {
+    "nodes": 1,
+    "job": "62168516",
+    "summary": {
+      "status": "pass",
+      "comparisons": {
+        "B": {
+          "rates": [
+            27.47500907621352,
+            27.325223696891317,
+            27.533764955866232
+          ],
+          "median_gib_s": 27.47500907621352,
+          "cv": 0.0039180984329768315,
+          "anchor_drift": 0.010563339808122407,
+          "seconds": [
+            91.06653865403496,
+            91.5657271030359,
+            90.87220654601697
+          ],
+          "stability_limit": 0.05,
+          "stable": true
+        },
+        "D": {
+          "rates": [
+            24.873012871021924,
+            25.212966161891444,
+            25.155591615041246
+          ],
+          "median_gib_s": 25.155591615041246,
+          "cv": 0.00725602115394867,
+          "anchor_drift": 0.015595806696342862,
+          "seconds": [
+            100.59312030405272,
+            99.23679586104117,
+            99.46313385700341
+          ],
+          "stability_limit": 0.05,
+          "stable": true
+        }
+      },
+      "d_over_b": 0.91558083002854,
+      "comparison_100k": {
+        "B": 26.778895885660685,
+        "D": 25.48856855386839
+      },
+      "scope": "shared resident tmpfs bank; B full MPI vs D exact captured assignment/order with independent pacing",
+      "nodes": 1,
+      "events_per_node": 800000
+    }
+  },
+  "two_node_projection": {
+    "source": "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01",
+    "source_nodes": 1,
+    "target_nodes": 2,
+    "case_seconds": [
+      {
+        "name": "trace_accept",
+        "observed": 87.28945538506377,
+        "projected": 174.57891077012755
+      },
+      {
+        "name": "accept",
+        "observed": 83.64198272803333,
+        "projected": 167.28396545606665
+      },
+      {
+        "name": "trace_compare",
+        "observed": 60.92510705196764,
+        "projected": 110.20063535193913
+      },
+      {
+        "name": "b_compare",
+        "observed": 61.80560095002875,
+        "projected": 111.93197702302132
+      },
+      {
+        "name": "compare100k",
+        "observed": 60.9988123960793,
+        "projected": 109.72715356713161
+      },
+      {
+        "name": "trace_main",
+        "observed": 142.58352864102926,
+        "projected": 194.2496011320036
+      },
+      {
+        "name": "b1",
+        "observed": 142.9415844109608,
+        "projected": 194.81663016788661
+      },
+      {
+        "name": "b2",
+        "observed": 144.29766114405356,
+        "projected": 197.02959518507123
+      },
+      {
+        "name": "b3",
+        "observed": 142.73574074893259,
+        "projected": 194.5992749518482
+      },
+      {
+        "name": "r1",
+        "observed": 153.17581103707198,
+        "projected": 205.75850177009124
+      },
+      {
+        "name": "r2",
+        "observed": 153.7034968349617,
+        "projected": 208.17019780888222
+      },
+      {
+        "name": "r3",
+        "observed": 153.1323068329366,
+        "projected": 206.80147980886977
+      },
+      {
+        "name": "anchor",
+        "observed": 156.22967280901503,
+        "projected": 213.41096471610945
+      },
+      {
+        "name": "b_anchor",
+        "observed": 144.86929758498445,
+        "projected": 199.62396794499364
+      },
+      {
+        "name": "diagnostic_b",
+        "observed": 67.4155670220498,
+        "projected": 123.06403249304276
+      },
+      {
+        "name": "diagnostic",
+        "observed": 67.28303177794442,
+        "projected": 121.50120353489183
+      },
+      {
+        "name": "profile",
+        "observed": 77.88862581003923,
+        "projected": 143.47613735112827
+      }
+    ],
+    "projected_seconds": 3210.8372281312477,
+    "reserve_seconds": 1020,
+    "allocation_seconds": 5400,
+    "fits": true,
+    "scope": "Planning estimate only; warmup/acceptance/overhead/preload scale with node ratio, steady loop held fixed"
+  },
+  "source_sequence": {
+    "status": "failed",
+    "completed": [],
+    "nodes": 1,
+    "job": "62168516",
+    "error": "ValueError('Stable recomputed summary')"
+  },
+  "rounding_difference": {
+    "B_cv": 8.673617379884035e-19,
+    "D_cv": 8.673617379884035e-19
+  },
+  "scheduler": [
+    [
+      "62168516",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.extern",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.0",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.1",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.2",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.3",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.4",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.5",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.6",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.7",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.8",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.9",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.10",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.11",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.12",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.13",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.14",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.15",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.16",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.17",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.18",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.19",
+      "COMPLETED",
+      "0:0"
+    ],
+    [
+      "62168516.20",
+      "COMPLETED",
+      "0:0"
+    ]
+  ],
+  "cuda": {
+    "status": "pass",
+    "rank": 2,
+    "events": 6600,
+    "batches": 33,
+    "payload_h2d_bytes": 22164120000,
+    "copies": [
+      [
+        16000,
+        33,
+        528000,
+        218336
+      ],
+      [
+        24000,
+        33,
+        792000,
+        222590
+      ],
+      [
+        80000,
+        33,
+        2640000,
+        278270
+      ],
+      [
+        412800,
+        33,
+        13622400,
+        1083130
+      ],
+      [
+        524724,
+        6600,
+        3463178400,
+        369824342
+      ],
+      [
+        629664,
+        6600,
+        4155782400,
+        484611333
+      ],
+      [
+        734604,
+        19800,
+        14545159200,
+        1579253793
+      ]
+    ],
+    "kernels": [
+      [
+        "init_locators",
+        33,
+        2089264
+      ],
+      [
+        "locate_fields",
+        33,
+        831445
+      ],
+      [
+        "replay_stamp",
+        33,
+        128798
+      ],
+      [
+        "walk_xtc",
+        33,
+        925204
+      ]
+    ],
+    "profile": {
+      "path": "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01/results/profile-rank2.nsys-rep",
+      "bytes": 16603630,
+      "sha256": "c42e021086892722256e5003387c2605c10fc63cf8e5ad4bd467539e37af4cab",
+      "scope": "rank 2 only, timed window"
+    },
+    "sqlite": {
+      "path": "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01/results/profile.sqlite",
+      "sha256": "df3c00de72bec81e9575b0f6faaeaec45b1fa38dce4027512c30b181fe4c4c32"
+    },
+    "diagnostics": [
+      [
+        -44567660611,
+        1,
+        2,
+        1,
+        "Process was launched by the profiler, see /pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01/tmp/nvidia/nsight_systems/quadd_session_10433972/streams/pid_433996_stdout.log and stderr.log for program output",
+        288756221345792
+      ],
+      [
+        -44453743615,
+        1,
+        1,
+        1,
+        "Common injection library initialized successfully.",
+        288756221345792
+      ],
+      [
+        -43021445421,
+        1,
+        1,
+        1,
+        "Buffers holding CUDA trace data will be flushed on CudaProfilerStop() call. See --flush-on-cudaprofilerstop to control this behavior.",
+        288756221345792
+      ],
+      [
+        -42953765324,
+        1,
+        1,
+        1,
+        "Loaded CUPTI library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.5/profilers/Nsight_Systems/target-linux-x64/libcupti.so.12.9",
+        288756221345792
+      ],
+      [
+        -42953753461,
+        1,
+        1,
+        2,
+        "Installed CUDA driver version (13.0) is not supported by this build of Nsight Systems. CUDA trace will be collected using libraries for driver version 12.9",
+        288756221345792
+      ],
+      [
+        -42897031973,
+        1,
+        1,
+        1,
+        "Enabling trace for device graph launch",
+        288756221345792
+      ],
+      [
+        -42897016713,
+        1,
+        1,
+        1,
+        "CUDA injection initialized successfully.",
+        288756221345792
+      ],
+      [
+        -41168169219,
+        1,
+        1,
+        1,
+        "NVTX injection initialized successfully.",
+        288756221345792
+      ],
+      [
+        0,
+        1,
+        3,
+        1,
+        "Profiling has started.",
+        -144115188075855872
+      ],
+      [
+        55398375,
+        1,
+        1,
+        1,
+        "Profiling started due to cudaProfilerStart API invoked in the application.",
+        288756221345792
+      ],
+      [
+        1165755962,
+        2,
+        3,
+        2,
+        "Not all NVTX events might have been collected.",
+        288756221345792
+      ],
+      [
+        1165764860,
+        2,
+        3,
+        1,
+        "Number of NVTX events collected: \t528341.",
+        288756221345792
+      ],
+      [
+        1165767314,
+        2,
+        3,
+        2,
+        "Not all CUDA events might have been collected.",
+        288756221345792
+      ],
+      [
+        1165768176,
+        2,
+        3,
+        1,
+        "Number of CUDA events collected: \t266398.",
+        288756221345792
+      ],
+      [
+        12394878504,
+        1,
+        3,
+        1,
+        "Profiling has stopped.",
+        -144115188075855872
+      ],
+      [
+        12396915449,
+        1,
+        1,
+        1,
+        "Number of CUPTI events produced: \t467714, CUPTI buffers: 50.",
+        288756221345792
+      ]
+    ],
+    "scope": "Rank2 only; separate instrumented case; exact expected counts checked; profiler warnings retained, not exhaustive API coverage"
+  },
+  "cleanup": {
+    "status": "pass",
+    "hosts": [
+      "nid001296"
+    ]
+  },
+  "scope": "Read-only native receipt/hash reconciliation; no job submitted"
+}
