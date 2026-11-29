@@ -1,0 +1,62 @@
+{
+  "reviewed_commit": "018128f6b310f0c561202a1456e5eb6c4adc9e7e",
+  "verdict": "pass",
+  "summary": "The revised report is coherent and backed by the evidence I inspected. It leads with the cross-site Stage 3 result: SDF reached 80-89% four-node efficiency (88.62% for ECC) and Perlmutter reached 53-55%. The scope is stated correctly as 4 BDs/4 GPUs per node, 100k events/node, 1/2/4 nodes and three primary repeats. Each site uses its own one-node baseline. The historical Perlmutter unsuccessful_scaleout outcome is kept, and the report says it does not describe the SDF results. The report makes no isolated filesystem-causality claim. Stages 1/2 are labelled as Perlmutter-only. Sampled-correctness, steady-state and backend-cache limitations are kept. D* is described as closed after 1/2 nodes and not a direct MPI-overhead measurement. All numbers I checked match their sources. Every condition the report says both sites shared, which I checked, is supported by evidence from both sites. No blocking findings. Four low-severity, non-blocking wording suggestions are listed separately. Prior optional finding R3-01 (the imported report's internal links) is resolved by the explicit disclosure at README.md:69.",
+  "checks": [
+    "Read the entire report README.md, the main performance README.md, review.md, reframe-validation.json, stage3-comparison-validation.json, SDF-results.md, IO_DECOUPLING_FOLLOWUP.md, the Perlmutter summary.json, and the manifest title, outcome and artifact entries.",
+    "All 16 efficiency cells in README.md:21-24 match the full-precision values in summary.json and stage3-comparison-validation.json. The 12 SDF rates match SDF-results.md:23-26.",
+    "Ratios recomputed: SDF ECC 6291.64/1774.92 = 3.54x and Perlmutter ECC 3443.6/1566.4 = 2.20x. The headline ranges 80-89% (from 80.34-88.62) and 53-55% (from 53.19-54.97) round correctly.",
+    "Bandwidth table recomputed: 600 and 1600 events/s x 3,358,200 bytes = 2.01/5.37 GB/s and 1.88/5.00 GiB/s.",
+    "Perlmutter Stage 3 claims checked against the archives. Time CV: max 0.694% in stage3-completion.json. Node event ranges: 97.8k-102.2k at 2 nodes and 94.4k-103.2k at 4 nodes in bd-placement-verification.json. Placement: seven cores per BD and two three-core helper sets in stage3-weak-n04/placement.json. Runtime: KVIKIO_COMPAT_MODE=ON, 4 threads, 1 MiB tasks, 16 MiB bounce buffers and gcc-native/13.2 in stage3/bundle/runtime.sh. Job IDs and the 400k-event 4-node plan match.",
+    "SDF shared conditions checked. SDF-results.md:112-125 gives seven cores per BD and three per helper, KvikIO compat with the same parameters, and the runtime/GCC 14.3 stack. SDF-source-review.json:14 shows all job steps COMPLETED 0:0.",
+    "Staging diagnostics checked: B 26.78/53.49/109.20 GiB/s; A/C 86.5%/82.6% four-node efficiency, which rounds to the report's 83-87%; A at about 3x the application's seed-staging rate. These match IO_DECOUPLING_FOLLOWUP.md.",
+    "Case and allocation counts match summary.json and the manifest job list: 159 = 39+72+48 cases and 12 allocations.",
+    "manifest.json keeps performance_outcome unsuccessful_scaleout, and its title is updated to the new report title.",
+    "All local link targets in the report were confirmed to exist: the SDF archive files, the Perlmutter archive files, the frozen-scripts README, runs.csv, summary.json, review.md, IO_DECOUPLING_FOLLOWUP.md and NEXT_STEPS.md.",
+    "Main index: the existing anchor id is kept, and the new summary at README.md:20 is consistent with the report."
+  ],
+  "limitations": [
+    "Read-only review: no commands, tests, hash computations or diffs were run. I could not compare against base 1817da9b5 directly. I relied on the coordinator's report that all 39 original table lines were kept, and on the prior review statement that the original measurement tables are byte-identical.",
+    "The manifest sha256 for README.md and the catalog PASS (2566 hashes, 275 arithmetic cases) were not recomputed by me. They are accepted as coordinator-supplied evidence.",
+    "Only the first 935 lines of manifest.json were read in full; the remaining artifact entries were checked by targeted search.",
+    "No raw or native data audit. Scratch-resident raw event lists were not accessed."
+  ],
+  "findings": [
+    {
+      "id": "RC-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/README.md",
+      "line": 133,
+      "evidence": "This line says 'SDF fixes four BDs total in its GPU comparison; Perlmutter scales four BDs per GPU.' It refers to the older staging and GPU-scaling campaigns. It sits in the same index as the new Sim10 summary (line 20), where SDF used four BDs and four GPUs per node, so a reader could confuse the two site configurations.",
+      "requested_change": "Suggestion: tie this sentence to the older staging campaigns, for example 'In the earlier staging screens, SDF fixed four BDs total...'. This would keep it distinct from the Sim10 Stage 3 comparison."
+    },
+    {
+      "id": "RC-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
+      "line": 133,
+      "evidence": "The text calls B 'the separate staging-only diagnostic B' and talks about A/C Lustre readers, but never says these ran on Perlmutter. The site is only implied by the word 'Lustre'. The paragraph comes right after the cross-site sentence on line 131.",
+      "requested_change": "Suggestion: write 'The separate Perlmutter staging-only diagnostic B' so readers do not assume the A/B/C/D* diagnostics also ran on SDF."
+    },
+    {
+      "id": "RC-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
+      "line": 77,
+      "evidence": "'Historical framework ...; one BD/GPU.' can be read as 'one BD and one GPU'. That would contradict the table directly below it, which has both 1 BD/1 GPU and 4 BD/4 GPU columns. The intended meaning is one BD per GPU.",
+      "requested_change": "Suggestion: change it to 'one BD per GPU' if the original wording does not have to stay unchanged."
+    },
+    {
+      "id": "RC-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
+      "line": 67,
+      "evidence": "The runtime paragraph lists the full SDF stack (Python, CuPy, KvikIO, CUDA 12.9, OpenMPI 5.0.8). For Perlmutter it gives only the GCC 13.2 contrast. The Perlmutter runtime.sh shows Cray libfabric/MPICH, cudatoolkit/12.9 and the kvikio2610 environment. A reader cannot see the matching Perlmutter MPI stack.",
+      "requested_change": "Suggestion: add the Perlmutter MPI and runtime stack, for example Cray MPICH, next to SDF's OpenMPI. This would make the 'runtime differences' limitation concrete. Not required for accuracy."
+    }
+  ]
+}

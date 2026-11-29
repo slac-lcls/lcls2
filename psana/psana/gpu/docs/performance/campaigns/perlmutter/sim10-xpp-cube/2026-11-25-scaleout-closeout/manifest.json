@@ -2399,8 +2399,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/review.md",
-      "bytes": 3446,
-      "sha256": "ecf349250b800970240747affa05dc8ef19e1a7c79ea5a41d16131c1771b5405"
+      "bytes": 5036,
+      "sha256": "ec1bd9cb1d05cb5fe46335af400d775f04745be3d2a842444e29bf17b4286f4b"
     },
     {
       "role": "evidence",
@@ -2557,6 +2557,24 @@
       "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/reframe-validation.json",
       "bytes": 884,
       "sha256": "eb007c7ed62ac02837880a1e2dd51488edf4c75301dddb6d2a9d046c7a3eee56"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/reframe-round01-review.json",
+      "bytes": 7054,
+      "sha256": "4a6ae058414edc34e121d43f505a8b3907b5d20667975abf498a8d359cc8370b"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/reframe-response.md",
+      "bytes": 320,
+      "sha256": "12e736cc9600cd1c9130d5f51b50b11ba1eb6337c408217407fe1330ef8f58c9"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/reframe-review.json",
+      "bytes": 3451,
+      "sha256": "fa77be0f17a18f9731de5af78bfcdb644d7095cf86a2c56eed7f54f9743a6b87"
     }
   ],
   "kind": "scaling",
@@ -2578,5 +2596,10 @@
   "supersedes": null,
   "application_source": "exact frozen per-stage vendor and runner bundles",
   "analysis_source": "psana/psana/gpu/scripts/campaigns/perlmutter-sim10-scaleout-20261125/verify_archive.py",
-  "report_scope": "Cross-site Stage3 comparison plus original Perlmutter qualification history. Measurement metadata and unsuccessful_scaleout outcome describe the original Perlmutter campaign; SDF comparison sources are separately archived."
+  "report_scope": "Cross-site Stage3 comparison plus original Perlmutter qualification history. Measurement metadata and unsuccessful_scaleout outcome describe the original Perlmutter campaign; SDF comparison sources are separately archived.",
+  "report_review": {
+    "status": "pass",
+    "reviewed_commit": "0037b8c9d1c1d6bce15ddceef55149780f177648",
+    "scope": "Cross-site report coherence revision; historical campaign review remains separate"
+  }
 }
