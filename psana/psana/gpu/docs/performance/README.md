@@ -130,7 +130,7 @@ In a source checkout, open `docs/performance/campaigns/README.md` for working lo
 
 Completed Sim10 application campaign: [100k S/E/EC/ECC report](https://github.com/slac-lcls/lcls2/blob/results/psana2-gpu-scaling/psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-16-se-ec-ecc-100k/README.md). All35 cases passed; independent results review passed. Four-BD S/E/EC/ECC input rates: 5.181 / 5.156 / 4.966 / 4.780 GiB/s. No cube export or numerical CPU-reference comparison.
 
-C++ full-file reads, psana staging, and full cube processing measure different work. SDF fixes four BDs total in its GPU comparison; Perlmutter scales four BDs per GPU. The newer Perlmutter scaling policy uses fewer CPU cores per BD than the earlier stripe screen. Compare paired cases within a campaign, and do not treat reader bandwidth as a single-OST ceiling.
+C++ full-file reads, psana staging, and full cube processing measure different work. In the earlier staging screens, SDF fixed four BDs total in its GPU comparison; Perlmutter used four BDs per GPU. That Perlmutter GPU-scaling screen used fewer CPU cores per BD than its preceding stripe screen. Compare paired cases within a campaign, and do not treat reader bandwidth as a single-OST ceiling.
 
 
 [Record format](https://github.com/slac-lcls/lcls2/tree/results/psana2-gpu-scaling/psana/psana/gpu/docs/performance/FORMAT.md) · [Offline tools](https://github.com/slac-lcls/lcls2/tree/results/psana2-gpu-scaling/psana/psana/gpu/scripts/performance/README.md) · [Migration verification](https://github.com/slac-lcls/lcls2/tree/results/psana2-gpu-scaling/psana/psana/gpu/notes/scaling_migration_20261116/README.md).

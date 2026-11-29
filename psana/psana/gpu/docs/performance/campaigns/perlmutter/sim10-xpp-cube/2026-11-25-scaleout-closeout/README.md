@@ -64,7 +64,7 @@ Processing timers included event delivery, drain, final synchronization and in-l
 
 All listed allocations and steps completed 0:0. Both sites verified four active BDs and four distinct GPUs/node, seven disjoint physical cores/BD and separate three-core helper sets. Perlmutter's actual node event counts ranged 97.8k–102.2k at two nodes and 94.4k–103.2k at four nodes; no accidental concentration of BDs on one node was found. SDF passed all 112 per-node client-cache gates. Some loops at both sites were shorter than 60 seconds; these whole-loop results do not establish a steady-state plateau.
 
-Runtime/compiler and hardware differences limit causal attribution. SDF used Python 3.11.14, CuPy 14.0.1, KvikIO 26.10.00, CUDA 12.9 and OpenMPI 5.0.8; its GCC 14.3 differs from Perlmutter's GCC 13.2. SDF NIC snapshots do not establish complete storage-path traffic coverage or saturation. Higher observed SDF scaling does not by itself establish a Lustre defect or an isolated storage-server ceiling.
+Runtime/compiler and hardware differences limit causal attribution. SDF used Python 3.11.14, CuPy 14.0.1, KvikIO 26.10.00, CUDA 12.9 and OpenMPI 5.0.8; Perlmutter's launch environment used Cray MPICH/libfabric, CUDA 12.9 and GCC 13.2, compared with SDF's GCC 14.3. SDF NIC snapshots do not establish complete storage-path traffic coverage or saturation. Higher observed SDF scaling does not by itself establish a Lustre defect or an isolated storage-server ceiling.
 
 SDF sources: [report snapshot](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-results.md), [48 sample rows](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-runs.csv), [summary](../../../../../../notes/archives/io-decoupling-followup-20261128/SDF-summary.json), [comparison calculations](../../../../../../notes/archives/io-decoupling-followup-20261128/stage3-comparison-validation.json) and [provenance/validation guide](../../../../../../notes/archives/io-decoupling-followup-20261128/README.md). The report snapshot is a verbatim import; its internal links refer to its original source layout.
 
@@ -74,7 +74,7 @@ Stages 1 and 2 below were single-node Perlmutter qualification studies, includin
 
 ### Stage 1: reproduce the historical single-node campaign
 
-Historical framework `67c327a148a08b2aaf972e67e1e02e367c2b298f`; one BD/GPU. Batches 50 (1 BD) and 200 (4 BDs).
+Historical framework `67c327a148a08b2aaf972e67e1e02e367c2b298f`; one BD per GPU. Batches 50 (1 BD) and 200 (4 BDs).
 
 | Stage | Replay 1 BD/1 GPU | Replay 4 BD/4 GPU | Change from history, 1 / 4 BD |
 |---|---:|---:|---:|
@@ -130,6 +130,6 @@ Earlier setup failures remain part of the record: Stage 1 host preflight timed o
 
 The main result is stronger application weak scaling on SDF and lower efficiency on Perlmutter for the same Stage 3 workload definition. Investigate Perlmutter read throughput, concurrency and residual scaling before extending its application campaign.
 
-The separate staging-only diagnostic B retains full MPI dispatch, payload reads/H2D, parsing, event identities and buffer lifetimes, but replaces timed Lustre reads with a bounded node-local RAM bank. It reaches **26.78 / 53.49 / 109.20 GiB/s** on 1/2/4 nodes—approximately linear scaling. Independent Lustre readers in C do not consistently improve on matched A controls. This makes the remote read path a useful investigation lead.
+The separate Perlmutter staging-only diagnostic B retains full MPI dispatch, payload reads/H2D, parsing, event identities and buffer lifetimes, but replaces timed Lustre reads with a bounded node-local RAM bank. It reaches **26.78 / 53.49 / 109.20 GiB/s** on 1/2/4 nodes—approximately linear scaling. Independent Lustre readers in C do not consistently improve on matched A controls. This makes the remote read path a useful investigation lead.
 
 Those diagnostics use **16 BDs/node**, compared with four in this application comparison. Their Lustre-backed A/C runs already retain **83–87% four-node efficiency** and exceed the original application's aggregate input throughput. Consequently, they do not establish that a Lustre throughput ceiling caused Perlmutter's 53–55% application efficiency. Use matched reader/layout/client measurements to distinguish throughput, concurrency and access-pattern effects. See the [A/B/C/D* follow-up](IO_DECOUPLING_FOLLOWUP.md) and [bounded investigation plan](NEXT_STEPS.md). D* remains closed after one/two nodes; it is not a direct MPI-overhead measurement.
