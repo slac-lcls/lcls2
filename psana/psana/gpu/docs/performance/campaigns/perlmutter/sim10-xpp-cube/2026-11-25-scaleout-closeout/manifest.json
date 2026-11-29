@@ -2387,20 +2387,20 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/NEXT_STEPS.md",
-      "bytes": 3738,
-      "sha256": "1a2d13402fcc72436232190726ec0645f3a0a8d98a658d1af0adfce7247bc53c"
+      "bytes": 4322,
+      "sha256": "897a4e061c40374d7d98fb8790f0faaa8bdb1d9f74cd10c4b28f18b1b7e02082"
     },
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
-      "bytes": 8912,
-      "sha256": "32620a1754504916129ab9f1da49431d955cfa595a37914016642286974a148c"
+      "bytes": 12081,
+      "sha256": "c440e0198fda53b3812b31f2f6d8ee85c64dfe6d426431b42fd4866fc25ad1df"
     },
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/review.md",
-      "bytes": 1531,
-      "sha256": "d0961775a58e40bc5c64a9f0ea0122fec951fe75fb60c269d56e0fe8e9687218"
+      "bytes": 3446,
+      "sha256": "ecf349250b800970240747affa05dc8ef19e1a7c79ea5a41d16131c1771b5405"
     },
     {
       "role": "evidence",
@@ -2413,6 +2413,144 @@
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/summary.json",
       "bytes": 11360,
       "sha256": "9c5311d5d25e5a8e329d385fb8b120034834b7782ee86b220387c478cfcb3062"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
+      "bytes": 5129,
+      "sha256": "6d696590e69aa2136d10b2f3eac1ce96f13e8c1cc351a280f366a0a3597d5a7a"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/B-results.md",
+      "bytes": 16984,
+      "sha256": "866ead08f5d8aa41dd7bb82f594b81dcb399c58a6dff525e1cc644e2df4ab6be"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/C-results.md",
+      "bytes": 7170,
+      "sha256": "abd618da6268d98d6bcc9cb571d21156e31159947661b129c66bba07ebb52bd9"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-summary.json",
+      "bytes": 1131,
+      "sha256": "1e05cfda58a1e62db467d9a2ad810e87eef6e51c0425ef1fd23c80b537d79d7e"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-verification.json",
+      "bytes": 10640,
+      "sha256": "6eafc69549fca1ae739c4e073d7d4de7c11e66cd3145d60eef9ccb632cbfd435"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-summary.json",
+      "bytes": 1138,
+      "sha256": "a47fec8ec7377db37ea1e9289ea3ab246e3e713740f0ccec89c1ff5e2bcfa474"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-verification.json",
+      "bytes": 10205,
+      "sha256": "8897236bd9976086654a3f91143da6f9294b507031e42cb7459f4d39d8aadbf8"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/README.md",
+      "bytes": 2026,
+      "sha256": "81e504f4a2c52a9951adf5a2b8f84462b6bca924def285d8d0b0ef7e3bb3c305"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-import-verification.json",
+      "bytes": 8757,
+      "sha256": "c9c6b95867732c46a7b5a3d73e96bf272d9ae5de1c6be0def19ca34ba0c91bad"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-provenance.json",
+      "bytes": 1082,
+      "sha256": "f98fdbec1105012f5a0f1633a29cb58527dca11f3875b26f06689fc9f9fd90ea"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-results.md",
+      "bytes": 10708,
+      "sha256": "325f92b521af33b0e8d49ab52a5bed0cebb7f7194aad59349d3091a44b46f9b9"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-runs.csv",
+      "bytes": 8033,
+      "sha256": "38a793f6475514a312f7b978c204ed017f1e513fe4987e8a292d54f6ce72cbb2"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-source-review.json",
+      "bytes": 15265,
+      "sha256": "e9df2dfa0764a4856a6a21ce5d420ed666940afae24b5d67e5d85eef4f067018"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/SDF-summary.json",
+      "bytes": 7255,
+      "sha256": "407f3ea1015ad00adfd234395401a9a7899463cd55251e7d72242d3af078749f"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/closure.json",
+      "bytes": 700,
+      "sha256": "196b773dc3f69d74bb21b6270976a325848343f898e14b2341f7963de170904a"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/report-validation.json",
+      "bytes": 855,
+      "sha256": "88d903a8f5d869d811007d6c2239556808f6600fb792184ea115cc8e868ce391"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/round01-response.md",
+      "bytes": 744,
+      "sha256": "dbe0038ca38019fc165fe16690b373f5f332d8879137be007e7b827b21274601"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/round01-review.json",
+      "bytes": 8621,
+      "sha256": "24268168bbe450de5f3c69f291f355916595efa4e8828f35a5d0ee96497514a7"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/round02-review.json",
+      "bytes": 6189,
+      "sha256": "fef0b65e2302a82c651027284468e8225c03573572a9c8aa5ddfcd0884e3bc0c"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/round02-validation.json",
+      "bytes": 595,
+      "sha256": "0b5237d966f9bbe59df5fc516d00ebc483d1c884d0836844389f3e79547050b6"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/sources.json",
+      "bytes": 2838,
+      "sha256": "ddc4046990e6893af9eb6614d2ebd19e73bdebf3129bd2b19b223947f7fb0eda"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/stage3-comparison-review.json",
+      "bytes": 5357,
+      "sha256": "7b36230b02b356a3768e8eddb7e7f5d1aaa7564fd78b00a0f424d4f4bb6d0db1"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/stage3-comparison-validation.json",
+      "bytes": 2682,
+      "sha256": "1b9b5787c1c7a11cca21a3626a0b2c5fcfbac7460313b169c2e57ee0b92065ca"
     }
   ],
   "kind": "scaling",
