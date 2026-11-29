@@ -1,6 +1,8 @@
 # Sim10 campaign closeout: weak scaling did not succeed
 
-**Closed 2026-11-25. The performance objective was not met.** Historical replay and single-node PR331 qualification passed their diagnostic screens, but four-node weak-scaling efficiency was only **53–55%**. Execution and correctness gates passed; that does not make this a successful scaling result. Stop this campaign and test multi-node Lustre reading and psana2-gpu staging first.
+**Follow-up, 2026-11-28: investigate Lustre file-read scaling first.** In diagnostic B, replacing timed Lustre reads with bounded node-local RAM replay lets the full MPI staging/parsing pipeline scale from **26.78 to 53.49 to 109.20 GiB/s** on 1/2/4 nodes—approximately linear scaling. Full payload reads, H2D transfers, parsing, event identities and buffer lifetimes remain active. This points to the remote read path as the leading investigation target; it does not yet identify a specific Lustre, client or network bottleneck. See the short [A/B/C/D* and SDF summary](IO_DECOUPLING_FOLLOWUP.md).
+
+**Original campaign closed 2026-11-25 with its performance objective unmet.** Four-node application weak-scaling efficiency was **53–55%**, despite passing execution and correctness gates. The historical results below are unchanged. The new diagnostics use 16 BDs/node, versus this application's four, so they guide the next investigation rather than replace the original scaling result.
 
 ## Results
 
@@ -70,4 +72,4 @@ Earlier setup failures remain part of the record: Stage 1 host preflight timed o
 - [Frozen scripts and tests](../../../../../../scripts/campaigns/perlmutter-sim10-scaleout-20261125/README.md): exact executed bundles, group manifests, original Stage 3 preparation/qualification tests, restoration and offline validation instructions. Archived launch paths require explicit adaptation; do not execute relocated launchers unchanged.
 - [Review record](review.md) covers this final report and archive; old snapshot review statuses are historical, not the current closeout status.
 
-**Next: measure multi-node reading/staging before further application scaling.** Compare IOR, the five-file C++ reader and psana S on the same 1/2/4/8/16/24-node allocations; screen stripe counts and actual OST coverage. The historical C++ stripe screen was single-node. Distinguish storage behavior from shared-file access, EB supply and H2D costs. See [bounded follow-up](NEXT_STEPS.md). This closeout launches no new tests and makes no Lustre root-cause claim.
+**Next: investigate Lustre file-read scaling before further application scaling.** B demonstrates that the full MPI pipeline scales well when timed remote reads are removed; independent Lustre readers in C do not consistently improve on paired A. Use matched reader/layout/client measurements to narrow the read-path cause. See [new diagnostic evidence](IO_DECOUPLING_FOLLOWUP.md) and the [bounded investigation plan](NEXT_STEPS.md). This report update launches no new tests and makes no specific Lustre root-cause claim.

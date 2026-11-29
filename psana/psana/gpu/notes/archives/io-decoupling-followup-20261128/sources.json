@@ -1,0 +1,46 @@
+{
+  "B-results.md": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_20261125/RESULTS.md",
+    "sha256": "866ead08f5d8aa41dd7bb82f594b81dcb399c58a6dff525e1cc644e2df4ab6be"
+  },
+  "C-results.md": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_c_20261126/RESULTS.md",
+    "sha256": "abd618da6268d98d6bcc9cb571d21156e31159947661b129c66bba07ebb52bd9"
+  },
+  "D-n01-summary.json": {
+    "source": "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01/results/summary.json",
+    "sha256": "1e05cfda58a1e62db467d9a2ad810e87eef6e51c0425ef1fd23c80b537d79d7e"
+  },
+  "D-n02-summary.json": {
+    "source": "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n02/results/summary.json",
+    "sha256": "a47fec8ec7377db37ea1e9289ea3ab246e3e713740f0ccec89c1ff5e2bcfa474"
+  },
+  "D-n02-verification.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_d_20261128/two-node-verification.json",
+    "sha256": "8897236bd9976086654a3f91143da6f9294b507031e42cb7459f4d39d8aadbf8"
+  },
+  "SDF-results.md": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/README.md",
+    "sha256": "325f92b521af33b0e8d49ab52a5bed0cebb7f7194aad59349d3091a44b46f9b9"
+  },
+  "SDF-summary.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/summary.json",
+    "sha256": "407f3ea1015ad00adfd234395401a9a7899463cd55251e7d72242d3af078749f"
+  },
+  "SDF-runs.csv": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/runs.csv",
+    "sha256": "38a793f6475514a312f7b978c204ed017f1e513fe4987e8a292d54f6ce72cbb2"
+  },
+  "SDF-import-verification.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf-import-verification.json",
+    "sha256": "c9c6b95867732c46a7b5a3d73e96bf272d9ae5de1c6be0def19ca34ba0c91bad"
+  },
+  "SDF-provenance.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/PROVENANCE.json",
+    "sha256": "f98fdbec1105012f5a0f1633a29cb58527dca11f3875b26f06689fc9f9fd90ea"
+  },
+  "SDF-source-review.json": {
+    "source": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_abcd_20261128/sdf/source-review.json",
+    "sha256": "e9df2dfa0764a4856a6a21ce5d420ed666940afae24b5d67e5d85eef4f067018"
+  }
+}

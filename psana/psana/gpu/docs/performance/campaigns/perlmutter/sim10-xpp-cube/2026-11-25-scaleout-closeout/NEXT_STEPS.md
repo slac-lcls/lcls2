@@ -1,6 +1,6 @@
 # Next task: multi-node read and staging characterization
 
-The application scaleout campaign is closed as unsuccessful. Its 1/2/4-node measurements and runtime placement checks are in [the report](README.md). Begin a separate investigation; retain the qualified candidate and current data as controls.
+The application scaleout campaign remains closed as unsuccessful. The [A/B/C/D* and SDF follow-up](IO_DECOUPLING_FOLLOWUP.md) now gives a clearer lead: B scales approximately linearly with full MPI dispatch and node-local RAM, while independent Lustre readers in C do not consistently improve on paired A. Prioritize the Lustre file-read path; retain the qualified candidate and input as controls. D* is closed at the user's request after one/two nodes and is not a clean MPI-overhead measurement. The matrix below remains a proposed investigation, not a submitted campaign or a specific filesystem root-cause finding.
 
 1. Compare buffered POSIX IOR, the historical C++ five-file reader and psana S on GPU nodes at 1/2/4/8/16/24 nodes. Keep layer/layout comparisons on the same allocation and run them sequentially, with three repeats. Preserve actual rank/host/GPU records and per-node event/byte totals.
 2. Start at 1/4 nodes with stripe counts 1/2/4/8/16/32, fixed 1 MiB size. Carry count 2 and the best alternatives upward; retest a larger-count sentinel at 16/24 nodes. Inspect actual OST union/overlap across files. Test another placement before generalizing. Tune concurrency and stripe size separately.

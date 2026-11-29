@@ -1,0 +1,24 @@
+{
+  "checked_at_utc": "2026-11-29T00:37:50.387057+00:00",
+  "status": "pass",
+  "scope": "Documentation checks only; no new native execution",
+  "source_hashes_checked": 11,
+  "local_links_checked": 27,
+  "SDF_table": "all12medians and4efficiencies match imported summary",
+  "D": [
+    {
+      "nodes": 1,
+      "D": 25.155591615041246,
+      "paired_B": 27.47500907621352,
+      "D_slower_percent": 8.441916997146004
+    },
+    {
+      "nodes": 2,
+      "D": 46.586850446334964,
+      "paired_B": 53.984952636206806,
+      "D_slower_percent": 13.704007929257788
+    }
+  ],
+  "PM_table": "Rounded values checked against preserved B-results.md and C-results.md; A uses accepted C controls; D uses paired B controls for slowdown",
+  "historical_results": "Only README lead/conclusion and NEXT_STEPS lead edited; source tables and raw archives unchanged"
+}

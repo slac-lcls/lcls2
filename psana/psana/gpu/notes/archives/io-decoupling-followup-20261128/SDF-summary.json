@@ -1,0 +1,287 @@
+{
+  "status": "passed",
+  "expected_cases": 48,
+  "framework": "5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad",
+  "groups": [
+    {
+      "name": "weak-n01",
+      "job": "47288926",
+      "hosts": [
+        "sdfampere023"
+      ],
+      "status": "passed_pending_scheduler_review",
+      "audited_cases": 16,
+      "current": null,
+      "error": null,
+      "drift": [
+        {
+          "repeat": 1,
+          "rate_ratio": 1.0084228973417917
+        },
+        {
+          "repeat": 2,
+          "rate_ratio": 1.003014795287757
+        },
+        {
+          "repeat": 3,
+          "rate_ratio": 0.9751450502854455
+        }
+      ]
+    },
+    {
+      "name": "weak-n02",
+      "job": "47313914",
+      "hosts": [
+        "sdfampere035",
+        "sdfampere036"
+      ],
+      "status": "passed_pending_scheduler_review",
+      "audited_cases": 16,
+      "current": null,
+      "error": null,
+      "drift": [
+        {
+          "repeat": 1,
+          "rate_ratio": 0.9986343113287451
+        },
+        {
+          "repeat": 2,
+          "rate_ratio": 0.9749128499157196
+        },
+        {
+          "repeat": 3,
+          "rate_ratio": 0.9877446833727354
+        }
+      ]
+    },
+    {
+      "name": "weak-n04",
+      "job": "47358696",
+      "hosts": [
+        "sdfampere026",
+        "sdfampere027",
+        "sdfampere028",
+        "sdfampere029"
+      ],
+      "status": "passed_pending_scheduler_review",
+      "audited_cases": 16,
+      "current": null,
+      "error": null,
+      "drift": [
+        {
+          "repeat": 1,
+          "rate_ratio": 1.0301114698534763
+        },
+        {
+          "repeat": 2,
+          "rate_ratio": 0.9976643001103817
+        },
+        {
+          "repeat": 3,
+          "rate_ratio": 0.984818183921322
+        }
+      ]
+    }
+  ],
+  "exclusions": "Failed-group samples retained in CSV but excluded from cell medians and scaling",
+  "results": [
+    {
+      "stage": "S",
+      "nodes": 1,
+      "events": 100000,
+      "loop_seconds": [
+        50.914235214702785,
+        50.53511740453541,
+        49.255701466463506
+      ],
+      "median_rate": 1978.8219585896366,
+      "time_cv_percent": 1.7299460447874504,
+      "noisy": false,
+      "median_per_node_rate": 1978.8219585896366,
+      "weak_efficiency": 1.0,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "E",
+      "nodes": 1,
+      "events": 100000,
+      "loop_seconds": [
+        50.37351494655013,
+        50.54348315950483,
+        51.64012002758682
+      ],
+      "median_rate": 1978.4944319017466,
+      "time_cv_percent": 1.3519175011908073,
+      "noisy": false,
+      "median_per_node_rate": 1978.4944319017466,
+      "weak_efficiency": 1.0,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "EC",
+      "nodes": 1,
+      "events": 100000,
+      "loop_seconds": [
+        53.94797697570175,
+        52.84634537156671,
+        53.13290268741548
+      ],
+      "median_rate": 1882.072970646962,
+      "time_cv_percent": 1.0721540182691045,
+      "noisy": false,
+      "median_per_node_rate": 1882.072970646962,
+      "weak_efficiency": 1.0,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "ECC",
+      "nodes": 1,
+      "events": 100000,
+      "loop_seconds": [
+        56.34042549598962,
+        55.10769460070878,
+        56.721566539257765
+      ],
+      "median_rate": 1774.924472430868,
+      "time_cv_percent": 1.5048223500721993,
+      "noisy": false,
+      "median_per_node_rate": 1774.924472430868,
+      "weak_efficiency": 1.0,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "S",
+      "nodes": 2,
+      "events": 200000,
+      "loop_seconds": [
+        57.470748166553676,
+        56.587150507606566,
+        57.5912810433656
+      ],
+      "median_rate": 3480.0312572995917,
+      "time_cv_percent": 0.9582263884468649,
+      "noisy": false,
+      "median_per_node_rate": 1740.0156286497959,
+      "weak_efficiency": 0.8793189407954393,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "E",
+      "nodes": 2,
+      "events": 200000,
+      "loop_seconds": [
+        59.01026490237564,
+        57.95584488194436,
+        57.949405988678336
+      ],
+      "median_rate": 3450.9030177611694,
+      "time_cv_percent": 1.047311752674187,
+      "noisy": false,
+      "median_per_node_rate": 1725.4515088805847,
+      "weak_efficiency": 0.8721032928164802,
+      "short_loop_count": 3
+    },
+    {
+      "stage": "EC",
+      "nodes": 2,
+      "events": 200000,
+      "loop_seconds": [
+        58.15895429812372,
+        60.455183608457446,
+        61.01476716529578
+      ],
+      "median_rate": 3308.235755188754,
+      "time_cv_percent": 2.5274699619845493,
+      "noisy": false,
+      "median_per_node_rate": 1654.117877594377,
+      "weak_efficiency": 0.8788808422373626,
+      "short_loop_count": 1
+    },
+    {
+      "stage": "ECC",
+      "nodes": 2,
+      "events": 200000,
+      "loop_seconds": [
+        60.10950471740216,
+        60.13008770253509,
+        59.97436715196818
+      ],
+      "median_rate": 3327.2608207350354,
+      "time_cv_percent": 0.14081906983126208,
+      "noisy": false,
+      "median_per_node_rate": 1663.6304103675177,
+      "weak_efficiency": 0.9372964518817376,
+      "short_loop_count": 1
+    },
+    {
+      "stage": "S",
+      "nodes": 4,
+      "events": 400000,
+      "loop_seconds": [
+        63.52182992082089,
+        61.74257551506162,
+        60.32236443879083
+      ],
+      "median_rate": 6478.511734620191,
+      "time_cv_percent": 2.5913811737829593,
+      "noisy": false,
+      "median_per_node_rate": 1619.6279336550479,
+      "weak_efficiency": 0.8184808777892294,
+      "short_loop_count": 0
+    },
+    {
+      "stage": "E",
+      "nodes": 4,
+      "events": 400000,
+      "loop_seconds": [
+        62.96849882975221,
+        60.1071208762005,
+        62.909470435231924
+      ],
+      "median_rate": 6358.343143451154,
+      "time_cv_percent": 2.6377012326316307,
+      "noisy": false,
+      "median_per_node_rate": 1589.5857858627885,
+      "weak_efficiency": 0.8034320239834409,
+      "short_loop_count": 0
+    },
+    {
+      "stage": "EC",
+      "nodes": 4,
+      "events": 400000,
+      "loop_seconds": [
+        62.41267948690802,
+        61.59661462157965,
+        64.81904123723507
+      ],
+      "median_rate": 6408.954130609084,
+      "time_cv_percent": 2.661686394291657,
+      "noisy": false,
+      "median_per_node_rate": 1602.238532652271,
+      "weak_efficiency": 0.8513158403744049,
+      "short_loop_count": 0
+    },
+    {
+      "stage": "ECC",
+      "nodes": 4,
+      "events": 400000,
+      "loop_seconds": [
+        63.724277241155505,
+        63.57643427979201,
+        62.105291184969246
+      ],
+      "median_rate": 6291.6394184620285,
+      "time_cv_percent": 1.4177497692701007,
+      "noisy": false,
+      "median_per_node_rate": 1572.9098546155071,
+      "weak_efficiency": 0.8861841047587284,
+      "short_loop_count": 0
+    }
+  ],
+  "cases": 48,
+  "primary_cases": 36,
+  "method": "Median of three whole-loop rates; weak efficiency R(N)/(N*R(1))",
+  "variability": "Sample standard deviation / mean of loop seconds; >5% flagged noisy",
+  "short_loop": "Below 60 seconds, diagnostic only; no steady-state plateau claim",
+  "numerical": "Sampled CPU-reference ECC acceptance; not exhaustive timed-pixel validation"
+}

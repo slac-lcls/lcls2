@@ -1,0 +1,263 @@
+{
+  "status": "pass",
+  "checked_at_utc": "2026-11-28T19:42:37.931437+00:00",
+  "packet": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128",
+  "packet_files_verified": 2073,
+  "manifest_sha256": "257dab306851d21f6da93a9e4babb8c76a77463d60462e5ff39f5343865d08e0",
+  "imported": {
+    "README.md": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/README.md",
+      "sha256": "325f92b521af33b0e8d49ab52a5bed0cebb7f7194aad59349d3091a44b46f9b9"
+    },
+    "runs.csv": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/runs.csv",
+      "sha256": "38a793f6475514a312f7b978c204ed017f1e513fe4987e8a292d54f6ce72cbb2"
+    },
+    "summary.json": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/summary.json",
+      "sha256": "407f3ea1015ad00adfd234395401a9a7899463cd55251e7d72242d3af078749f"
+    },
+    "validation.json": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/validation.json",
+      "sha256": "1527485144c772a55278db2b6a5943aa5bae16d9c1c5007e281bbfc6293d84c0"
+    },
+    "supplemental-checks.json": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/supplemental-checks.json",
+      "sha256": "221f9b3508d58f72d29339c8e30369c687b1f66ceb05870d133de19960f240f5"
+    },
+    "HANDOFF.md": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/HANDOFF.md",
+      "sha256": "038aedce5bb81b2ded826d890c8a63607a39188a0e9ce108cd6d6ae607370e6e"
+    },
+    "PROVENANCE.json": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/PROVENANCE.json",
+      "sha256": "f98fdbec1105012f5a0f1633a29cb58527dca11f3875b26f06689fc9f9fd90ea"
+    },
+    "packet-SHA256SUMS": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/SHA256SUMS",
+      "sha256": "257dab306851d21f6da93a9e4babb8c76a77463d60462e5ff39f5343865d08e0"
+    },
+    "source-review.json": {
+      "source": "/pscratch/sd/m/monarin/agent-work/lcls2/sdf-sim10-results-20261128/repository/psana/psana/gpu/scripts/campaigns/sdf-sim10-scaleout-20261125/reviews/complete-closeout-review-02.json",
+      "sha256": "e9df2dfa0764a4856a6a21ce5d420ed666940afae24b5d67e5d85eef4f067018"
+    }
+  },
+  "cases": 48,
+  "primary_cases": 36,
+  "summary_cells": [
+    {
+      "stage": "S",
+      "nodes": 1,
+      "events_s": 1978.8219585896366,
+      "time_cv_percent": 1.7299460447874504,
+      "seconds": [
+        50.914235214702785,
+        50.53511740453541,
+        49.255701466463506
+      ],
+      "weak_efficiency": 1.0
+    },
+    {
+      "stage": "E",
+      "nodes": 1,
+      "events_s": 1978.4944319017466,
+      "time_cv_percent": 1.3519175011908073,
+      "seconds": [
+        50.37351494655013,
+        50.54348315950483,
+        51.64012002758682
+      ],
+      "weak_efficiency": 1.0
+    },
+    {
+      "stage": "EC",
+      "nodes": 1,
+      "events_s": 1882.072970646962,
+      "time_cv_percent": 1.0721540182691045,
+      "seconds": [
+        53.94797697570175,
+        52.84634537156671,
+        53.13290268741548
+      ],
+      "weak_efficiency": 1.0
+    },
+    {
+      "stage": "ECC",
+      "nodes": 1,
+      "events_s": 1774.924472430868,
+      "time_cv_percent": 1.5048223500721993,
+      "seconds": [
+        56.34042549598962,
+        55.10769460070878,
+        56.721566539257765
+      ],
+      "weak_efficiency": 1.0
+    },
+    {
+      "stage": "S",
+      "nodes": 2,
+      "events_s": 3480.0312572995917,
+      "time_cv_percent": 0.9582263884468648,
+      "seconds": [
+        57.470748166553676,
+        56.587150507606566,
+        57.5912810433656
+      ],
+      "weak_efficiency": 0.8793189407954393
+    },
+    {
+      "stage": "E",
+      "nodes": 2,
+      "events_s": 3450.9030177611694,
+      "time_cv_percent": 1.047311752674187,
+      "seconds": [
+        59.01026490237564,
+        57.95584488194436,
+        57.949405988678336
+      ],
+      "weak_efficiency": 0.8721032928164802
+    },
+    {
+      "stage": "EC",
+      "nodes": 2,
+      "events_s": 3308.235755188754,
+      "time_cv_percent": 2.5274699619845493,
+      "seconds": [
+        58.15895429812372,
+        60.455183608457446,
+        61.01476716529578
+      ],
+      "weak_efficiency": 0.8788808422373626
+    },
+    {
+      "stage": "ECC",
+      "nodes": 2,
+      "events_s": 3327.2608207350354,
+      "time_cv_percent": 0.14081906983126205,
+      "seconds": [
+        60.10950471740216,
+        60.13008770253509,
+        59.97436715196818
+      ],
+      "weak_efficiency": 0.9372964518817376
+    },
+    {
+      "stage": "S",
+      "nodes": 4,
+      "events_s": 6478.511734620191,
+      "time_cv_percent": 2.5913811737829593,
+      "seconds": [
+        63.52182992082089,
+        61.74257551506162,
+        60.32236443879083
+      ],
+      "weak_efficiency": 0.8184808777892294
+    },
+    {
+      "stage": "E",
+      "nodes": 4,
+      "events_s": 6358.343143451154,
+      "time_cv_percent": 2.6377012326316307,
+      "seconds": [
+        62.96849882975221,
+        60.1071208762005,
+        62.909470435231924
+      ],
+      "weak_efficiency": 0.8034320239834409
+    },
+    {
+      "stage": "EC",
+      "nodes": 4,
+      "events_s": 6408.954130609084,
+      "time_cv_percent": 2.6616863942916575,
+      "seconds": [
+        62.41267948690802,
+        61.59661462157965,
+        64.81904123723507
+      ],
+      "weak_efficiency": 0.8513158403744049
+    },
+    {
+      "stage": "ECC",
+      "nodes": 4,
+      "events_s": 6291.6394184620285,
+      "time_cv_percent": 1.4177497692701007,
+      "seconds": [
+        63.724277241155505,
+        63.57643427979201,
+        62.105291184969246
+      ],
+      "weak_efficiency": 0.8861841047587284
+    }
+  ],
+  "anchors": [
+    {
+      "group": "weak-n01",
+      "repeat": "1",
+      "drift_percent": 0.8422897341791691
+    },
+    {
+      "group": "weak-n01",
+      "repeat": "2",
+      "drift_percent": 0.3014795287757055
+    },
+    {
+      "group": "weak-n01",
+      "repeat": "3",
+      "drift_percent": -2.4854949714554597
+    },
+    {
+      "group": "weak-n02",
+      "repeat": "1",
+      "drift_percent": -0.1365688671254861
+    },
+    {
+      "group": "weak-n02",
+      "repeat": "2",
+      "drift_percent": -2.508715008428042
+    },
+    {
+      "group": "weak-n02",
+      "repeat": "3",
+      "drift_percent": -1.2255316627264645
+    },
+    {
+      "group": "weak-n04",
+      "repeat": "1",
+      "drift_percent": 3.0111469853476347
+    },
+    {
+      "group": "weak-n04",
+      "repeat": "2",
+      "drift_percent": -0.23356998896183478
+    },
+    {
+      "group": "weak-n04",
+      "repeat": "3",
+      "drift_percent": -1.5181816078677968
+    }
+  ],
+  "cache_gates": 112,
+  "cache_second_attempts": 32,
+  "cache_max_seconds": 129.88795738946646,
+  "max_time_cv_percent": 2.6616863942916575,
+  "max_abs_anchor_drift_percent": 3.0111469853476347,
+  "provenance": {
+    "source_commit": "c8bb0c1a657c698c739aa690b5c6276769ee0b33",
+    "reviewed_commit": "ab2554cd574889f7e53faea50964d7ab9ffaaba2",
+    "framework": "5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad",
+    "frozen_adapter": "5a87088dc746b9e051c0d5eac2d1715eff29a10f",
+    "source_repository": "/sdf/scratch/users/m/monarin/agent-work/lcls2/sdf-sim10-20261125/attempt01/campaign",
+    "selected_paths": [
+      "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete",
+      "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-25-scaleout",
+      "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout",
+      "psana/psana/gpu/scripts/campaigns/sdf-sim10-scaleout-20261125",
+      "psana/psana/gpu/notes/archives/sdf-sim10-scaleout-20261128-complete",
+      "psana/psana/gpu/notes/archives/sdf-sim10-scaleout-20261125"
+    ],
+    "raw_sdf_root": "/sdf/scratch/users/m/monarin/agent-work/lcls2/sdf-sim10-20261125/attempt02",
+    "transfer_scope": "Reference results and evidence only; no remote code/experiment changes"
+  },
+  "scope": "Transferred bytes and CSV summaries/anchor/cache/scheduler receipts reconciled locally; large raw event lists remain on SDF; no launcher executed or new native validation claimed"
+}

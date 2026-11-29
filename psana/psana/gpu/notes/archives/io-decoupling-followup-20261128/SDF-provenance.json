@@ -1,0 +1,17 @@
+{
+  "source_commit": "c8bb0c1a657c698c739aa690b5c6276769ee0b33",
+  "reviewed_commit": "ab2554cd574889f7e53faea50964d7ab9ffaaba2",
+  "framework": "5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad",
+  "frozen_adapter": "5a87088dc746b9e051c0d5eac2d1715eff29a10f",
+  "source_repository": "/sdf/scratch/users/m/monarin/agent-work/lcls2/sdf-sim10-20261125/attempt01/campaign",
+  "selected_paths": [
+    "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete",
+    "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-25-scaleout",
+    "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout",
+    "psana/psana/gpu/scripts/campaigns/sdf-sim10-scaleout-20261125",
+    "psana/psana/gpu/notes/archives/sdf-sim10-scaleout-20261128-complete",
+    "psana/psana/gpu/notes/archives/sdf-sim10-scaleout-20261125"
+  ],
+  "raw_sdf_root": "/sdf/scratch/users/m/monarin/agent-work/lcls2/sdf-sim10-20261125/attempt02",
+  "transfer_scope": "Reference results and evidence only; no remote code/experiment changes"
+}

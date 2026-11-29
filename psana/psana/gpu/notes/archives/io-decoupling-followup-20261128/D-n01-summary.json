@@ -1,0 +1,47 @@
+{
+  "status": "pass",
+  "comparisons": {
+    "B": {
+      "rates": [
+        27.47500907621352,
+        27.325223696891317,
+        27.533764955866232
+      ],
+      "median_gib_s": 27.47500907621352,
+      "cv": 0.0039180984329768315,
+      "anchor_drift": 0.010563339808122407,
+      "seconds": [
+        91.06653865403496,
+        91.5657271030359,
+        90.87220654601697
+      ],
+      "stability_limit": 0.05,
+      "stable": true
+    },
+    "D": {
+      "rates": [
+        24.873012871021924,
+        25.212966161891444,
+        25.155591615041246
+      ],
+      "median_gib_s": 25.155591615041246,
+      "cv": 0.00725602115394867,
+      "anchor_drift": 0.015595806696342862,
+      "seconds": [
+        100.59312030405272,
+        99.23679586104117,
+        99.46313385700341
+      ],
+      "stability_limit": 0.05,
+      "stable": true
+    }
+  },
+  "d_over_b": 0.91558083002854,
+  "comparison_100k": {
+    "B": 26.778895885660685,
+    "D": 25.48856855386839
+  },
+  "scope": "shared resident tmpfs bank; B full MPI vs D exact captured assignment/order with independent pacing",
+  "nodes": 1,
+  "events_per_node": 800000
+}

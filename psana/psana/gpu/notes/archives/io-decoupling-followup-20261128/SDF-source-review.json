@@ -1,0 +1,83 @@
+{
+  "reviewed_commit": "ab2554cd574889f7e53faea50964d7ab9ffaaba2",
+  "verdict": "pass",
+  "summary": "Final closeout review round 2 of 3 at ab2554cd5 for the complete SDF Sim10 1/2/4-node weak-scaling report (R = docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete). Answer to the user's question, as evidenced by the committed receipts: the four-node job 47358696 completed 0:0 (58m52s, sdfampere026-029, all 21 sacct steps COMPLETED 0:0 in A/weak-n04/final-accounting.txt), so all three allocations and all 48 cases (36 primary, 3 ECC acceptance, 9 S anchors) passed. I independently recomputed from runs.csv every one of the 12 cell medians, the 2- and 4-node weak efficiencies (87.93/87.21/87.89/93.73% and 81.85/80.34/85.13/88.62%), the per-node primary loop ranges (49.26-56.72, 56.59-61.01, 60.11-64.82 s), the maximum CVs (1.73/2.53/2.66%), all nine anchor drift ratios (max 2.49/2.51/3.01%), the 3.54x ECC 1-to-4 ratio, the 112 cache gates (16/32/64 with 1/15/16 retries, ranges 47.64-119.56 / 47.07-126.72 / 47.10-129.89 s, none over two attempts), and all 24 NIC RX/TX median cells from validation.json networks; every README number matches. The PM Stage 3 comparison values (53.19/53.19/54.97/54.96%) match the frozen Perlmutter summary.json campaign_stage 3 rows. Native 812/280 totals, 6/10/18 rank placement, 4 BDs per host with 7 cores/BD and 3/helper, interleave=all and explicit --host ordering, A100 allocation (gres/gpu:a100=16), sbatch flags (112 CPUs, exclusive, no-requeue, 03:16:00, lcls:data normal) and GCC 14.3 vs PM 13.2 / library versions are all backed by committed receipts. verify_complete.py is reporting-only, writes only validation.json and the sacct accounting copies, and its recorded receipt (final-validation.txt) matches validation.json; the audit_placement correction is accurately disclosed and the erroneous first run wrote no success receipt. The README keeps the agreed caveats: weak not fixed-work scaling, no plateau claim, CV noisy flag vs 5% anchor hard gate, client-cache-only cold state, NIC counters not storage coverage or saturation, sampled not exhaustive ECC acceptance, descriptive cross-site comparison with no causal claim. Five low, non-blocking findings: F-SDFC-01 and F-SDFC-02 recur from round 1 (unexplained 'passed_pending_scheduler_review' label now on all three groups; verify_complete.py reads drift from the runner summary instead of recomputing it from CSV), plus timezone ambiguity for the 'November 26' completion date (archive UTC stamps show Nov 27 for the four-node job), unflagged 4-5x RX outliers hidden by the NIC medians, and incomplete weak-n04 metrics in the campaign status.json. Pass means the report faithfully describes a completed, passing sweep; no runtime or result was changed and no tests were run by this review.",
+  "checks": [
+    "Read R/README.md, runs.csv (48 rows), summary.json, validation.json, final-validation.txt, final-validation-development.txt, scheduler-summary.txt, final-export.json; C/resubmission/verify_complete.py, final-scope.md, README.md; C/status.json; A/identity.json, raw-index.json (head), weak-n04 plan.json, launch-command.json, submission.json, slurm-job.txt, job-started.txt, final-accounting.txt, placement.json, r1-EC cache receipt, r3-EC and accept-ECC compact records (partial), device guard receipt",
+    "Recomputed all 12 medians from CSV rates: 1-node S 1978.82 (1964.09/1978.82/2030.22), E 1978.49, EC 1882.07, ECC 1774.92; 2-node 3480.03/3450.90/3308.24/3327.26; 4-node 6478.51/6358.34/6408.95/6291.64; all match README table and summary.json median_rate",
+    "Recomputed weak efficiencies R(N)/(N*R1): 2-node 0.87932/0.87210/0.87888/0.93730; 4-node 0.81848/0.80343/0.85132/0.88618; match summary.json and README 87.93/87.21/87.89/93.73% and 81.85/80.34/85.13/88.62%; ECC 6291.64/1774.92 = 3.54x as stated",
+    "Verified primary loop ranges per node count from CSV full rows (49.256-56.722, 56.587-61.015, 60.107-64.819 s), max CVs 1.730/2.527/2.662% from summary.json cells, and short_loop_count values 3,3,3,3,3,3,1,1,0,0,0,0 consistent with 'many below 60 s'",
+    "Recomputed all nine anchor drift ratios anchor/primary-S per repeat: 1.008423/1.003015/0.975145, 0.998634/0.974913/0.987745, 1.030111/0.997664/0.984818; match summary.json drift and README 2.49/2.51/3.01% maxima",
+    "Counted validation.json cache_gates: 16+32+64 = 112, retries 1/15/16 = 32, none with attempts > 2, ranges 47.637-119.562, 47.067-126.720, 47.102-129.888 s; max 129.888 matches README and cache_max_seconds; confirmed r1-EC/sdfampere026 receipt shows attempt 1 with 4 resident pages in s007 then attempt 2 zero on both scans, five files, pages 51242631/61490684/71738737x3",
+    "Recomputed all 24 NIC median cells from validation.json networks (e.g. 1-node S RX 16818077 -> 16.82 MB, TX 167721181 -> 167.72 MB; 4-node ECC RX 84848870 -> 84.85, TX 843486113 -> 843.49); all match README table",
+    "Verified PM Stage 3 four-node weak_efficiency_percent in perlmutter/.../2026-11-25-scaleout-closeout/summary.json: S 53.188, E 53.187, EC 54.970, ECC 54.962 -> README 53.19/53.19/54.97/54.96% and 53.2-55.0% range",
+    "Verified scheduler: scheduler-summary.txt and validation.json groups.scheduler show 47288926/47313914/47358696 COMPLETED 0:0 with 00:44:22/00:55:39/00:58:52 on sdfampere023, [035-036], [026-029]; A/weak-n04/final-accounting.txt lists job, batch, extern and steps .0-.18 all COMPLETED 0:0",
+    "Verified 4-node r3-EC compact record: 18 ranks, ranks 0-1 zero events, per-host BD sums 95000/102800/103200/99000 = 400000 equal node_events; hz 6171.026 and raw_sha256 80de1dee... match CSV row",
+    "Verified placement.json weak-n04: rank_hosts 6 on sdfampere026 then 4 each on 027/028/029; mapping 3 cores for ranks 0-1 and 7 cores per BD; r1-S.command.json contains --host and --interleave=all; slurm-job.txt AllocTRES gres/gpu:a100=16, CPUs/Task=112, TimeLimit 03:16:00, Requeue=0, QOS normal, Account lcls:data@ampere",
+    "Verified native counts: 29 tests x 4 GPUs x nodes = 116/232/464 = 812; 10 guards x 4 x nodes = 280; guard receipts carry uuid and cupy 14.0.1; verify_complete.py asserts distinct guard UUIDs per group; fresh preflight 47285963 116/40 recorded in C/status.json",
+    "Verified ECC acceptance evidence: accept-ECC.audit.json status pass 2006 events (2-node); 4-node accept-ECC compact shows sampled_numerical_reference_checked true, numerical_reference_checked false, per-BD sampled_numerical_reference blocks with scope 'Deterministic sampled pixels ... not exhaustive' consistent with README caveat",
+    "Verified compiler/library claims against C/evidence/build-receipt.json (Python 3.11.14 [GCC 14.3.0], gcc 14.3.0) and perlmutter stage bundles runtime.sh (module load gcc-native/13.2 cudatoolkit/12.9); sdf-library-inventory.json previously reviewed for Open MPI 5.0.8 and CUDA 12.9",
+    "Reviewed verify_complete.py: reporting-only; reads frozen gate.completed/identity, storage.validate_cache_gate, topology.audit_placement; asserts 48 rows (36/3/9), bundle and external SHA pins, 4*nodes device/guard receipts, raw SHA and rate per row, audit_placement == node_events plus separate 4 BDs/host assertion, compact rank sums, one NIC observer per node with non-negative deltas, cache receipt equality to raw node_observations and page counts from st_size, common identity across groups, exact median/CV/efficiency/short-loop recomputation; writes only validation.json and A/<group>/final-accounting.txt; final-validation.txt fields match validation.json",
+    "Verified final-validation-development.txt describes the audit_placement assertion error and that no validation.json was written by the failed run, matching README lines 151-155",
+    "Confirmed the earlier incomplete report (2026-11-25-scaleout) and archive (sdf-sim10-scaleout-20261125) still exist with summary status 'incomplete' and are not referenced in the new medians; new runs.csv contains only attempt02 jobs",
+    "Checked C/status.json: complete_sweep_review round 2 of 3 verdict pending, resubmission groups all passed with jobs/elapsed matching report, all_cases_passed 48, final_report/final_archive paths correct",
+    "Checked relative link targets in README: perlmutter closeout README, runs.csv, summary.json, validation.json, archive directory, cache_diagnostic/README.md and resubmission/README.md all exist",
+    "Searched prior finding IDs: F-SDFC-01/02 from closeout-review-01.json apply again and are reused; no F-SDFWC IDs existed before"
+  ],
+  "limitations": [
+    "No commands were run and no hashes, medians, sacct output or git diffs were regenerated by tooling; all recomputation was done by hand from committed text and is therefore limited to the printed precision.",
+    "The raw scratch root /sdf/scratch/users/m/monarin/agent-work/lcls2/sdf-sim10-20261125/attempt02 was not read; raw result JSON SHA-256 values, bundle/external pins and the 2,713-file raw index were accepted from the committed CSV, identity.json, raw-index.json head and the verify_complete.py receipt rather than re-hashed.",
+    "validation.json and final-validation.txt are the self-reported output of verify_complete.py; I reviewed the script and its receipt but did not execute it.",
+    "The byte-identity of the earlier incomplete report and archive since round 1, and of the runtime bundles since 5a87088dc, was not verified (no git access); it is inferred from identity.json, plan source_commit fields and the status record.",
+    "The per-case archive records are large (the 4-node r3-EC record is 5,072 lines and accept-ECC over 15,000 lines because node_observations embed meminfo and bdi snapshots); only one primary record, one acceptance record and one cache receipt were sampled, and rank sums were checked for r3-EC only.",
+    "Only the weak-n04 device guard, placement, submission and scheduler files were opened; weak-n01/n02 equivalents were accepted from validation.json, the completion-review receipts and the resubmission README.",
+    "The sacct timestamps in scheduler-summary.txt carry no timezone; I inferred they are Pacific local time from the UTC values in slurm-job.txt and submission.json."
+  ],
+  "findings": [
+    {
+      "id": "F-SDFC-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/summary.json",
+      "line": 12,
+      "evidence": "All three group records carry status 'passed_pending_scheduler_review' (lines 12, 38, 66) while the top-level status is 'passed'. This is the frozen runner's terminal label; the scheduler review did pass (validation.json groups[].scheduler, scheduler-summary.txt, A/weak-nXX/final-accounting.txt all COMPLETED 0:0). README line 147-149 explains the generic exclusion-policy string but says nothing about this label, so a reader of summary.json alone could think the groups are still provisional. Recurs from closeout round 1.",
+      "requested_change": "Optionally add one sentence to README near line 147 stating that 'passed_pending_scheduler_review' is the frozen runner's terminal per-group label and that the scheduler/identity gate passed as recorded in validation.json and scheduler-summary.txt. Non-blocking; no measurement changes."
+    },
+    {
+      "id": "F-SDFC-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/campaigns/sdf-sim10-scaleout-20261125/resubmission/verify_complete.py",
+      "line": 97,
+      "evidence": "max_anchor_drift_percent is taken from cell_summary['drift'] produced by the frozen runner rather than recomputed from runs.csv anchor and primary-S rows, and the per-node-count retry counts and elapsed ranges stated in README lines 67-69 are not asserted (only the 112 total, 32 retries and global max are). I recomputed all nine ratios by hand (e.g. 4-node r1 6486.66/6297.05 = 1.030111 -> 3.01%) and the per-node 1/15/16 retries and ranges; all are correct, so this is a helper coverage gap, not a report error.",
+      "requested_change": "Optional, deferrable: assert each summary drift rate_ratio equals anchor_rate/primary_S_rate per repeat from runs.csv, and assert per-group retry counts and min/max cache elapsed match the README table. No change to frozen runtime or reported values."
+    },
+    {
+      "id": "F-SDFWC-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/README.md",
+      "line": 11,
+      "evidence": "README states 'All jobs completed on November 26, 2026' and scheduler-summary.txt shows 47358696 2026-11-26T18:30:59 to 19:29:51 with no timezone, but the archived UTC receipts for the same job show SubmitTime/StartTime 2026-11-27T02:30:12/02:30:59 (A/weak-n04/slurm-job.txt, submission.json, job-started.txt 'Fri Nov 27 02:31:00 UTC'). The date is correct only in Pacific local time; the two committed sources disagree by date without a stated zone.",
+      "requested_change": "Add '(Pacific)' or the UTC equivalent to the completion-date sentence and note that scheduler-summary.txt times are site-local while archive submission receipts are UTC. Non-blocking."
+    },
+    {
+      "id": "F-SDFWC-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/sdf/sim10-xpp-cube/2026-11-28-scaleout-complete/README.md",
+      "line": 86,
+      "evidence": "The NIC table reports medians only. validation.json networks shows per-case RX outliers four to five times the median that the medians hide: 2-node r1-EC RX 168,868,951 B vs 43,382,923 and 42,050,704 for r2/r3-EC; 2-node r2-anchor-S 168,537,732; 4-node r1-S 215,689,744 and r1-E 215,277,011 vs 80-106 MB for the other repeats; 4-node r3-anchor-S 211,457,256. The README's general caveat about 'unrelated host traffic' is correct but does not tell the reader the raw RX spread is this wide, so the median RX column could be over-interpreted as a stable per-mode quantity.",
+      "requested_change": "Add one sentence after the NIC table noting that individual-repeat RX deltas vary by up to about 5x (cite the 2-node r1-EC and 4-node r1-S/r1-E values) and pointing to validation.json networks for raw values. Non-blocking; no measurement changes."
+    },
+    {
+      "id": "F-SDFWC-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/campaigns/sdf-sim10-scaleout-20261125/status.json",
+      "line": 177,
+      "evidence": "resubmission.groups.weak-n04 records state, job, hosts and elapsed but omits maximum_time_cv_percent, maximum_anchor_drift_percent, cache_max_elapsed_seconds and completion_evidence that weak-n01 and weak-n02 carry (lines 159-162, 172-175); the correct values exist in validation.json (2.6617%, 3.0111%, 129.888 s). The top-level report_path (line 28) still points to the incomplete 2026-11-25 report and the historical_fields_note (line 200) does not list it as historical.",
+      "requested_change": "Evidence-only follow-up when recording this review: fill the weak-n04 metrics fields from validation.json and either update report_path to the complete report or add it to historical_fields_note. Non-blocking."
+    }
+  ]
+}
