@@ -1,0 +1,56 @@
+{
+  "reviewed_commit": "f88b605dca35ae19bcb0b6cf31b8d8198ebd6d69",
+  "verdict": "pass",
+  "summary": "I found no blocking problems in the new Perlmutter staging-only A/B/C/D* report. All rates shown in the report match the source records in this checkout. I recomputed the following with file reads and mental arithmetic, without running any tools: the six weak-scaling efficiencies (A 85.32/86.50, B 99.85/101.93, C 89.25/82.62); the C/A ratios 0.982/1.027/0.938; the D* slowdowns 8.44%/13.70%, from the full-precision D JSON medians; the 12.51 GiB bank size and 200 bank passes per node; and the primary-duration ranges and stability gates. All of these agree with B-results.md, C-results.md, D-n01/D-n02-summary.json and summary.json. The report keeps the required distinctions: accepted same-allocation A/C pairing (the unstable older four-node A result is excluded), historical B versus the fresh paired B inside D, 16 BDs/4 GPUs versus the four-BD application campaign, 800k logical versus 100k original events, and repeated versus unique payload semantics. The B DataSource replay description matches B-results.md. Claims stay within the measured scope: D does not isolate MPI cost, Lustre does not explain the application campaign, rates are not physical bandwidth, and checks are sampled rather than exhaustive CUDA or correctness coverage. Navigation in performance/README.md, catalog.json and the IO_DECOUPLING_FOLLOWUP.md header is present and consistent. The relative links I checked by hand resolve correctly. The manifest's archive-file hashes and sizes match validation.json and sources.json. Three low-severity, non-blocking suggestions follow.",
+  "checks": [
+    "Read the new record's README.md, manifest.json, summary.json, validation.json and review.md in full.",
+    "Recomputed the A/B/C efficiencies from the summary.json medians, and matched them to the C-results.md and B-results.md tables and the displayed rounding.",
+    "Recomputed the C/A ratios (0.98169, 1.02691, 0.93762) and the D slowdowns (1-0.91558, 1-0.86296) from full-precision D JSON medians, and checked them against d_over_b.",
+    "Checked that D-n01-verification and D-n02-verification embed the same medians and CV/drift values below 5%, scheduler COMPLETED 0:0 for every step, rank-2 CUDA H2D counts, replay_stamp kernels and cleanup pass.",
+    "Duration ranges: historical B 91.5-93.7 s, paired B 90.9-92.7 s, D 99.2-107.7 s, C 30-43 s; all match the report table.",
+    "Bank size 13,433,650,224 B is 12.51 GiB; 800k/4000 = 200 passes; 3,358,200 B/event.",
+    "Stability policy: A 5%; C 5% at 1 node and 15% at 2/4 nodes; C 4-node CV 6.96% with drift +1.61%; the failed original 2-node C attempt is disclosed.",
+    "B replay semantics (shared /dev/shm bank, modulo-4000 mapping, MPI carries SMD/descriptors, timestamp patch, ownership/fences, 80 B/event metadata, not a built-in option) are consistent with B-results.md.",
+    "Hardware/cache/NUMA limits and the no-subtraction caveat are consistent with B-results.md and C-results.md.",
+    "Job IDs and harness SHAs (d5b38f7, a2829d0, 6f8d0d2, 84df77d, 91601d9, 244a6e2) are consistent with the archive README.md, B-results.md and C-results.md.",
+    "Manifest artifact hashes and sizes for the archive files match validation.json and sources.json.",
+    "Navigation links are present in performance/README.md, catalog.json, the application report README line 135 and the IO_DECOUPLING_FOLLOWUP.md header; relative-link depth checked by hand.",
+    "No overclaims found about MPI isolation, Lustre causing application scaling, wire bandwidth or exhaustive CUDA/correctness coverage."
+  ],
+  "limitations": [
+    "I did not run any commands, so I did not recompute SHA-256 hashes or byte counts myself. Hash and size agreement was checked only by comparing the recorded values in manifest.json, validation.json and sources.json.",
+    "I could not independently confirm that the new manifest hashes for the application report README.md and IO_DECOUPLING_FOLLOWUP.md are correct, or that the archive source bytes are unchanged relative to the base commit 778b6dfc. I relied on the coordinator's statement and the catalog PASS evidence.",
+    "I did not re-audit raw artifacts outside this checkout (scratch results, traces, the original RESULTS.md files), as the agreed scope allows.",
+    "I did not check all 43 links individually; I sampled the relative-path depth of the report's local links.",
+    "I did not read the application report's full README; I only confirmed its added navigation link."
+  ],
+  "findings": [
+    {
+      "id": "SR-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md",
+      "line": 56,
+      "evidence": "Report line 56 says all accepted groups passed their stability and scheduler checks, and line 70 mentions only 'controller correction 244a6e2'. However, D-n01-verification.json source_sequence shows status 'failed', completed [] and error ValueError('Stable recomputed summary'). That result was then reconciled offline (rounding_difference about 8.7e-19) with the reviewed CV-rounding fix. The archive README describes this as a host-controller CV-rounding fix.",
+      "requested_change": "Optional: add one short clause saying that the one-node D* host controller stopped on a floating-point CV-recomputation mismatch, and that the result was accepted after read-only native reconciliation and the reviewed fix 244a6e2. This would let a reader understand 'controller correction' without opening the archive."
+    },
+    {
+      "id": "SR-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md",
+      "line": 72,
+      "evidence": "Line 72 applies 'Framework revision 5bd5c7ba' and 'sequentially without overlapping I/O experiments' to all cohorts. Within this checkout, B-results.md states both explicitly (lines 5 and 121). C-results.md says the 1/2/4-node runs were sequential but does not name the framework SHA. The D JSON files state neither. The claims may be true, but for C and D they rest on source records outside this checkout.",
+      "requested_change": "Optional: say these come from the source cohort records, or limit the statement to the cohorts where the checkout records it. Do not invent new evidence."
+    },
+    {
+      "id": "SR-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/campaigns/README.md",
+      "line": 11,
+      "evidence": "The local campaign index table lists 12 campaigns. It includes neither the new perlmutter-sim10-io-decoupling-20261128 record nor the earlier 2026-11-25 scaleout closeout, while catalog.json and performance/README.md link the new record. performance/README.md line 124 directs source-checkout readers to this index for working local links.",
+      "requested_change": "Optional, and outside the agreed navigation scope: add rows for the new diagnostic record (and the scaleout closeout) to campaigns/README.md for local-link parity."
+    }
+  ]
+}

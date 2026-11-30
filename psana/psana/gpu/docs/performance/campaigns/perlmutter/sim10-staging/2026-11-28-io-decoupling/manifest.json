@@ -36,7 +36,7 @@
   },
   "review": {
     "automated": "pass; source/table/link checks in validation.json; catalog check recorded separately",
-    "independent_results": "pending for this synthesis; source reviews retained separately"
+    "independent_results": "pass; Claude round 2 at c0e15644eb900132b8fc28c706fde4cf0bfcf332"
   },
   "raw_locations": [
     "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_20261125/RESULTS.md",
@@ -68,8 +68,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/review.md",
-      "bytes": 228,
-      "sha256": "32659bf2b21efd971e0dba1d3eb34619b805d0b16ab559f0797091375d372210"
+      "bytes": 1408,
+      "sha256": "71c47828bbd37363fc8c5462241ffe2be48f16d596681ffa4b7ae2389fe37a07"
     },
     {
       "role": "evidence",
@@ -118,6 +118,24 @@
       "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/README.md",
       "bytes": 2026,
       "sha256": "81e504f4a2c52a9951adf5a2b8f84462b6bca924def285d8d0b0ef7e3bb3c305"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/review/response01.md",
+      "bytes": 531,
+      "sha256": "4a81a22e47af7e38c0afa3677f8e950e3549a54919c19a43e6529366b70d46dc"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/review/round01.json",
+      "bytes": 7192,
+      "sha256": "9ae1de7d115856267cfbe6e8409b01ee5fc6bd212ac15b6b6ac1df7a17aef8c7"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/review/round02.json",
+      "bytes": 4585,
+      "sha256": "371560e90a6cb8560c968a9646ccb413b82a4264527da3af88dc6074c81ae294"
     }
   ],
   "kind": "diagnostic",
@@ -126,7 +144,11 @@
   "lifecycle": {
     "execution": "complete",
     "correctness": "Existing accepted source checks; no new native acceptance; D closed by user after 1/2 nodes",
-    "results_review": "pending for this synthesis",
+    "results_review": {
+      "status": "pass",
+      "reviewed_commit": "c0e15644eb900132b8fc28c706fde4cf0bfcf332",
+      "scope": "Staging-only synthesis, not new native acceptance"
+    },
     "archive_verification": "Source bindings and documentary validation; raw artifacts subject to retention"
   },
   "snapshot_utc": "2026-11-30",

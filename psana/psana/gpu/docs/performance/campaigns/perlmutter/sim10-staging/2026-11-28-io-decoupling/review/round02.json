@@ -1,0 +1,25 @@
+{
+  "reviewed_commit": "c0e15644eb900132b8fc28c706fde4cf0bfcf332",
+  "verdict": "pass",
+  "summary": "SR-01, SR-02 and SR-03 are all closed, and no factual or coherence regressions turned up. SR-01: README.md:30 explains the failed one-node controller receipt. It cites the CV-recomputation mismatch of about 8.7e-19 and links D-n01-verification.json, where source_sequence is failed, rounding_difference is 8.67e-19, native reconciliation passed and stability_limit is 0.05 for both B and D. It names the controller fix 244a6e2, which matches the full SHA in the archive README, and keeps the failed receipt. SR-02: README.md:74 now limits the no-overlap claim to B, matching B-results.md:5. It limits the sequential-sweep claim to B and C, matching B-results.md:3 and C-results.md:3/112. The PR331 framework SHA 5bd5c7b is tied to B, matching B-results.md:121, and manifest framework_scope says the same thing. Per-cohort harness revisions (d5b38f7/a2829d0, 6f8d0d2/84df77d, 91601d9/244a6e2) match the source records. SR-03: the campaigns index now has both the scaleout-closeout comparison and the new io-decoupling report rows, and both target directories exist. The required distinctions are all still in place: A/C as matched controls, historical B versus fresh paired-B controls for D, 16-BD versus 4-BD application, repeated detector values with unique identities, D closed after 1/2 nodes, and no MPI-overhead or Lustre-cause claims. The result tables are consistent with summary.json and the C source table.",
+  "checks": [
+    "Read the new report README.md in full. The result tables (A/B/C/D* medians, efficiencies, C/A ratios, D slowdown 8.44%/13.70%) agree with summary.json and C-results.md:9-11.",
+    "SR-01: D-n01-verification.json shows source_sequence status failed (ValueError 'Stable recomputed summary'), rounding_difference B_cv/D_cv = 8.673617379884035e-19, native_reconciliation pass with stability_limit 0.05, and scheduler steps all COMPLETED 0:0. This agrees with README.md:30.",
+    "SR-01: the archive README.md:10 gives the controller fix as 244a6e284849ee66b7d8bb85e66a4d4ac9ce26ce and the GPU executable as 91601d9570c1..., matching the report's short SHAs.",
+    "SR-02: B-results.md:5 says 'no I/O experiments overlapped' and B-results.md:3 says 'Completed sequentially'. C-results.md:3 says 'sequential 1/2/4-node campaign'. B-results.md:121 says 'Framework stays PR331 5bd5c7ba...'. These agree with README.md:74 and manifest framework_scope.",
+    "SR-02: C executable SHAs 6f8d0d2 (n01) and 84df77d (n02/n04) in C-results.md:116-117, and B SHAs d5b38f7/a2829d0 in B-results.md:121, match the provenance table at README.md:70-72.",
+    "SR-03: campaigns/README.md:25-26 adds the scaleout-closeout and io-decoupling rows. Both linked README.md targets exist (checked with Glob).",
+    "Relative links from the report to notes/archives (six '../' levels up to psana/psana/gpu) and to ../../sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md resolve to existing files.",
+    "C gate policy (A 5%; C 5% at n01, 15% reruns at n02/n04; failed original two-node job excluded) agrees with C-results.md:15-17 and 109-113.",
+    "validation.json scope and revision_check say only the clarifications changed and the tables did not. The source artifact hashes listed in validation.json and manifest.json agree with each other.",
+    "Confirmed that no MPI-overhead isolation or Lustre-cause claim was added: README.md:3, 28 and 64 keep the qualifications."
+  ],
+  "limitations": [
+    "Used read-only file tools only. I did not recompute SHA256 hashes or byte counts (including manifest's README hash 72fc5287... and size 10388), and did not re-run the link checker or the catalog check. The reported results (60 links, 14 campaigns, 2581 hashes, 275 arithmetic cases) come from supplied evidence and validation.json, not from my own execution.",
+    "No runtime tests and no raw-artifact audit. The raw results at /pscratch and source-note paths outside the checkout were not read.",
+    "review.md is still the deliberate placeholder ('Independent review pending'), and manifest review/lifecycle say 'pending', as the agreed process expects. Finishing them in the evidence-only follow-up commit is outside this checkout.",
+    "I did not read controller commit 244a6e2 itself. The fix is described from the archive README and verification receipt.",
+    "I did not reopen the main performance index or the catalog to re-confirm the existing links to the new report. The scope says these were already linked in the prior round."
+  ],
+  "findings": []
+}
