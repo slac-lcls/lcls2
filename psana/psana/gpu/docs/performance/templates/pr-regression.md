@@ -13,6 +13,13 @@ Read the [component performance contract](component-regression.md) to separate
 existing correctness tests from native performance boundaries and scheduling
 counters. The default remains six raw cases with one stream per BD.
 
+## Source and publication repositories
+
+Maintain the complete execution toolkit in lcls2; store reports and frozen bundles
+in psana-performance. Read [the two-repository procedure](performance-repository.md)
+before preparation. Pin toolkit H and runtime A/B independently. Historical
+psana-performance scripts are evidence, not maintained execution entry points.
+
 ## What every campaign provides
 
 | Component | Required output |
@@ -63,8 +70,10 @@ not qualify or replace the real-data run-51 candidate or its profile.
 
 1. Create a new campaign ID/root; state the PR question and choose exact base/head
    SHAs. Read applicable psana/GPU/site/review skills and inspect current source.
-   Keep runtime feature edits on their feature branch. Do not merge runtime code
-   into results/psana2-gpu-scaling to record a result.
+   Keep runtime feature edits on their feature branch. Keep campaign-specific
+   toolkit edits in an lcls2 task branch and record the reviewed toolkit SHA H.
+   Select a separate psana-performance checkout for publication. Do not merge
+   runtime code into either results repository merely to record a result.
 2. Copy profile.json and choose **one site/allocation cohort**. Resolve every
    parameter explicitly. Freeze software versions/build options, callback and
    adapter revision, constants options, GPU/CPU placement, kernel compilation
@@ -116,6 +125,10 @@ not qualify or replace the real-data run-51 candidate or its profile.
    native adapter, tests and evidence in a detached worktree using the established
    implement-review-loop. Resolve blocking findings on the latest code commit.
    Preserve the reviewed source bundle and use its controller for every phase.
+   Freeze the controller itself explicitly: prepare() records its hash but does
+   not copy it. Enumerate and freeze all helper dependencies, preserving imports;
+   dependencies are not discovered automatically. Verify prepared execution uses
+   the frozen toolkit and selected installed runtime, not mutable checkout paths.
 9. Within task-authorized compute resources, run correctness for both revisions,
    then A/A of the baseline in both positions. Here correctness is a workload
    preflight using maintained references, not a duplicate unit/device suite.
@@ -136,12 +149,18 @@ not qualify or replace the real-data run-51 candidate or its profile.
     Report component-bound and normalized-counter findings separately; a loop
     equivalent label does not override a required component-bound breach.
     Review **results** independently; an implementation pass is not a results pass.
-12. Add a dated report and manifest under
-    `docs/performance/campaigns/<site>/pr-regression/<date>-pr<number>/`, add its
-    catalog entry and frozen script root under `scripts/campaigns/<id>/`, then run
-    the existing catalog checker. Keep large inputs/arrays/logs in retained site
-    storage with manifests. Never copy historical approvals or imply unmeasured
-    performance. Publish within the task's existing authorization.
+12. Export into the selected **psana-performance** checkout under
+    `campaigns/<site>/pr-regression/<date>-pr<number>/`, with `bundle/` for exact
+    execution scripts and `evidence/` for compact receipts. Follow that repository's
+    `docs/record-format.md`; index the manifest in its top-level `catalog.json` and
+    run `python3 -B tools/check_records.py` from that checkout. Preserve original
+    prepared profile/plan and runtime receipts byte-for-byte; their historical
+    absolute paths are not executable relocation instructions. Index export paths
+    and hashes separately. Include source origins, dataset identity, per-case results
+    and independent reviews. Keep large inputs/arrays/logs in retained site storage
+    with manifests. Do not also publish the new record in the lcls2 results catalog.
+    Never copy historical approvals or imply unmeasured performance. Publish within
+    the task's existing authorization.
 
 ## Native adapter contract
 

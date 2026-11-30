@@ -15,6 +15,20 @@ The reusable-template task is complete; exact PR builds, component bounds and
 qualification receipts, and gated correctness/A/A/A/B execution belong to that
 one campaign task. The overhead study is retained as an unresolved limitation.
 
+## Repository ownership
+
+This whole maintained toolkit, including the native worker, adapter, preparation
+helpers, profiles and tests, stays in lcls2. Campaign-specific changes are reviewed
+and committed in lcls2. Pin that toolkit revision separately from the two runtime
+revisions. Publish the resulting exact bundle and reports to **psana-performance**,
+following [the two-repository procedure](../../../docs/performance/templates/performance-repository.md).
+Copies in historical archives are frozen evidence, not maintained runners.
+
+`prepare` copies only explicitly listed artifacts and records the controller hash.
+It does not discover transitive dependencies or copy `campaign.py` itself. Freeze
+that controller explicitly and preserve every required helper/import path before
+execution; include the exact prepared controller and dependencies in publication.
+
 ## Choose the execution cluster
 
 Run `python -B select_site.py` from this directory and announce the detected
