@@ -21,6 +21,10 @@ this location update does not establish cross-site regression qualification.
 
 The [single-node MPI read follow-up](campaigns/perlmutter/cpp-read/2026-11-25-single-node-mpi/README.md) fixes forty workers while varying MPI ranks. The 400k dataset had median rates of 9.70–9.87 GiB/s; this is isolated C++ I/O and does not establish multi-node or psana scaling.
 
+## Perlmutter staging-only A/B/C/D*
+
+[Staging-only scaling results](campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md): with **16 BDs/four GPUs per node**, full MPI RAM replay B reaches **26.78 / 53.49 / 109.20 GiB/s** on 1/2/4 nodes. Independent Lustre readers C give no consistent improvement over matched A. D* is retained as exploratory one-/two-node evidence and is closed. The report explains replay, event counts, correctness checks and the limits of read-path attribution; it is separate from the four-BD S/E/EC/ECC application comparison above.
+
 ## PR299: Perlmutter Run51, November 15, 2026
 
 The [PR299 report](https://github.com/slac-lcls/lcls2/tree/e8d69a7e6604e1d459ad04c633de50a56b46ac9a/psana/psana/gpu/notes/pr299_perlmutter_20261115.md) covers 48 timed

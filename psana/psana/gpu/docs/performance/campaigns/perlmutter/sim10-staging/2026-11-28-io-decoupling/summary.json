@@ -1,0 +1,98 @@
+{
+  "scope": "Synthesis of existing accepted medians, not new sample rows. B uses published six-decimal medians; A/C use published four-decimal medians; D and its paired B use full-precision JSON summaries. Original per-case results remain in the linked source records.",
+  "bytes_per_event": 3358200,
+  "metric": "logical_payload_gib_s",
+  "replicates": 3,
+  "cohorts": {
+    "A": [
+      {
+        "nodes": 1,
+        "job": "62044904",
+        "median_gib_s": 9.9841,
+        "weak_efficiency_percent": 100.0
+      },
+      {
+        "nodes": 2,
+        "job": "62051653",
+        "median_gib_s": 17.036,
+        "weak_efficiency_percent": 85.31565188649954
+      },
+      {
+        "nodes": 4,
+        "job": "62052765",
+        "median_gib_s": 34.5454,
+        "weak_efficiency_percent": 86.50103664827076
+      }
+    ],
+    "B": [
+      {
+        "nodes": 1,
+        "job": "62014312",
+        "median_gib_s": 26.782658,
+        "weak_efficiency_percent": 100.0
+      },
+      {
+        "nodes": 2,
+        "job": "62016270",
+        "median_gib_s": 53.487097,
+        "weak_efficiency_percent": 99.85397453830011
+      },
+      {
+        "nodes": 4,
+        "job": "62017087",
+        "median_gib_s": 109.199242,
+        "weak_efficiency_percent": 101.9309229875541
+      }
+    ],
+    "C": [
+      {
+        "nodes": 1,
+        "job": "62044904",
+        "median_gib_s": 9.8013,
+        "weak_efficiency_percent": 100.0
+      },
+      {
+        "nodes": 2,
+        "job": "62051653",
+        "median_gib_s": 17.4944,
+        "weak_efficiency_percent": 89.24530419434156
+      },
+      {
+        "nodes": 4,
+        "job": "62052765",
+        "median_gib_s": 32.3903,
+        "weak_efficiency_percent": 82.61735688123005
+      }
+    ]
+  },
+  "paired_D": [
+    {
+      "nodes": 1,
+      "job": "62168516",
+      "B_median_gib_s": 27.47500907621352,
+      "D_median_gib_s": 25.155591615041246,
+      "D_slower_percent": 8.441916997146004
+    },
+    {
+      "nodes": 2,
+      "job": "62172454",
+      "B_median_gib_s": 53.984952636206806,
+      "D_median_gib_s": 46.586850446334964,
+      "D_slower_percent": 13.704007929257788
+    }
+  ],
+  "C_over_paired_A": [
+    {
+      "nodes": 1,
+      "ratio": 0.9816908885127352
+    },
+    {
+      "nodes": 2,
+      "ratio": 1.0269077248180323
+    },
+    {
+      "nodes": 4,
+      "ratio": 0.9376154278138334
+    }
+  ]
+}

@@ -127,6 +127,14 @@
       "script_roots": [
         "psana/psana/gpu/notes/archives/cpp-single-node-mpi-20261125/bundle"
       ]
+    },
+    {
+      "id": "perlmutter-sim10-io-decoupling-20261128",
+      "kind": "diagnostic",
+      "record_path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling",
+      "manifest": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/manifest.json",
+      "report": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md",
+      "script_roots": []
     }
   ]
 }

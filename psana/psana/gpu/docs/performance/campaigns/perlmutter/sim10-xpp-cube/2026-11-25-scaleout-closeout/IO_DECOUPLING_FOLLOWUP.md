@@ -1,5 +1,7 @@
 # Scaling follow-up: investigate the Lustre read path
 
+The dedicated [Perlmutter staging-only A/B/C/D* report](../../sim10-staging/2026-11-28-io-decoupling/README.md) now collects the diagnostics and replay details. The [application-scaling report](README.md) compares Perlmutter with SDF. This earlier combined summary is retained for continuity.
+
 **B scales approximately linearly when timed Lustre reads are replaced by node-local RAM.** It retains the full MPI pipeline, full payload reads/H2D, GPU parsing, event identities and buffer lifetimes. Investigating Lustre read throughput, concurrency and scaling is therefore the next priority; the evidence does not yet isolate filesystem servers, client behavior, access patterns or network traffic as the cause.
 
 ## Perlmutter A/B/C/D*

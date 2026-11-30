@@ -2393,8 +2393,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md",
-      "bytes": 13440,
-      "sha256": "6afe72b14e349777ebab0ba4e762672f9e5a7afa0a8a073dd32db3ef35e35f3e"
+      "bytes": 13546,
+      "sha256": "2441ce8387c925b777aa9deca7e68254760150cd710ebce73bc56f17c69df9d0"
     },
     {
       "role": "evidence",
@@ -2417,8 +2417,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/IO_DECOUPLING_FOLLOWUP.md",
-      "bytes": 5129,
-      "sha256": "6d696590e69aa2136d10b2f3eac1ce96f13e8c1cc351a280f366a0a3597d5a7a"
+      "bytes": 5423,
+      "sha256": "44ae0196d84c01e68666bd48896b5b9181cb0d2b5ac4a8c4545433dac555a1e6"
     },
     {
       "role": "evidence",

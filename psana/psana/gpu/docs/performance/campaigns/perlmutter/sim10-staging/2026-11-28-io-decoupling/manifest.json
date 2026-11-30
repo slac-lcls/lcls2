@@ -1,0 +1,139 @@
+{
+  "schema_version": 2,
+  "id": "perlmutter-sim10-io-decoupling-20261128",
+  "title": "Perlmutter staging-only scaling: A/B/C/D*",
+  "site": "perlmutter",
+  "workload": "sim10-staging",
+  "status": "complete",
+  "jobs": [
+    "62014312",
+    "62016270",
+    "62017087",
+    "62044904",
+    "62051653",
+    "62052765",
+    "62168516",
+    "62172454"
+  ],
+  "framework_commit": "5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad",
+  "source_commit": null,
+  "events_per_full_case": null,
+  "full_cases": 0,
+  "replicates": 3,
+  "metric": {
+    "name": "logical_payload_rate",
+    "unit": "GiB/s",
+    "timing": "Processing loop with delivery, completion and final drain; excludes preload/setup/JIT/acceptance/warmup/profiling/post-loop audits."
+  },
+  "topology": "16 BDs and four A100 GPUs per node (four BDs/GPU), batch 200; A/B/C 1/2/4 nodes; D stopped after 1/2 nodes",
+  "storage": {
+    "media": [
+      "lustre",
+      "tmpfs"
+    ],
+    "cache": "A/C client-cold checks; backend uncontrolled; B/D resident RAM bank",
+    "nic": "Logical payload rates; not physical network bandwidth"
+  },
+  "review": {
+    "automated": "pass; source/table/link checks in validation.json; catalog check recorded separately",
+    "independent_results": "pending for this synthesis; source reviews retained separately"
+  },
+  "raw_locations": [
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_20261125/RESULTS.md",
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_c_20261126/RESULTS.md",
+    "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n01/results/summary.json",
+    "/pscratch/sd/m/monarin/psana2-gpu/io-decoupling-d-perlmutter-20261128/attempt01/n02/results/summary.json",
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_d_20261128/two-node-verification.json",
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/io_decoupling_d_20261128/round-03/validation.json"
+  ],
+  "artifacts": [
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md",
+      "bytes": 9759,
+      "sha256": "d3c7a4c4e6e22b977ad3627c10937f4b7fb816703646a275b56e4ace38252515"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/summary.json",
+      "bytes": 2365,
+      "sha256": "7950713929662c46e0efddabf5c51358c9b15707c74ab42e1e29a57bd55545bf"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/validation.json",
+      "bytes": 2348,
+      "sha256": "d85823d59b9427582370644641de79529cc8f3d42f110064d2bc762d5e8f030e"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/review.md",
+      "bytes": 228,
+      "sha256": "32659bf2b21efd971e0dba1d3eb34619b805d0b16ab559f0797091375d372210"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/B-results.md",
+      "bytes": 16984,
+      "sha256": "866ead08f5d8aa41dd7bb82f594b81dcb399c58a6dff525e1cc644e2df4ab6be"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/C-results.md",
+      "bytes": 7170,
+      "sha256": "abd618da6268d98d6bcc9cb571d21156e31159947661b129c66bba07ebb52bd9"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-summary.json",
+      "bytes": 1131,
+      "sha256": "1e05cfda58a1e62db467d9a2ad810e87eef6e51c0425ef1fd23c80b537d79d7e"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-summary.json",
+      "bytes": 1138,
+      "sha256": "a47fec8ec7377db37ea1e9289ea3ab246e3e713740f0ccec89c1ff5e2bcfa474"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-verification.json",
+      "bytes": 10640,
+      "sha256": "6eafc69549fca1ae739c4e073d7d4de7c11e66cd3145d60eef9ccb632cbfd435"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-verification.json",
+      "bytes": 10205,
+      "sha256": "8897236bd9976086654a3f91143da6f9294b507031e42cb7459f4d39d8aadbf8"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/sources.json",
+      "bytes": 2838,
+      "sha256": "ddc4046990e6893af9eb6614d2ebd19e73bdebf3129bd2b19b223947f7fb0eda"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/README.md",
+      "bytes": 2026,
+      "sha256": "81e504f4a2c52a9951adf5a2b8f84462b6bca924def285d8d0b0ef7e3bb3c305"
+    }
+  ],
+  "kind": "diagnostic",
+  "analysis": "documentary-v1",
+  "script_roots": [],
+  "lifecycle": {
+    "execution": "complete",
+    "correctness": "Existing accepted source checks; no new native acceptance; D closed by user after 1/2 nodes",
+    "results_review": "pending for this synthesis",
+    "archive_verification": "Source bindings and documentary validation; raw artifacts subject to retention"
+  },
+  "snapshot_utc": "2026-11-30",
+  "supersedes": null,
+  "application_source": "Staging-only source cohorts identified in report and linked immutable source records",
+  "analysis_source": "summary.json and validation.json; derived from published source medians",
+  "record_scope": "Synthesis of existing B, A/C and D paired-B cohorts; no new measurements or pooled samples.",
+  "source_scope": "Multiple executed harness revisions; see report and source bindings. Results-branch HEAD is not the measured executable.",
+  "full_cases_scope": "No new cases; existing primary medians synthesized from linked archives."
+}

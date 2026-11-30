@@ -1,0 +1,57 @@
+{
+  "status": "pass",
+  "checked_at_utc": "2026-11-30T16:58:16.000388+00:00",
+  "scope": "Source hashes, displayed medians, six efficiency cells, C/A ratios, D median recomputation and paired slowdown, and authored local links. No native raw-data re-audit or new runtime tests.",
+  "source_artifacts": [
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/B-results.md",
+      "bytes": 16984,
+      "sha256": "866ead08f5d8aa41dd7bb82f594b81dcb399c58a6dff525e1cc644e2df4ab6be"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/C-results.md",
+      "bytes": 7170,
+      "sha256": "abd618da6268d98d6bcc9cb571d21156e31159947661b129c66bba07ebb52bd9"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-summary.json",
+      "bytes": 1131,
+      "sha256": "1e05cfda58a1e62db467d9a2ad810e87eef6e51c0425ef1fd23c80b537d79d7e"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-summary.json",
+      "bytes": 1138,
+      "sha256": "a47fec8ec7377db37ea1e9289ea3ab246e3e713740f0ccec89c1ff5e2bcfa474"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n01-verification.json",
+      "bytes": 10640,
+      "sha256": "6eafc69549fca1ae739c4e073d7d4de7c11e66cd3145d60eef9ccb632cbfd435"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/D-n02-verification.json",
+      "bytes": 10205,
+      "sha256": "8897236bd9976086654a3f91143da6f9294b507031e42cb7459f4d39d8aadbf8"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/sources.json",
+      "bytes": 2838,
+      "sha256": "ddc4046990e6893af9eb6614d2ebd19e73bdebf3129bd2b19b223947f7fb0eda"
+    },
+    {
+      "role": "evidence",
+      "path": "psana/psana/gpu/notes/archives/io-decoupling-followup-20261128/README.md",
+      "bytes": 2026,
+      "sha256": "81e504f4a2c52a9951adf5a2b8f84462b6bca924def285d8d0b0ef7e3bb3c305"
+    }
+  ],
+  "local_links_checked": 43,
+  "summary_sha256": "7950713929662c46e0efddabf5c51358c9b15707c74ab42e1e29a57bd55545bf"
+}
