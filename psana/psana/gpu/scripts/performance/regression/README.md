@@ -101,19 +101,22 @@ and results review; this controller does not yet collect or automatically gate
 those counters. Do not treat `profile`'s single diagnostic pair as a statistical
 component-timing comparison.
 
-A [Perlmutter native raw adapter](NATIVE.md) is now implemented for the six run51
-cells, targeting the current PR298 API and KvikIO 26.10. It remains **unqualified**:
+The [shared native raw adapter](NATIVE.md) implements Perlmutter/Cray MPICH and
+SDF/Open MPI dispatch for the six run51 cells, targeting the inspected PR298 API
+and KvikIO 26.10. Full native workload qualification remains pending:
 site/input/runtime manifests, native smoke/cleanup tests and instrumentation
 qualification are required before execution. The shipped profile remains blocked.
-SDF is not yet supported by this adapter. Native indexed artifacts are checked
-by the controller at acceptance and summarization; requests now include the
-controller timeout so native cleanup can reserve headroom.
+The remaining SDF entry points still require hardware qualification as listed in
+[the handoff](../../../docs/performance/templates/pr-performance-handoff.md).
+Native indexed artifacts are checked by the controller at acceptance and
+summarization; requests include the controller timeout so cleanup can reserve
+headroom.
 
 Use the [runtime preparation driver](RUNTIME.md) for isolated exact-revision
 builds, compute-node runtime capture and baseline/candidate compatibility checks.
 
-Use the [allocation and placement driver](SITE.md) inside each new Perlmutter
-allocation to freeze CPU/GPU placement and probe the adapter's launch flags and
+Use the [allocation and placement driver](SITE.md) inside each new compute
+allocation on the selected site to freeze CPU/GPU placement and probe the adapter's launch flags and
 physical NIC counters before native workload qualification.
 
 Disposable launcher/controller fault checks: [CLEANUP.md](CLEANUP.md). These use

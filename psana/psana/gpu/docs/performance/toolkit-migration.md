@@ -41,7 +41,8 @@ There is no deletion, branch freeze or automatic migration-PR merge here.
 
 Source: merged results commit `2dea3b922c5163f7cb4b59f5d6fb9c1ed1fc6f13`.
 Target baseline: `546764e0338225d026faa29627297a4a390d3396`.
-The [source inventory](toolkit-migration/source.json) records the extracted paths.
+The [source inventory](toolkit-migration/source.json) records the extracted paths, source and imported hashes, and deliberate edits
+after extraction.
 All 26 regression Python files and the default profile are byte-identical to that
 source. Existing benchmark families already match and are not recopied. The toolkit
 uses local sibling helpers and the selected installed psana runtime; its tests also
@@ -55,7 +56,8 @@ psana-performance. The shipped profile's qualification flags remain false; migra
 tests establish tooling behavior, not native or scientific acceptance. Hardware/site
 limitations in the handoff remain in force.
 
-Run the CPU-only toolkit tests from the repository root with Python 3.11+:
+The toolkit documents Python 3.9+ support; this migration was validated on
+Python 3.11 only. Run its CPU-only tests from the repository root:
 
 ```bash
 python3 -B -m unittest discover -s psana/psana/gpu/scripts/performance/regression -p 'test_*.py' -v
