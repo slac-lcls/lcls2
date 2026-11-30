@@ -1,0 +1,33 @@
+{
+  "reviewed_commit": "18b54c82c6bf0808148e417e603f3d7634018810",
+  "verdict": "pass",
+  "summary": "The packaging correction works and stays in scope. psana/meson.build:330-332 adds exactly three exclude_directories entries to the main install_subdir('psana', ...) block: gpu/scripts/performance, gpu/docs/performance/templates and gpu/docs/performance/toolkit-migration. They use the same nested relative-path style as the existing gpu/notes and graphqt/lcls1 entries. The rest of the install block, the geometry/icons install_subdir calls and the Cython targets are unchanged. Meson is the only build path I found; there is no setup.py, pyproject.toml, setup.cfg, MANIFEST.in, install_sources or install_data call that could still install these paths. All maintained tool files are still in the source checkout: 37 files under scripts/performance/regression and 6 templates. The supplied packaging-validation.json lists exactly those 37 and 6, plus the 8 evidence files that existed under toolkit-migration when the check ran (now 9, because packaging-validation.json was added afterwards), which matches the expected count change. I read the verifier script. It runs the exact old and new install blocks through a real Meson setup and install, then asserts that the removed set equals exactly the files under the three directories, that no files were added, that every retained file's bytes are identical, and that representative runtime files are still present. The recorded result is pass on Meson 1.11.1 (900 to 849 files). No runtime code changed. There is one low, non-blocking documentation issue: some installed READMEs now link to excluded paths.",
+  "checks": [
+    "Read psana/meson.build lines 310-364: the three new exclusions are in the main 'psana' install_subdir block only; the other exclusions and install_subdir calls are unchanged.",
+    "Searched psana/meson.build for gpu, install_sources and install_data: nothing else installs the excluded directories.",
+    "Looked for psana setup.py, pyproject.toml, setup.cfg, MANIFEST.in and meson options files: none exist, so Meson is the only install path.",
+    "Listed the source tree: 37 files under gpu/scripts/performance/regression and 6 under gpu/docs/performance/templates are still present, matching the 37 and 6 counts in packaging-validation.json.",
+    "Listed gpu/docs/performance/toolkit-migration: it now has 9 files; the 8 removed in the evidence are all of them except packaging-validation.json, which was written after the check. This matches the explained count change.",
+    "Read verify_install_exclusions.py: it extracts the exact install blocks from the base SHA and HEAD, runs real meson setup and install with bytecompile disabled into separate temporary prefixes, and asserts an exact removed set, no additions, identical retained bytes and representative runtime files.",
+    "Read packaging-validation.json: status pass, Meson 1.11.1, 900 to 849 files, all retained bytes identical, 0 added files, and a scope statement that excludes native and wheel builds.",
+    "Read toolkit-migration.md: the final paragraph accurately describes the source-only status, what the check covers and why the counts change.",
+    "Searched psana for references to the excluded paths: they appear only in docs and READMEs, never in runtime imports."
+  ],
+  "limitations": [
+    "I ran no commands. I did not re-run Meson or the verifier and relied on the supplied packaging-validation.json for the actual install results.",
+    "There was no full native build or wheel build, and I make no claim about one.",
+    "I did not re-run the 145 CPU-only toolkit tests; I accepted the supplied pre-tag result at the base SHA. The runtime scripts are unchanged in this diff.",
+    "I did not inspect the git diff object directly; I compared the reviewed checkout against the change description and the base SHA embedded in the verifier."
+  ],
+  "findings": [
+    {
+      "id": "PKG-DOC-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/README.md",
+      "line": 3,
+      "evidence": "Some installed docs keep links into excluded paths. docs/performance/README.md:3-4 links to templates/pr-performance-handoff.md and ../../scripts/performance/regression/README.md. scripts/README.md:11 links to ../docs/performance/templates/. toolkit-migration.md (installed) links to toolkit-migration/source.json and packaging-validation.json. All of these targets are now excluded from the installed package, so these links are broken in an installed tree. toolkit-migration.md says to run campaigns from the pinned lcls2 checkout, which limits the impact.",
+      "requested_change": "Optional: add a one-line note to the installed READMEs that the campaign toolkit, templates and migration evidence are only in the lcls2 source checkout, or leave as is. This is not required for this correction."
+    }
+  ]
+}
