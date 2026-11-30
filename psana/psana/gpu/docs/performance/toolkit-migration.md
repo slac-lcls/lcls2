@@ -62,3 +62,15 @@ Python 3.11 only. Run its CPU-only tests from the repository root:
 ```bash
 python3 -B -m unittest discover -s psana/psana/gpu/scripts/performance/regression -p 'test_*.py' -v
 ```
+
+The campaign toolkit, handoff templates and migration review evidence are
+source-checkout assets. Meson excludes `gpu/scripts/performance`,
+`gpu/docs/performance/templates` and `gpu/docs/performance/toolkit-migration`
+from the installed Python package. Run campaigns from the pinned lcls2 checkout.
+The [packaging check](toolkit-migration/packaging-validation.json) executes the
+actual `install_subdir` statement against the full Python source tree in temporary
+prefixes: only these directories are removed and all retained files are
+byte-identical. This checks installation selection, not a native or wheel build.
+The adjacent `verify_install_exclusions.py` records the one-off verification;
+its before/after comparison uses the same current source tree with the old and
+new install statements, so evidence file counts depend on when it is run.

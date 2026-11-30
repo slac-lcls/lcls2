@@ -327,6 +327,9 @@ install_subdir(
     'shmem',
     'tests',
     'gpu/notes',  # Development records are not installed package data.
+    'gpu/scripts/performance',  # Source-only campaign toolkit and tests.
+    'gpu/docs/performance/templates',  # Source-only campaign handoffs.
+    'gpu/docs/performance/toolkit-migration',  # Migration/review evidence.
   ],
   exclude_files: [
     'graphqt/QWDirNameV2.py',
