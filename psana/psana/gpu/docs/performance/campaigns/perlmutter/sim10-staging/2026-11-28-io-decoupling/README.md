@@ -27,6 +27,8 @@ B's slightly greater than 100% value describes these allocations; it is not a cl
 
 **D* was stopped after one and two nodes.** Its fresh, same-allocation B controls were **27.48 / 53.98 GiB/s**, so D* was **8.44% / 13.70% slower**. Those controls differ from the historical B sweep above. D changes independent-worker pacing and implementation details; its slowdown does not quantify MPI communication overhead or prove an implementation bug. No four-node D run is planned.
 
+D's one-node host controller stopped on a floating-point CV-recomputation mismatch (about `8.7e-19`). The [read-only native/scheduler reconciliation](../../../../../../notes/archives/io-decoupling-followup-20261128/D-n01-verification.json) and reviewed controller fix `244a6e2` resolved acceptance without changing the scientific 5% gates. The original failed controller receipt is retained.
+
 ## Workload and comparison limits
 
 | Cohort | Events/node normalization | Global events/repetition, 1 / 2 / 4 nodes | Primary duration | Stability policy |
@@ -37,7 +39,7 @@ B's slightly greater than 100% value describes these allocations; it is not a cl
 
 Stability limits apply to both repetition CV and absolute anchor drift. C's accepted four-node CV is 6.96% and anchor drift +1.61%. The earlier two-node C attempt failed the original 5% gate; it remains excluded. The accepted two-node group was rerun under the approved 15% gate before four nodes ran.
 
-The benchmark uses PR331, batch 200/BD and KvikIO compatibility/POSIX reads with full CPU-to-GPU H2D, not GDS. A/C used a 6 GiB input budget/BD. Historical B used 80 GB A100s; A/C used 40 GB at one node, mixed 40/80 GB at two nodes and 80 GB at four nodes. Hardware, GPU-memory configuration, payload reuse and duration differ between the historical B and A/C sweeps. CPU/GPU NUMA locality was uncontrolled. A/C verified cold client cache after warmup; storage backend caches were uncontrolled. Do not subtract unmatched B/A wall times to estimate storage cost, or infer sustained performance from C's short loops.
+The cohorts use batch 200/BD and KvikIO compatibility/POSIX reads with full CPU-to-GPU H2D, not GDS. A/C used a 6 GiB input budget/BD. Historical B used 80 GB A100s; A/C used 40 GB at one node, mixed 40/80 GB at two nodes and 80 GB at four nodes. Hardware, GPU-memory configuration, payload reuse and duration differ between the historical B and A/C sweeps. CPU/GPU NUMA locality was uncontrolled. A/C verified cold client cache after warmup; storage backend caches were uncontrolled. Do not subtract unmatched B/A wall times to estimate storage cost, or infer sustained performance from C's short loops.
 
 ## Where B reads data and how replay works
 
@@ -69,6 +71,6 @@ See the separate [Perlmutter/SDF application-scaling comparison](../../sim10-xpp
 | A/C | 62044904 / 62051653 / 62052765 | `6f8d0d2` at 1 node; `84df77d` at 2/4 nodes |
 | D* with paired B | 62168516 / 62172454 / not run | GPU executable `91601d9`; controller correction `244a6e2` |
 
-Accepted allocations and steps finished 0:0, sequentially without overlapping I/O experiments. Framework revision: `5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad`. The historical payload source was `/pscratch/sd/m/monarin/psana2-gpu/sim10-stage3-input-20261124/attempt01/xtc`; source paths describe executed inputs, not defaults for future runs.
+Accepted allocations and steps finished 0:0. B and C source reports record sequential 1/2/4-node sweeps; B also explicitly records no overlapping I/O experiments. B's reference framework is PR331: `5bd5c7ba300cf0a0894b5b904d3975d5ba0b3cad`. Per-cohort harness pins and source bindings are retained above and in the archive; the shared framework reference does not substitute for those executable records. The historical payload source was `/pscratch/sd/m/monarin/psana2-gpu/sim10-stage3-input-20261124/attempt01/xtc`; source paths describe executed inputs, not defaults for future runs.
 
 Detailed [B results](../../../../../../notes/archives/io-decoupling-followup-20261128/B-results.md), [C results](../../../../../../notes/archives/io-decoupling-followup-20261128/C-results.md), D* [one-node](../../../../../../notes/archives/io-decoupling-followup-20261128/D-n01-summary.json) / [two-node](../../../../../../notes/archives/io-decoupling-followup-20261128/D-n02-summary.json) summaries and the [source/archive guide](../../../../../../notes/archives/io-decoupling-followup-20261128/README.md) preserve acceptance, failures and provenance. Imported reports retain historical next-step statements and source-layout links; this synthesis records the final D* disposition. Large raw results and traces remain at source locations and may expire. [Summary calculations](summary.json), [validation](validation.json) and [review record](review.md) accompany this report.

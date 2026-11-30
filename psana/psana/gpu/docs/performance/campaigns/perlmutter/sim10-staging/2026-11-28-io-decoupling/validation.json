@@ -1,6 +1,6 @@
 {
   "status": "pass",
-  "checked_at_utc": "2026-11-30T16:58:16.000388+00:00",
+  "checked_at_utc": "2026-11-30T17:02:44.975272+00:00",
   "scope": "Source hashes, displayed medians, six efficiency cells, C/A ratios, D median recomputation and paired slowdown, and authored local links. No native raw-data re-audit or new runtime tests.",
   "source_artifacts": [
     {
@@ -52,6 +52,7 @@
       "sha256": "81e504f4a2c52a9951adf5a2b8f84462b6bca924def285d8d0b0ef7e3bb3c305"
     }
   ],
-  "local_links_checked": 43,
-  "summary_sha256": "7950713929662c46e0efddabf5c51358c9b15707c74ab42e1e29a57bd55545bf"
+  "local_links_checked": 60,
+  "summary_sha256": "7950713929662c46e0efddabf5c51358c9b15707c74ab42e1e29a57bd55545bf",
+  "revision_check": "Optional review clarifications only; all result tables unchanged."
 }

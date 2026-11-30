@@ -50,8 +50,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md",
-      "bytes": 9759,
-      "sha256": "d3c7a4c4e6e22b977ad3627c10937f4b7fb816703646a275b56e4ace38252515"
+      "bytes": 10388,
+      "sha256": "72fc52873cdceccc7fad69cee6fd44eb3883cf16616032ca27fcbf9e894819c0"
     },
     {
       "role": "evidence",
@@ -62,8 +62,8 @@
     {
       "role": "evidence",
       "path": "psana/psana/gpu/docs/performance/campaigns/perlmutter/sim10-staging/2026-11-28-io-decoupling/validation.json",
-      "bytes": 2348,
-      "sha256": "d85823d59b9427582370644641de79529cc8f3d42f110064d2bc762d5e8f030e"
+      "bytes": 2437,
+      "sha256": "b839bc2e9df513f10e184f6aaf1482f0cad0c5317d04d461e5efb413f3bd9878"
     },
     {
       "role": "evidence",
@@ -135,5 +135,6 @@
   "analysis_source": "summary.json and validation.json; derived from published source medians",
   "record_scope": "Synthesis of existing B, A/C and D paired-B cohorts; no new measurements or pooled samples.",
   "source_scope": "Multiple executed harness revisions; see report and source bindings. Results-branch HEAD is not the measured executable.",
-  "full_cases_scope": "No new cases; existing primary medians synthesized from linked archives."
+  "full_cases_scope": "No new cases; existing primary medians synthesized from linked archives.",
+  "framework_scope": "Explicit reference pin from B source report; C/D harness revisions and source bindings are identified separately, not replaced by the reference framework SHA."
 }

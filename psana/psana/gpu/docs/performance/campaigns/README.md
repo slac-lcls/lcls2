@@ -22,3 +22,5 @@ keep the historical inputs and hashes in those records unchanged.
 | perlmutter-pr299-20261115 | regression | [Report](perlmutter/pr299-run51/2026-11-15-regression/README.md) |
 | perlmutter-sim10-xpp-cube-20261116-100k | application | [Completed report](perlmutter/sim10-xpp-cube/2026-11-16-se-ec-ecc-100k/README.md) |
 | perlmutter-pr331-20261124 | regression | [Report](perlmutter/pr331-run51/2026-11-24-raw-ab/README.md) |
+| perlmutter-sim10-scaleout-20261125 | scaling | [Perlmutter/SDF application comparison](perlmutter/sim10-xpp-cube/2026-11-25-scaleout-closeout/README.md) |
+| perlmutter-sim10-io-decoupling-20261128 | diagnostic | [Staging-only A/B/C/D* results](perlmutter/sim10-staging/2026-11-28-io-decoupling/README.md) |
