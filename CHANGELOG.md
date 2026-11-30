@@ -39,6 +39,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed `monitor=True` jobs vanishing from Grafana at a few hundred ranks: the Prometheus push thread now survives a failed push and uses a 30 s timeout, the push interval grows with the number of ranks (`PS_PROM_PUSH_INTERVAL` overrides it), and each rank removes its own push gateway group on exit (`PS_PROM_KEEP_GROUPS=1` keeps it). @amandashack [#367](https://github.com/slac-lcls/lcls2/pull/367)
 - Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed the CPU DRP posting a zeroed TEB batch ("Pulse ID did not advance") when stopped from Running, and three GPU DRP teardown faults: a null Reader on reset before Configure, a SEGV in `cuFileDriverClose()`, and a failing ioctl with the simulator. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
