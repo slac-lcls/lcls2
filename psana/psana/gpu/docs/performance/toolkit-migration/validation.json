@@ -1,0 +1,21 @@
+{
+  "unittest": {
+    "command": "python3.11 -B -m unittest discover -s psana/psana/gpu/scripts/performance/regression -p 'test_*.py' -v",
+    "exit_code": 0,
+    "tests": 145,
+    "seconds": 15.617,
+    "result": "OK",
+    "note": "CPU-only tests; subprocess fixtures use temporary dummy repositories, mocked runtimes/schedulers. A trailing MUNGE socket error appeared after the OK summary; no native performance run was performed."
+  },
+  "maintained_script_inventory": {
+    "python_shell_files": 101,
+    "all_match_results_source": 101,
+    "missing": []
+  },
+  "dependency_audit": "Sibling imports and runtime-provided psana/numpy/mpi4py/cupy/kvikio; dynamic file access confined to sibling tools, profile, selected runtime artifacts and existing psexp/transitionid.py in tests. No notes executable dependency found.",
+  "limitations": [
+    "No SDF/Perlmutter native campaign or hardware qualification.",
+    "Existing placeholder qualification flags remain false.",
+    "Human review and reconciliation of future results-branch toolkit changes required before merge."
+  ]
+}
