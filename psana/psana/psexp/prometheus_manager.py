@@ -1,12 +1,12 @@
 import getpass
+import logging
 import os
 import socket
 import time
-from subprocess import Popen
 import threading
 
 from prometheus_client import (CollectorRegistry, Counter, Gauge, Summary,
-                               push_to_gateway, start_http_server)
+                               delete_from_gateway, push_to_gateway, start_http_server)
 from prometheus_client.exposition import tls_auth_handler
 
 from psana.psexp.tools import mode
@@ -17,7 +17,11 @@ if mode == "mpi":
 else:
     size = 1
 
-PUSH_INTERVAL_SECS = 5
+PUSH_INTERVAL_SECS = int(os.environ.get("PS_PROM_PUSH_INTERVAL", max(5, size // 20)))
+PUSH_TIMEOUT_SECS = 30
+DELETE_GROUP_ON_STOP = os.environ.get("PS_PROM_KEEP_GROUPS", "0") != "1"
+
+logger = logging.getLogger(__name__)
 
 if socket.gethostname().startswith("sdf"):
     PUSH_GATEWAY = "https://172.24.5.157:9091"
@@ -70,6 +74,10 @@ def stop_pusher():
             _pusher_thread.join(timeout=2)
         except Exception:
             pass
+        if _singleton is not None:
+            _singleton.push_once()
+            if DELETE_GROUP_ON_STOP:
+                _singleton.delete_own_group()
     _pusher_event = None
     _pusher_thread = None
 
@@ -161,40 +169,44 @@ class PrometheusManager(object):
     def register(self, metric_name):
         self.registry.register(metric_name)
 
-    def push_metrics(self, e):
+    def _gateway_kwargs(self, rank=None):
+        kw = dict(job=self.job, grouping_key={"rank": self.rank if rank is None else rank},
+                  timeout=PUSH_TIMEOUT_SECS)
+        if socket.gethostname().startswith("sdf"):
+            kw["handler"] = my_auth_handler
+        return kw
+
+    def push_once(self):
         # TODO: Certificate is read at every push, find a better way.
+        try:
+            push_to_gateway(PUSH_GATEWAY, registry=self.registry, **self._gateway_kwargs())
+            self._push_failed = False
+            return True
+        except Exception as ex:
+            if not getattr(self, "_push_failed", False):
+                logger.warning(f"rank {self.rank}: push to {PUSH_GATEWAY} failed, will retry: {ex!r}")
+            self._push_failed = True
+            return False
+
+    def push_metrics(self, e):
         while not e.isSet():
-            if socket.gethostname().startswith("sdf"):
-                push_to_gateway(
-                    PUSH_GATEWAY,
-                    job=self.job,
-                    grouping_key={"rank": self.rank},
-                    registry=self.registry,
-                    handler=my_auth_handler,
-                    timeout=None,
-                )
-            else:
-                push_to_gateway(
-                    PUSH_GATEWAY,
-                    job=self.job,
-                    grouping_key={"rank": self.rank},
-                    registry=self.registry,
-                    timeout=None,
-                )
-            time.sleep(PUSH_INTERVAL_SECS)
+            self.push_once()
+            e.wait(PUSH_INTERVAL_SECS)
+
+    def delete_own_group(self):
+        try:
+            delete_from_gateway(PUSH_GATEWAY, **self._gateway_kwargs())
+        except Exception as ex:
+            logger.debug(f"rank {self.rank}: delete of gateway group failed: {ex!r}")
 
     def delete_all_metrics_on_pushgateway(self, n_ranks=0):
         if not n_ranks:
             n_ranks = size
         for i_rank in range(n_ranks):
-            args = [
-                "curl",
-                "-k",
-                "-X",
-                "DELETE",
-                f"{PUSH_GATEWAY}/metrics/job/{self.job}/rank/{i_rank}",
-            ]
-            Popen(args)
+            try:
+                delete_from_gateway(PUSH_GATEWAY, **self._gateway_kwargs(rank=i_rank))
+            except Exception as ex:
+                logger.warning(f"could not delete gateway group job={self.job} rank={i_rank}: {ex!r}")
 
     def create_exposer(self, prometheus_cfg_dir):
         return createExposer(prometheus_cfg_dir)
