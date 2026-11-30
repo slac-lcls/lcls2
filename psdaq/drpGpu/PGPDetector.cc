@@ -833,8 +833,9 @@ void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)
   auto smKwarg = [&](const char* key, unsigned dflt) {
     auto it = m_para.kwargs.find(key);
     if (it == m_para.kwargs.end())  return dflt;
-    size_t pos;
-    long value = std::stol(it->second, &pos);
+    size_t pos{0};
+    long value{-1};
+    try { value = std::stol(it->second, &pos); } catch (const std::logic_error&) {}
     if (pos != it->second.size() || value < 0 || value > long(nSMs)) {
       logging::critical("-k %s=%s: must be a count from 0 to the GPU's %u SMs",
                         key, it->second.c_str(), nSMs);
