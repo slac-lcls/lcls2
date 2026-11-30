@@ -50,10 +50,24 @@ improvements explicitly when supported. Missing required evidence or an
 inconclusive A/A check prevents a pass. The agent must assess component evidence
 as well as the controller's timing result; this is not overall PR merge approval.
 
+## Repository ownership
+
+The maintained template, controller, runners, adapters, preparation helpers and
+unit tests stay together in **lcls2**. **psana-performance** stores each completed
+campaign's report, evidence and exact frozen execution bundle. Do not start a new
+campaign from a historical bundle in either repository.
+
+Follow [the two-repository procedure](performance-repository.md). Pin the lcls2
+**toolkit commit H** separately from runtime baseline **A** and candidate **B**.
+Campaign-specific script/template changes belong in an lcls2 task branch; review
+and commit them before freezing H. The same reviewed toolkit runs both sides.
+Select an explicit psana-performance checkout and verify its origin before export.
+
 ## Starting point
 
 - Maintained branch: `slac-lcls/lcls2`, `results/psana2-gpu-scaling`. Start from its
-  current reviewed template and record the exact template commit used.
+  current reviewed template and record the exact template/toolkit commit H used.
+  This is the toolkit source, not the destination for new result records.
 - Runner: [scripts/performance/regression](../../../scripts/performance/regression/README.md).
   Keep campaign-specific frozen profiles, scripts and results in a new campaign
   directory; preserve prior study sources and captures.
@@ -98,7 +112,8 @@ as well as the controller's timing result; this is not overall PR merge approval
    separate diagnostics when needed; never pool diagnostic timings into A/A or
    A/B. Preserve all samples, cache/NIC evidence, exact observer code/settings
    and scheduler outcomes. Use the existing scope's independent review loop.
-4. Publish one PR report: timing results, per-sample NIC RX/TX byte deltas and
+4. Publish one PR report and its exact frozen bundle in **psana-performance**,
+   following [the export procedure](performance-repository.md). Include timing results, per-sample NIC RX/TX byte deltas and
    RX/selected-byte ratios, physical interface/backend identity, component pass/breach/unavailable,
    correctness receipts, exact revisions/configuration, overhead limitation and
    any unresolved acceptance gates. Include physical per-interface rates from the
