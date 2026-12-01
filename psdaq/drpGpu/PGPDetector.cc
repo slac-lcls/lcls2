@@ -58,17 +58,11 @@ TebReceiver::TebReceiver(const Parameters&        para,
 
 TebReceiver::~TebReceiver()
 {
-  printf("*** TebRcvr::dtor: 1\n");
-
   if (m_stream) {
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
-
-  printf("*** TebRcvr::dtor: 2\n");
   teardown();
-
-  printf("*** TebRcvr::dtor: 3\n");
 }
 
 //bool     lDisable{false};
@@ -756,10 +750,8 @@ PGPDrp::PGPDrp(Parameters&    parameters,
 
 PGPDrp::~PGPDrp()
 {
-  printf("*** PGPDrp::dtor: 1\n");
   chkError(cudaFree(m_terminate_d));
   m_terminate_d = nullptr;
-  printf("*** PGPDrp::dtor: 2\n");
 }
 
 void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)

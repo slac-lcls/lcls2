@@ -47,26 +47,18 @@ SimDetector::SimDetector(Parameters* para, MemPoolGpu* pool, unsigned len) :
     auto rate = std::stof(para->kwargs.at("sim_su_rate"));
     m_suPeriod = ms_t{rate ? unsigned(1000./rate) : 0};
   }
-
-  printf("*** SimDetector::ctor: this %p, len %u, l1Delay %u\n", this, m_length, m_l1Delay);
 }
 
 SimDetector::~SimDetector()
 {
-  printf("*** SimDetector::dtor: 1\n");
-
   if (m_stream) {
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
-
-  printf("*** SimDetector::dtor: 2\n");
   shutdown();
 
   if (m_reference_d)  chkError(cudaFree(m_reference_d));
   if (m_events_d)     chkError(cudaFree(m_events_d));
-
-  printf("*** SimDetector::dtor: 3\n");
 }
 
 void SimDetector::shutdown()
