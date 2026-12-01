@@ -39,6 +39,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed control in common readout group mode (`-c`) to always select the hidden timing DRP in the platform's readout group, and to refuse alloc without it, so a missed rollcall can no longer leave it deselected with no way to re-select it in the GUI. @chrisvam [#371](https://github.com/slac-lcls/lcls2/pull/371)
 - Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed the CPU DRP posting a zeroed TEB batch ("Pulse ID did not advance") when stopped from Running, and three GPU DRP teardown faults: a null Reader on reset before Configure, a SEGV in `cuFileDriverClose()`, and a failing ioctl with the simulator. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
