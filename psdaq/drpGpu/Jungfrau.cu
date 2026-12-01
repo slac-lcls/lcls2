@@ -1,13 +1,11 @@
 #include "Jungfrau.hh"
 
-#include "ReaderKernels.cuh"
 
 #include "psdaq/service/EbDgram.hh"
 #include "xtcdata/xtc/VarDef.hh"
 #include "xtcdata/xtc/DescData.hh"
 #include "psalg/utils/SysLog.hh"
 
-#include <cstddef>                      // For offsetof
 
 using logging = psalg::SysLog;
 using namespace XtcData;
@@ -168,101 +166,6 @@ void Jungfrau::event(Dgram& dgram, const void* bufEnd, PGPEvent* event, uint64_t
 
   // @todo: Deal with prescaled raw for the modules here?
 }
-
-// Scatter each module's packets to where their headers say, and calibrate.  The
-// nested packet offsets are computed, not walked serially, from the fixed packet size:
-//
-//   [header lw][sub-frame 0 padded to lw][tail lw][sub-frame 1 padded][tail lw]...
-//
-// Each packet's tail is still read, to check its size.
-struct JungfrauCalib
-{
-  float const* peds;
-  float const* gains;
-  unsigned     nModules;
-  unsigned     nPixels;                 // nModules * ModulePixels, the p/g stride
-
-  __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
-  {
-    // hasData is false for a transition -- whose batch has no data sub-frames --
-    // and for any payload whose size or layout the Reader did not recognise
-    if (!pyld.hasData)  return;
-
-    // Which input packet holds which output packet slot.  Rebuilt per module;
-    // NotPresent marks a slot no packet claimed, whose pixels are zeroed.
-    constexpr uint8_t NotPresent{0xff};
-    __shared__ uint8_t slotToPacket[Jungfrau::PacketNum];
-
-    constexpr auto pixPerPkt = Jungfrau::PixelPerPacket;
-    constexpr auto pktNumOff = offsetof(Drp::JungfrauData::Header, packetnum);
-
-    for (unsigned module = 0; module < nModules; ++module) {
-      auto const& modSub = (*pyld.subFrames)[Jungfrau::tdestOfModule(module)];
-
-      __syncthreads();                  // Done with the previous module's map
-      for (auto slot = threadIdx.x; slot < Jungfrau::PacketNum; slot += blockDim.x) {
-        slotToPacket[slot] = NotPresent;
-      }
-      __syncthreads();
-
-      auto const __restrict__ outMod = &pyld.out[module * Jungfrau::ModulePixels];
-
-      if (modSub.size == 0) {           // Module absent: zero its whole frame
-        for (auto i = tid; i < Jungfrau::ModulePixels; i += stride)  outMod[i] = 0.f;
-        continue;
-      }
-
-      // The nested batch begins at the module sub-frame's first byte
-      auto const __restrict__ nested = (Drp::Gpu::EvtBatcherHeader const*)modSub.data(pyld.data);
-      auto const lineWidth = nested->lineWidth();
-      auto const paddedPkt = (Drp::JungfrauData::PacketSize + lineWidth - 1) & ~(lineWidth - 1);
-      auto const nestedSz  = lineWidth + Jungfrau::PacketNum * (paddedPkt + lineWidth);
-      if (modSub.size < nestedSz) {     // Not the expected nested layout
-        for (auto i = tid; i < Jungfrau::ModulePixels; i += stride)  outMod[i] = 0.f;
-        continue;
-      }
-      auto const __restrict__ pktBase = (uint8_t const*)nested + lineWidth;
-      auto const              pktPitch = paddedPkt + lineWidth;
-
-      // Build the inverse map, one thread per packet.  The header's packetnum
-      // says where the packet's pixels belong, as on the CPU side; a value
-      // outside the frame means an extra packet, which is dropped.
-      for (auto pkt = threadIdx.x; pkt < Jungfrau::PacketNum; pkt += blockDim.x) {
-        auto const __restrict__ tail =
-          (Drp::Gpu::EvtBatcherSubFrameTail const*)(pktBase + pkt * pktPitch + paddedPkt);
-        if (tail->size() != Drp::JungfrauData::PacketSize)  continue;  // Wrong size: drop
-        // packetnum is a uint32 in a 2-byte-packed header, so read it as two
-        // uint16s to stay aligned whatever the line width
-        auto const __restrict__ halves = (uint16_t const*)(pktBase + pkt * pktPitch + pktNumOff);
-        auto const pktNum = unsigned(halves[0]) | (unsigned(halves[1]) << 16);
-        if (pktNum < Jungfrau::PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
-      }
-      __syncthreads();
-
-      // Scatter and calibrate.  Iterating over output slots means a missing
-      // packet is zeroed as it is met, with no separate clearing pass.
-      auto const rangeMask{(1u << Jungfrau::RangeBits) - 1u};
-      auto const dataMask {(1u << Jungfrau::RangeOffset) - 1u};
-      for (auto i = tid; i < Jungfrau::ModulePixels; i += stride) {
-        auto const slot = i / pixPerPkt;
-        auto const pix  = i - slot * pixPerPkt;
-        auto const pkt  = slotToPacket[slot];
-        if (pkt == NotPresent) {        // Packet never arrived
-          outMod[i] = 0.f;
-          continue;
-        }
-        auto const __restrict__ raw =
-          (uint16_t const*)(pktBase + pkt * pktPitch + sizeof(Drp::JungfrauData::Header));
-        auto const value = raw[pix];
-        auto const range = (value >> Jungfrau::RangeOffset) & rangeMask;
-        auto const data  = value & dataMask;
-        auto const idx   = module * Jungfrau::ModulePixels + i;
-        outMod[i] = (float(data) - peds[range * nPixels + idx]) * gains[range * nPixels + idx];
-      }
-    }
-  }
-};
 
 // Instantiating the kernel template here puts the interpretation in the same CUDA
 // module as the kernel, so it inlines.  See ReaderKernels.cuh.
