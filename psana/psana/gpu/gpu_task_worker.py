@@ -170,6 +170,30 @@ def _entered(stream):
     return nullcontext() if stream is None else stream
 
 
+# Last-resort owner for state a budget stand-in cannot quarantine. Never
+# released, which is the safe direction: the alternative is dropping arrays
+# a stream may still be reading.
+_UNQUARANTINED = []
+
+
+def _quarantine(budget, stream, owners, release):
+    """Hand `owners` to whatever durable owner the budget offers.
+
+    `getattr` rather than a direct call: this runs while a setup error is on
+    its way out, and a budget stand-in without the method would raise an
+    AttributeError that REPLACES that error -- the one the user needs -- and
+    skip the remaining streams.
+    """
+    keep = getattr(budget, 'quarantine_state', None)
+    if keep is None:
+        _UNQUARANTINED.append((stream, tuple(owners)))
+        return
+    try:
+        keep(stream, owners, release=release)
+    except BaseException:
+        _UNQUARANTINED.append((stream, tuple(owners)))
+
+
 def _join(stream):
     """Wait for everything queued on `stream`, so its memory may be released.
 
@@ -226,6 +250,23 @@ class TaskWorkers:
         # for truncation. A subbatch with no task-selected rows places no
         # hooks, but it still proves every earlier scope was fully submitted.
         self._reached = None
+        # Eligible CONTROL progress, tracked apart from _reached because the
+        # two carry different evidence. _reached follows event submissions, so
+        # it says nothing about a step whose events are all in and whose
+        # EndStep has since been delivered -- the state an explicit early
+        # close finds after a transition-only packet. Highest scope index
+        # whose EndStep went out, and the highest whose BeginStep did.
+        self._ended = None
+        self._entered = None
+        # Set when max_events ended the run, and then the two frontiers above
+        # are ignored: completion comes from the event frontier alone. NOT a
+        # gate at the moment a control is recorded -- a control's release time
+        # depends on when earlier GPU submissions retire, so gating on it made
+        # `complete` a function of device timing. With the cap landing on step
+        # A's last event, A reported complete when its submission had already
+        # retired and truncated when it was still in flight, for the same data
+        # and the same cap. One decision, taken once, at finalization.
+        self._cut = False
         self.failed = False
         self._finished = False
 
@@ -288,7 +329,19 @@ class TaskWorkers:
             # instance's state may still be in use: keep it and keep its
             # charge, and let the setup error -- the one the user needs --
             # still be the exception that propagates.
-            released = 0
+            #
+            # Keeping the charge is not keeping the allocation. Unlike
+            # finish_run, which has a live TaskWorkers to hold the instances,
+            # this path never constructs one: `instances` and `contexts` are
+            # locals, so the only thing keeping an unjoinable instance's
+            # arrays alive was this frame, reachable through the setup error's
+            # traceback. A caller that catches that error and drops the
+            # traceback let CuPy free device memory queued work may still be
+            # reading, while the budget went on charging for it. Transfer
+            # those owners to the budget, which outlives us and already waits
+            # on the stream before dropping them.
+            share = task.state_bytes_per_stream
+            quarantined = []
             for instance, ctx, stream in zip(instances, contexts, streams):
                 joined = True
                 try:
@@ -307,9 +360,23 @@ class TaskWorkers:
                         joined = False
                 if joined:
                     ctx.state.release()
-                    released += 1
-            if need and released == len(instances):
-                budget.release(need)
+                else:
+                    # Collected rather than quarantined here: the handover
+                    # must not raise before every stream has been attempted.
+                    quarantined.append((instance, ctx, stream))
+            # Per stream, not all-or-nothing. Only an unjoined stream's share
+            # is still owed; the shares of the streams that joined -- and of
+            # any stream whose instance was never built, which `zip` above
+            # never reached -- are free now, and holding the whole run's
+            # reservation because one stream would not join charged the budget
+            # for memory that had already gone back to the pool.
+            if need:
+                budget.release(need - share * len(quarantined))
+            # Not gated on `need`: a task that reserved nothing can still have
+            # queued a clear in begin_run, and can hold device memory of its
+            # own that ctx.state never saw.
+            for instance, ctx, stream in quarantined:
+                _quarantine(budget, stream, (instance, ctx), share)
             raise
         return cls(task, instances, contexts, list(streams), budget, need, scopes, reducer)
 
@@ -382,6 +449,39 @@ class TaskWorkers:
         """
         if self._reached is None or scope.index > self._reached.index:
             self._reached = scope
+
+    def note_cutoff(self):
+        """``max_events`` ended the run: controls are no longer progress.
+
+        Her original R1 rule, kept whole: past the cap, a control is read-ahead
+        and the step it would close is truncated. The follow-up's "a transition
+        that reached the user is progress" governs an explicit early close,
+        where there is no cap and this is never called.
+        """
+        self._cut = True
+
+    def note_step_ended(self, index):
+        """Record that `index`'s EndStep was DELIVERED, so the step is over.
+
+        Sound because a transition is released only after every event
+        positioned before it (_reposition_transitions, _release_transitions):
+        EndStep k out means every event of scope k was out first, so k is
+        complete no matter where the event frontier sits. Without this an
+        explicit close right after a transition-only packet reported a fully
+        delivered step as truncated.
+        """
+        if self._ended is None or index > self._ended:
+            self._ended = index
+
+    def note_step_entered(self, index):
+        """Record that `index`'s BeginStep was DELIVERED: the step was opened.
+
+        An entered step is eligible even with no events of its own -- the user
+        saw its BeginStep -- so it must receive its hook pair and be reported
+        incomplete, rather than be dropped as read-ahead.
+        """
+        if self._entered is None or index > self._entered:
+            self._entered = index
 
     def enter_scope(self, slot, scope, stream):
         """Place this stream's step hooks for a submission in `scope`.
@@ -479,11 +579,33 @@ class TaskWorkers:
         truncated_from = None
         stop = len(self._scopes)
         if status != 'complete':
+            # Two kinds of eligible progress, combined with max because each
+            # only ever proves more was delivered: events submitted into a
+            # scope, and step controls delivered to the consumer.
+            #
+            # A run cut by max_events takes its answer from the event frontier
+            # alone. Nothing past the cap is progress, and everything eligible
+            # before it is already covered by that frontier -- so the controls
+            # are not consulted at all rather than filtered one by one, which
+            # is what keeps this independent of when submissions retired.
             reached = self._reached
+            entered = None if self._cut else self._entered
+            ended = None if self._cut else self._ended
+            # Hooks cover every eligible scope. A step whose BeginStep went
+            # out was entered even if no event of it ever did, so it gets its
+            # pair; read-ahead scopes past the cutoff reach neither frontier
+            # and stay out.
+            frontier = [index for index in
+                        (reached.index if reached is not None else None,
+                         entered) if index is not None]
+            stop = max(frontier) + 1 if frontier else 0
+            # Complete below the event frontier -- submission order is
+            # non-decreasing, so those scopes were fully submitted -- and
+            # complete through the last EndStep delivered. Genuinely empty
+            # eligible steps in between are still covered by the slice.
             truncated_from = reached.index if reached is not None else 0
-            # Only up to and including the frontier. Genuinely empty eligible
-            # steps below it are still covered by the slice.
-            stop = reached.index + 1 if reached is not None else 0
+            if ended is not None:
+                truncated_from = max(truncated_from, ended + 1)
 
         first_error = None
         # Science hooks and exports stop at the first finalization error:
@@ -510,8 +632,13 @@ class TaskWorkers:
                         finally:
                             ctx._hook = None
                         if self._reducer is not None:
+                            # From the status, not from truncated_from: a run
+                            # that did not reach EndRun is truncated even when
+                            # every step it entered ended cleanly, which is
+                            # now reachable -- a delivered EndStep can push
+                            # truncated_from past the last scope.
                             self._reducer.run_done(
-                                slot, truncated=truncated_from is not None)
+                                slot, truncated=status != 'complete')
                 except BaseException as exc:
                     error = exc
                 # Cleanup runs whatever happened above, and is kept out of a

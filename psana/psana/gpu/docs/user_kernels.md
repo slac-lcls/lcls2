@@ -264,6 +264,22 @@ increasing `seq`, the last a zero-valued final marker if nothing was pending
 when the step finished. No collective runs anywhere in this path; combining
 BDs is the sink's job.
 
+Which steps a run that did not reach EndRun reports depends on how it ended.
+
+After an **early close**, what the consumer received decides it: a step whose
+EndStep was delivered is complete, and a step whose BeginStep was delivered
+gets its hook pair and a `truncated` record even if no event of it ever
+arrived.
+
+After **`max_events`**, the delivered events alone decide it. Every step below
+the last one events were submitted into is complete; that step and any later
+one are `truncated`, and steps the manager only read ahead into get no hooks
+and no output. A cap landing exactly on a step's last event therefore reports
+that step `truncated`, even though its EndStep reaches you: the cap is noticed
+only when the next event is attempted, so treating that EndStep as progress
+would make the flag depend on when GPU work happened to retire rather than on
+your data. The run record of any such run is `truncated` either way.
+
 `aggregate_host_bytes` is a **soft** threshold on the reducer's pending host
 arrays, not a cap on all host memory. When pending records exceed it, the
 oldest scope is delivered early as partial records (`final=False`), followed

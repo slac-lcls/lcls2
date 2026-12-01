@@ -15,11 +15,17 @@ RI = RunInstance('xpp', 77, 123, 0)
 class _Budget:
     def __init__(self):
         self.held = 0
+        # Like the real budget's _failed_allocations: a durable owner for
+        # state whose stream completion could not be established.
+        self.quarantined = []
 
     def limit(self): return 10 ** 6
     def available(self): return 10 ** 6
     def reserve(self, n): self.held += n
     def release(self, n): self.held -= n
+
+    def quarantine_state(self, stream, owners, release=0):
+        self.quarantined.append((stream, tuple(owners), release))
 
 
 class _W(GpuTaskWorker):
@@ -336,6 +342,100 @@ def test_a_failed_join_keeps_the_state_and_the_reservation(monkeypatch):
     assert budget.held == 1000, 'the reservation was NOT returned'
     assert w.context(0).state.used == used_before, 'and the arrays were not dropped'
     assert w.instance(0) is not None, 'the instance stays referenced'
+
+
+def test_a_failed_setup_join_keeps_the_allocation_not_just_the_charge(monkeypatch):
+    """R2 follow-up. build() has no TaskWorkers to own an instance it could
+    not join, so the state was reachable only through the setup error's
+    traceback. Dropping that traceback -- which is what a caller that logs
+    `str(exc)` and moves on does -- freed device memory queued work may still
+    be reading, while the budget kept charging for it.
+
+    The traceback is discarded on purpose before the check: without that step
+    this test passes against the unfixed code. The REAL budget is used, not
+    the stand-in above, because the quarantine and the drain that empties it
+    are the production mechanism under test.
+    """
+    import gc
+    import weakref
+
+    from psana.gpu.gpu_budget import _GpuBudget
+
+    monkeypatch.setitem(sys.modules, 'cupy', NS(zeros=np.zeros, empty=np.empty))
+    budget = _GpuBudget(1 << 20)
+    holder = {}
+
+    class _SetupW(GpuTaskWorker):
+        def process(self, batch, stream):
+            pass
+
+        def begin_run(self, ctx, stream):
+            # Allocate, queue work on the stream, then fail -- the order a
+            # real begin_run fails in.
+            holder['ref'] = weakref.ref(ctx.state.zeros((64,), np.float64))
+            raise RuntimeError('begin_run failed')
+
+    task = GpuTask(factory=_SetupW, state_bytes_per_stream=512)
+    stream = _Stream([], 0, fail_sync=True)
+
+    error = None
+    try:
+        TaskWorkers.build(task, streams=[stream], budget=budget, run_instance=RI,
+                          input_preparers={}, margin=0, scopes=())
+    except RuntimeError as exc:
+        error = exc
+        # The traceback is build()'s frame, and that frame's locals were the
+        # only owners. Drop it the way a caller that keeps the message does.
+        error.__traceback__ = None
+    assert str(error) == 'begin_run failed', 'the setup error propagates'
+    error = None
+    gc.collect()
+
+    assert budget.committed() == 512, 'the reservation stays charged'
+    assert holder['ref']() is not None, (
+        'the state allocation is still owned: the budget charges for memory '
+        'the stream may still be reading')
+
+    # The charge is owed only until the stream can be shown idle. close()
+    # drains, and a drain that joins must give those bytes back -- otherwise
+    # a run that recovered still paid for them until the process exited.
+    budget._failed_allocations[0][0].synchronize = lambda: None
+    budget.drain_failed_allocations()
+    gc.collect()
+    assert holder['ref']() is None, 'the arrays go once the stream is idle'
+    assert budget.committed() == 0, 'and so does their share of the budget'
+
+
+def test_a_partly_joined_setup_only_keeps_the_unjoined_streams_share(monkeypatch):
+    """R2 follow-up, the accounting half. One stream of two cannot be joined,
+    so only its share is still owed. Holding the whole reservation charged
+    the budget for state that had already gone back to the pool."""
+    from psana.gpu.gpu_budget import _GpuBudget
+
+    monkeypatch.setitem(sys.modules, 'cupy', NS(zeros=np.zeros, empty=np.empty))
+    budget = _GpuBudget(1 << 20)
+
+    class _SetupW(GpuTaskWorker):
+        def process(self, batch, stream):
+            pass
+
+        def begin_run(self, ctx, stream):
+            ctx.state.zeros((64,), np.float64)
+            if ctx.stream_index == 1:
+                raise RuntimeError('begin_run failed')
+
+    task = GpuTask(factory=_SetupW, state_bytes_per_stream=512)
+    # Stream 0 joins; stream 1, the one whose begin_run raised, does not.
+    streams = [_Stream([], 0), _Stream([], 1, fail_sync=True)]
+
+    with pytest.raises(RuntimeError, match='begin_run failed'):
+        TaskWorkers.build(task, streams=streams, budget=budget, run_instance=RI,
+                          input_preparers={}, margin=0, scopes=())
+
+    assert budget.committed() == 512, (
+        "only the unjoined stream's share is still owed, not both; got "
+        f'{budget.committed()}')
+    assert len(budget._failed_allocations) == 1, 'one stream in quarantine'
 
 
 # -- R3 --------------------------------------------------------------------

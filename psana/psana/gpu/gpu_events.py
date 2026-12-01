@@ -262,6 +262,9 @@ class GpuEventManager:
         self.run_instance = mint_run_instance(run)
         self._task_workers = None
         self._run_complete = False
+        # True once max_events cut the stream: transitions released after
+        # that are read-ahead and are not eligible progress.
+        self._past_cutoff = False
         self._task_constants = None
         self._output_d2h = None
         if self._gpu_task is not None:
@@ -1083,7 +1086,51 @@ class GpuEventManager:
         while queued and queued[0][0] <= limit and (
                 before_ts is None or queued[0][1] < before_ts):
             _seq, _ts, _service, dgrams = queued.pop(0)
+            # Before the yield, not after: the consumer may close at it, and
+            # the pop has already committed to delivering this record.
+            self._note_control_delivery(_service, _ts)
             yield EventEnvelope(dgrams=list(dgrams), gpu_state=None)
+
+    def _note_control_delivery(self, service, timestamp):
+        """Tell the stateful task a step control was delivered to the consumer.
+
+        Here rather than in _dispatch_transition because DELIVERY is what
+        makes a control eligible: the manager decodes and applies a packet's
+        transitions long before the events they follow are out.
+
+        Recorded unconditionally. The max_events cutoff is reported separately,
+        once, by _process_batch, and TaskWorkers.finish_run then ignores these
+        frontiers wholesale. Filtering here instead -- "was this released
+        before we noticed the cap?" -- made the answer depend on when earlier
+        GPU submissions retired, because retirement is one of the release
+        sites (_retire_issue_and_yield). With the cap landing on a step's last
+        event, the step came out complete or truncated according to device
+        timing alone.
+        """
+        workers = getattr(self, '_task_workers', None)
+        if workers is None:
+            return
+        scopes = getattr(self, '_scopes', None)
+        if not scopes or not timestamp:
+            # 0 is _handle_steps' "no timestamp" sentinel (test fakes only:
+            # the planner rejects such a record on a real packet) and it
+            # aliases scope 0's begin_ts, so it cannot resolve a scope.
+            return
+        # begin_ts increases with index, so the reversed scan finds the
+        # highest match: the scope this BeginStep opened, or for an EndStep
+        # the scope that was open when it arrived -- which is NOT the last
+        # scope, since a BeginStep later in the same packet has already been
+        # applied by the time either is released.
+        if service == TransitionId.BeginStep:
+            for scope in reversed(scopes):
+                if scope.begin_ts == timestamp:
+                    workers.note_step_entered(scope.index)
+                    return
+        elif service == TransitionId.EndStep:
+            for scope in reversed(scopes):
+                if scope.begin_ts <= timestamp:
+                    workers.note_step_ended(scope.index)
+                    return
 
     def _attach_gpu(self, envelope, gpu_results, leases=None,
                     pending_d2h=None, cached_cpu_results=None,
@@ -1591,6 +1638,18 @@ class GpuEventManager:
                     # even if EndRun sits in the same packet: events after the
                     # cap were never delivered.
                     self._run_complete = bool(end_run_seen) and not stop_after
+                    if stop_after:
+                        # The cap ended the run, so no step control is
+                        # eligible progress: finalization takes completion
+                        # from the event frontier alone. Reported once, as a
+                        # property of the run, rather than used to filter
+                        # controls as they are released -- release order
+                        # depends on GPU retirement, and filtering on it made
+                        # a step's `complete` flag depend on device timing.
+                        self._past_cutoff = True
+                        workers = getattr(self, '_task_workers', None)
+                        if workers is not None:
+                            workers.note_cutoff()
                     yield from self._flush_event_pool()
                     # The stream is over: no further submission can come, so
                     # anything still queued behind one that never happened is
