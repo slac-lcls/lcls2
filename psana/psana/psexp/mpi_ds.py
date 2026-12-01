@@ -71,6 +71,7 @@ class RunParallel(Run):
         elif nodetype == "bd":
             self.bd_node = BigDataNode(comms, configs, dm, dsparms, self.shared_state)
             self.ana_t_gauge = get_prom_manager().get_metric("psana_bd_ana_rate")
+            self.events_counter = get_prom_manager().get_metric("psana_bd_events_total")
 
         self._setup_run_calibconst()
 
@@ -437,6 +438,7 @@ class RunParallel(Run):
             if self._handle_transition(dgrams):
                 continue  # swallow non-L1 transitions in events() stream
             # L1Accept: construct Event at the Run level
+            self.events_counter.inc()
             yield Event(dgrams=dgrams, run=self._run_ctx)
             if i % ana_interval == 0:
                 en = time.time()

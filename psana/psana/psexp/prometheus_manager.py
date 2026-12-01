@@ -145,6 +145,8 @@ class PrometheusManager(object):
         "psana_bd_wait": ("Gauge", "time spent (s) waiting for its Eb", ()),
         "psana_srv_wait": ("Gauge", "time Srv spent (s) waiting for Bd cores", ()),
         "psana_srv_rate": ("Gauge", "Processing rate by srv (kHz)", ()),
+        "psana_bd_events_total": ("Counter", "Events handed to user code on this bd rank", ()),
+        "psana_smd_events_total": ("Counter", "Events passed to smalldata.event() on this rank", ()),
     }
     def __init__(self, job=None):
         self.username = getpass.getuser()

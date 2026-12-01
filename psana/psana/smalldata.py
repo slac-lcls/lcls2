@@ -635,6 +635,7 @@ class SmallData:  # (client)
         self._batch = []
         self._previous_timestamp = -1
         self.swmr_mode = swmr_mode
+        self.events_counter = get_prom_manager().get_metric("psana_smd_events_total")
 
         if cache_size is None:
             cache_size = batch_size
@@ -811,6 +812,7 @@ class SmallData:  # (client)
             event_data_dict["timestamp"] = timestamp
             self._previous_timestamp = timestamp
             self._batch.append({datagroup: event_data_dict})
+            self.events_counter.inc()
 
         else:
             # FIXME: cpo
