@@ -37,9 +37,8 @@ public:
   unsigned     rangeBits()         const override { return RangeBits; }
   float const* pedestals_d()       const override { return m_pedsVec_d; };
   float const* gains_d()           const override { return m_gainsVec_d; };
-  // The highest tdest in use, plus one
   unsigned     subframeCount()     const override
-  { return tdestOfModule(m_nModules - 1) + 1; }
+  { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return FirstDataTdest; }
 
   void recordEvent(cudaStream_t, unsigned blocks, unsigned threads,

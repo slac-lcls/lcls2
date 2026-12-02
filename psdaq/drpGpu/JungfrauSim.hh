@@ -28,7 +28,7 @@ public:
   float const* pedestals_d()       const override { return m_peds_d; }
   float const* gains_d()           const override { return m_gains_d; }
   unsigned     subframeCount()     const override
-  { return JungfrauLayout::tdestOfModule(m_nModules - 1) + 1; }
+  { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return JungfrauLayout::FirstDataTdest; }
 
   void recordEvent(cudaStream_t, unsigned blocks, unsigned threads,

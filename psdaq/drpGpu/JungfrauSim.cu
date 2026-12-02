@@ -117,6 +117,8 @@ public:
           _addSubFrame(nested, 0, packet.data(), packet.size());
         }
         _addSubFrame(batch, tdestOfModule(module), nested.data(), nested.size());
+        if (module == 0)                // The firmware's timing message; its size is a stand-in
+          _addSubFrame(batch, TimingMsgTdest, nullptr, 32);
       }
       events.insert(events.end(), batch.begin(), batch.end());
     }

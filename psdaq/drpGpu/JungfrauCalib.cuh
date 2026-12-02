@@ -18,7 +18,7 @@ namespace Drp {
 //   tdest 0         : the TimingHeader
 //   tdest 1         : auxiliary timing
 //   tdest 2         : module 0's data
-//   tdest 3         : unused
+//   tdest 3         : the firmware's timing message, not read  (AppLane.vhd)
 //   tdest 4, 5, ... : modules 1, 2, ...        (see Drp::Jungfrau::_event)
 //
 // and each module's sub-frame is a batch of UDP packets, each a JungfrauData::Header
@@ -32,10 +32,19 @@ namespace JungfrauLayout {
   constexpr unsigned RangeBits      {  2 };
   constexpr unsigned NRanges        {  4 };
   constexpr unsigned FirstDataTdest {  2 };
+  constexpr unsigned TimingMsgTdest {  3 };
 
   hostFunc deviceFunc
   inline unsigned tdestOfModule(unsigned module)
   { return module == 0 ? FirstDataTdest : module + 3; }
+
+  // The highest tdest in use, plus one
+  hostFunc deviceFunc
+  inline unsigned subframeCount(unsigned nModules)
+  {
+    auto const last = tdestOfModule(nModules - 1);
+    return (last > TimingMsgTdest ? last : TimingMsgTdest) + 1;
+  }
 } // JungfrauLayout
 
 // Scatter each module's packets to where their headers say, and calibrate.  The
