@@ -1,5 +1,6 @@
 #include "Jungfrau.hh"
 #include "JungfrauData.hh"
+#include "JungfrauDef.hh"
 
 #include "PythonConfigScanner.hh"
 #include "psalg/detector/UtilsConfig.hh"
@@ -136,29 +137,7 @@ static const std::unordered_map<std::string, sls::defs::detectorSettings> slsDet
     {"high", sls::defs::HIGHGAIN0},
 };
 
-class JungfrauDef : public XtcData::VarDef
-{
-public:
-    enum index
-    {
-        raw,
-        frame_cnt,
-        timestamp,
-        hotPixelThresh,
-        numHotPixels,
-        maxHotPixels,
-    };
-
-    JungfrauDef()
-    {
-        NameVec.push_back({"raw", XtcData::Name::UINT16, 3});
-        NameVec.push_back({"frame_cnt", XtcData::Name::UINT64});
-        NameVec.push_back({"timestamp", XtcData::Name::UINT64});
-        NameVec.push_back({"hotPixelThresh", XtcData::Name::UINT16}); // ADU Threshold for hot pixel
-        NameVec.push_back({"numHotPixels", XtcData::Name::UINT32}); // Number pixels above threshold
-        NameVec.push_back({"maxHotPixels", XtcData::Name::UINT32}); // Maximum number of hot pixels before tripping
-    }
-} RawDef;
+static Drp::JungfrauDef RawDef;
 
 namespace Drp {
 

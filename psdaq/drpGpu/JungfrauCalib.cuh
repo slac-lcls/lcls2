@@ -7,6 +7,9 @@
 #include "gpuUtils.hh"
 
 #include "drp/JungfrauData.hh"          // Wire format: packets, headers, geometry
+#include "drp/JungfrauDef.hh"           // The Names the raw block is recorded under
+#include "psalg/utils/SysLog.hh"
+#include "xtcdata/xtc/DescData.hh"
 
 #include <cstddef>                      // For offsetof
 
@@ -47,99 +50,267 @@ namespace JungfrauLayout {
   }
 } // JungfrauLayout
 
-// Scatter each module's packets to where their headers say, and calibrate.  The
-// nested packet offsets are computed, not walked serially, from the fixed packet size:
+// Raw block of one module, as Drp::JungfrauDef declares it: raw u16 [1][512][1024], then
+// the scalars packed with no padding (DescData), so the u32s are unaligned
+namespace JungfrauRawLayout {
+  constexpr size_t FrameCnt       { JungfrauData::FrameSize };
+  constexpr size_t Timestamp      { FrameCnt       + sizeof(uint64_t) };
+  constexpr size_t HotPixelThresh { Timestamp      + sizeof(uint64_t) };
+  constexpr size_t NumHotPixels   { HotPixelThresh + sizeof(uint16_t) };
+  constexpr size_t MaxHotPixels   { NumHotPixels   + sizeof(uint32_t) };
+  constexpr size_t Bytes          { MaxHotPixels   + sizeof(uint32_t) };
+} // JungfrauRawLayout
+
+// Describes one module's raw block, which the kernel filled, frame and scalars alike
+inline void describeJungfrauRaw(XtcData::Xtc& xtc, const void* bufEnd,
+                                XtcData::NamesLookup& namesLookup, XtcData::NamesId namesId)
+{
+  using namespace XtcData;
+  CreateData data(xtc, bufEnd, namesLookup, namesId);
+  unsigned shape[MaxRank] = { 1, JungfrauData::Rows, JungfrauData::Cols };
+  data.set_array_shape(JungfrauDef::raw, shape);
+  for (unsigned i = JungfrauDef::frame_cnt; i <= JungfrauDef::maxHotPixels; ++i)
+    data.reserve_value(i);
+  if (data.shapesdata().data().sizeofPayload() != JungfrauRawLayout::Bytes) {
+    psalg::SysLog::critical("Jungfrau: Names describe %u B of raw, the kernel writes %zu",
+                            data.shapesdata().data().sizeofPayload(), JungfrauRawLayout::Bytes);
+    abort();
+  }
+}
+
+// Drp::Jungfrau's hot-pixel settings, in pinned memory the host refreshes at each step
+struct JungfrauHotPixelCfg
+{
+  uint16_t threshold;
+  uint32_t maxHotPixels;
+  bool     inFixedGain;
+};
+
+// Per-event counters for summing numHotPixels across blocks; zero between events
+struct JungfrauHotPixelCtr
+{
+  unsigned count;
+  unsigned blocksDone;
+};
+
+template <typename T>
+static __device__ inline void _storeBytes(uint8_t* dst, T value)
+{
+  for (unsigned i = 0; i < sizeof(T); ++i)  dst[i] = uint8_t(value >> (8 * i));
+}
+
+template <typename T>
+static __device__ inline T _loadHalves(uint8_t const* src)  // 2-byte-packed header fields
+{
+  auto const halves = (uint16_t const*)src;
+  T value{0};
+  for (unsigned i = 0; i < sizeof(T) / 2; ++i)  value |= T(halves[i]) << (16 * i);
+  return value;
+}
+
+// Scatter each module's packets to where their headers say, calling op.pixel(module, i,
+// value, present) for every pixel and op.module(module, header) once per block, header
+// being the first-arrived packet's, or null.  The nested packet offsets are computed,
+// not walked serially, from the fixed packet size:
 //
 //   [header lw][sub-frame 0 padded to lw][tail lw][sub-frame 1 padded][tail lw]...
 //
 // Each packet's tail is still read, to check its size.
-struct JungfrauCalib
+template <class Op>
+static __device__
+void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
+                     unsigned tid, unsigned stride, Op& op)
+{
+  using namespace JungfrauLayout;
+
+  // Which input packet holds which output packet slot.  Rebuilt per module;
+  // NotPresent marks a slot no packet claimed, whose pixels are zeroed.
+  constexpr uint8_t NotPresent{0xff};
+  __shared__ uint8_t slotToPacket[PacketNum];
+
+  constexpr auto pktNumOff = offsetof(JungfrauData::Header, packetnum);
+
+  for (unsigned module = 0; module < nModules; ++module) {
+    auto const& modSub = (*pyld.subFrames)[tdestOfModule(module)];
+
+    __syncthreads();                    // Done with the previous module's map
+    for (auto slot = threadIdx.x; slot < PacketNum; slot += blockDim.x) {
+      slotToPacket[slot] = NotPresent;
+    }
+    __syncthreads();
+
+    // The nested batch begins at the module sub-frame's first byte; a module that is
+    // absent, or not in the expected nested layout, reads as zeros
+    auto const __restrict__ nested = (EvtBatcherHeader const*)modSub.data(pyld.data);
+    auto const lineWidth = modSub.size ? nested->lineWidth() : 1u;
+    auto const paddedPkt = (JungfrauData::PacketSize + lineWidth - 1) & ~(lineWidth - 1);
+    auto const nestedSz  = lineWidth + PacketNum * (paddedPkt + lineWidth);
+    if (modSub.size == 0 || modSub.size < nestedSz) {
+      if (threadIdx.x == 0)  op.module(module, nullptr);
+      for (auto i = tid; i < ModulePixels; i += stride)  op.pixel(module, i, 0, false);
+      continue;
+    }
+    auto const __restrict__ pktBase = (uint8_t const*)nested + lineWidth;
+    auto const              pktPitch = paddedPkt + lineWidth;
+    auto const pktOk = [&](unsigned pkt) {
+      auto const __restrict__ tail =
+        (EvtBatcherSubFrameTail const*)(pktBase + pkt * pktPitch + paddedPkt);
+      return tail->size() == JungfrauData::PacketSize;
+    };
+
+    // Build the inverse map, one thread per packet.  The header's packetnum says where
+    // the packet's pixels belong, as on the CPU side; a value outside the frame means
+    // an extra packet, which is dropped.
+    for (auto pkt = threadIdx.x; pkt < PacketNum; pkt += blockDim.x) {
+      if (!pktOk(pkt))  continue;       // Wrong size: drop
+      auto const pktNum = _loadHalves<uint32_t>(pktBase + pkt * pktPitch + pktNumOff);
+      if (pktNum < PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
+    }
+    __syncthreads();
+
+    if (threadIdx.x == 0)  op.module(module, pktOk(0) ? pktBase : nullptr);
+
+    // Iterating over output slots means a missing packet is zeroed as it is met, with
+    // no separate clearing pass
+    for (auto i = tid; i < ModulePixels; i += stride) {
+      auto const slot = i / PixelPerPacket;
+      auto const pix  = i - slot * PixelPerPacket;
+      auto const pkt  = slotToPacket[slot];
+      if (pkt == NotPresent) {          // Packet never arrived
+        op.pixel(module, i, 0, false);
+        continue;
+      }
+      auto const __restrict__ raw =
+        (uint16_t const*)(pktBase + pkt * pktPitch + sizeof(JungfrauData::Header));
+      op.pixel(module, i, raw[pix], true);
+    }
+  }
+}
+
+// BEAM: calibrate each pixel into the calibrated buffer
+struct JungfrauCalibOp
 {
   float const* peds;
   float const* gains;
-  unsigned     nModules;
   unsigned     nPixels;                 // nModules * ModulePixels, the p/g stride
+  float*       out;
+
+  __device__ void module(unsigned, uint8_t const*) {}
+  __device__ void pixel(unsigned module, unsigned i, uint16_t value, bool present)
+  {
+    using namespace JungfrauLayout;
+    auto const idx = module * ModulePixels + i;
+    if (!present) {
+      out[idx] = 0.f;
+      return;
+    }
+    auto const range = (value >> RangeOffset) & ((1u << RangeBits) - 1u);
+    auto const data  = value & ((1u << RangeOffset) - 1u);
+    out[idx] = (float(data) - peds[range * nPixels + idx]) * gains[range * nPixels + idx];
+  }
+};
+
+// CALIB and prescaled raw: one module's u16 frame and scalars into the raw block, as the
+// CPU DRP records them, counting hot pixels by Drp::Jungfrau::_countNumHotPixels()'s rule
+struct JungfrauRawOp
+{
+  JungfrauHotPixelCfg cfg;              // A copy: the original is in host memory
+  uint8_t*            raw;
+  unsigned            hot{0};           // This thread's hot pixels
+
+  __device__ void module(unsigned, uint8_t const* header)
+  {
+    if (blockIdx.x != 0)  return;       // One block writes the frame's scalars
+    using namespace JungfrauRawLayout;
+    uint64_t frameCnt{0}, timestamp{0};
+    if (header) {
+      frameCnt  = _loadHalves<uint64_t>(header + offsetof(JungfrauData::Header, framenum));
+      timestamp = _loadHalves<uint64_t>(header + offsetof(JungfrauData::Header, timestamp));
+    }
+    _storeBytes(raw + FrameCnt,       frameCnt);
+    _storeBytes(raw + Timestamp,      timestamp);
+    _storeBytes(raw + HotPixelThresh, cfg.threshold);
+    _storeBytes(raw + MaxHotPixels,   cfg.maxHotPixels);
+  }
+  __device__ void pixel(unsigned, unsigned i, uint16_t value, bool present)
+  {
+    ((uint16_t*)raw)[i] = value;        // Absent packets read as zeros
+    constexpr uint16_t gainBits{3 << 14};
+    constexpr uint16_t dataBits{(1 << 14) - 1};
+    auto const adu = value & dataBits;
+    auto const over = cfg.inFixedGain ? adu > cfg.threshold : dataBits - adu > cfg.threshold;
+    if (present && (value & gainBits) == gainBits && over)  ++hot;
+  }
+
+  // Sum the threads' counts; the last block to finish writes the event's total and
+  // clears the counters for the next event in this pebble
+  __device__ void finish(JungfrauHotPixelCtr* ctr)
+  {
+    __shared__ unsigned blockHot;
+    __shared__ bool     isLast;
+    if (threadIdx.x == 0)  blockHot = 0;
+    __syncthreads();
+    if (hot)  atomicAdd(&blockHot, hot);
+    __syncthreads();
+    if (threadIdx.x == 0) {
+      atomicAdd(&ctr->count, blockHot);
+      __threadfence();
+      isLast = atomicInc(&ctr->blocksDone, gridDim.x - 1) == gridDim.x - 1;  // Wraps to 0
+      if (isLast) {
+        _storeBytes(raw + JungfrauRawLayout::NumHotPixels, atomicExch(&ctr->count, 0u));
+      }
+    }
+  }
+};
+
+// BEAM: calibrate, and copy the raw u16 of the events the Reader gave a raw block to
+struct JungfrauCalib
+{
+  float const*               peds;
+  float const*               gains;
+  unsigned                   nModules;
+  unsigned                   nPixels;   // nModules * ModulePixels, the p/g stride
+  JungfrauHotPixelCfg const* hotCfg;    // Null: no raw copy (more than one module)
+  JungfrauHotPixelCtr*       hotCtrs;   // [nbuffers]
 
   __device__
   void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    using namespace JungfrauLayout;
-
     // hasData is false for a transition -- whose batch has no data sub-frames --
     // and for any payload whose size or layout the Reader did not recognise
     if (!pyld.hasData)  return;
 
-    // Which input packet holds which output packet slot.  Rebuilt per module;
-    // NotPresent marks a slot no packet claimed, whose pixels are zeroed.
-    constexpr uint8_t NotPresent{0xff};
-    __shared__ uint8_t slotToPacket[PacketNum];
-
-    constexpr auto pktNumOff = offsetof(JungfrauData::Header, packetnum);
-
-    for (unsigned module = 0; module < nModules; ++module) {
-      auto const& modSub = (*pyld.subFrames)[tdestOfModule(module)];
-
-      __syncthreads();                  // Done with the previous module's map
-      for (auto slot = threadIdx.x; slot < PacketNum; slot += blockDim.x) {
-        slotToPacket[slot] = NotPresent;
-      }
-      __syncthreads();
-
-      auto const __restrict__ outMod = &pyld.out[module * ModulePixels];
-
-      if (modSub.size == 0) {           // Module absent: zero its whole frame
-        for (auto i = tid; i < ModulePixels; i += stride)  outMod[i] = 0.f;
-        continue;
-      }
-
-      // The nested batch begins at the module sub-frame's first byte
-      auto const __restrict__ nested = (EvtBatcherHeader const*)modSub.data(pyld.data);
-      auto const lineWidth = nested->lineWidth();
-      auto const paddedPkt = (JungfrauData::PacketSize + lineWidth - 1) & ~(lineWidth - 1);
-      auto const nestedSz  = lineWidth + PacketNum * (paddedPkt + lineWidth);
-      if (modSub.size < nestedSz) {     // Not the expected nested layout
-        for (auto i = tid; i < ModulePixels; i += stride)  outMod[i] = 0.f;
-        continue;
-      }
-      auto const __restrict__ pktBase = (uint8_t const*)nested + lineWidth;
-      auto const              pktPitch = paddedPkt + lineWidth;
-
-      // Build the inverse map, one thread per packet.  The header's packetnum
-      // says where the packet's pixels belong, as on the CPU side; a value
-      // outside the frame means an extra packet, which is dropped.
-      for (auto pkt = threadIdx.x; pkt < PacketNum; pkt += blockDim.x) {
-        auto const __restrict__ tail =
-          (EvtBatcherSubFrameTail const*)(pktBase + pkt * pktPitch + paddedPkt);
-        if (tail->size() != JungfrauData::PacketSize)  continue;  // Wrong size: drop
-        // packetnum is a uint32 in a 2-byte-packed header, so read it as two
-        // uint16s to stay aligned whatever the line width
-        auto const __restrict__ halves = (uint16_t const*)(pktBase + pkt * pktPitch + pktNumOff);
-        auto const pktNum = unsigned(halves[0]) | (unsigned(halves[1]) << 16);
-        if (pktNum < PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
-      }
-      __syncthreads();
-
-      // Scatter and calibrate.  Iterating over output slots means a missing
-      // packet is zeroed as it is met, with no separate clearing pass.
-      auto const rangeMask{(1u << RangeBits) - 1u};
-      auto const dataMask {(1u << RangeOffset) - 1u};
-      for (auto i = tid; i < ModulePixels; i += stride) {
-        auto const slot = i / PixelPerPacket;
-        auto const pix  = i - slot * PixelPerPacket;
-        auto const pkt  = slotToPacket[slot];
-        if (pkt == NotPresent) {        // Packet never arrived
-          outMod[i] = 0.f;
-          continue;
-        }
-        auto const __restrict__ raw =
-          (uint16_t const*)(pktBase + pkt * pktPitch + sizeof(JungfrauData::Header));
-        auto const value = raw[pix];
-        auto const range = (value >> RangeOffset) & rangeMask;
-        auto const data  = value & dataMask;
-        auto const idx   = module * ModulePixels + i;
-        outMod[i] = (float(data) - peds[range * nPixels + idx]) * gains[range * nPixels + idx];
-      }
+    JungfrauCalibOp calib{peds, gains, nPixels, pyld.out};
+    if (!pyld.raw || !hotCfg) {         // Selected by pyld.raw, never keepRaw
+      jungfrauScatter(pyld, nModules, tid, stride, calib);
+      return;
     }
+    struct Both {
+      JungfrauCalibOp& calib;
+      JungfrauRawOp    raw;
+      __device__ void module(unsigned m, uint8_t const* h) { raw.module(m, h); }
+      __device__ void pixel(unsigned m, unsigned i, uint16_t v, bool p)
+      { calib.pixel(m, i, v, p);  raw.pixel(m, i, v, p); }
+    } both{calib, {*hotCfg, pyld.raw}};
+    jungfrauScatter(pyld, nModules, tid, stride, both);
+    both.raw.finish(&hotCtrs[pyld.pebbleIdx]);
+  }
+};
+
+// CALIB: record the module raw, with no calibration and no Reducer after.  The
+// calibrated buffer is never written, so the trigger input must be data-independent.
+struct JungfrauRaw
+{
+  JungfrauHotPixelCfg const* hotCfg;
+  JungfrauHotPixelCtr*       hotCtrs;   // [nbuffers]
+
+  __device__
+  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  {
+    if (!pyld.hasData || !pyld.raw)  return;
+    JungfrauRawOp raw{*hotCfg, pyld.raw};
+    jungfrauScatter(pyld, 1, tid, stride, raw);
+    raw.finish(&hotCtrs[pyld.pebbleIdx]);
   }
 };
 

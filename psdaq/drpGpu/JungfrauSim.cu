@@ -177,20 +177,6 @@ private:
   std::vector<uint8_t>  m_trBatch;
 };
 
-// As Gpu::Jungfrau declares
-class RawDef : public VarDef
-{
-public:
-  enum index
-    {
-      raw
-    };
-
-  RawDef()
-  {
-    NameVec.push_back({"raw", Name::UINT8, 1});
-  }
-};
   } // Gpu
 } // Drp
 
@@ -224,11 +210,19 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
   auto const nRanges = JungfrauLayout::NRanges;
   chkError(cudaMalloc(&m_peds_d,  nRanges * nPixels() * sizeof(*m_peds_d)));
   chkError(cudaMalloc(&m_gains_d, nRanges * nPixels() * sizeof(*m_gains_d)));
+
+  // Drp::Jungfrau's defaults, in dynamic gain
+  chkError(hostAlloc(&m_hotCfg, sizeof(*m_hotCfg)));
+  *m_hotCfg = {15000, 3400, false};
+  chkError(cudaMalloc(&m_hotCtrs_d,    pool.nbuffers() * sizeof(*m_hotCtrs_d)));
+  chkError(cudaMemset( m_hotCtrs_d, 0, pool.nbuffers() * sizeof(*m_hotCtrs_d)));
 }
 
 JungfrauSim::~JungfrauSim()
 {
   auto pool = m_pool->getAs<MemPoolGpu>();
+  if (m_hotCtrs_d)  chkError(cudaFree(m_hotCtrs_d));
+  if (m_hotCfg)     chkError(hostFree(m_hotCfg));
   if (m_gains_d)  chkError(cudaFree(m_gains_d));
   if (m_peds_d)   chkError(cudaFree(m_peds_d));
   pool->destroyCalibBuffers();
@@ -241,12 +235,25 @@ unsigned JungfrauSim::configure(const std::string& config_alias, Xtc& xtc, const
     logging::error("Gpu::JungfrauSim::configure failed for %s\n", m_para->device);
   }
 
-  Alg alg("raw", 0, 0, 0);
+  auto const prescaling = m_pool->getAs<MemPoolGpu>()->prescaleBufCnt() != 0;
+  if ((m_passthru || prescaling) && m_nModules > 1) {
+    logging::error("Gpu::JungfrauSim: %s supports one module, not %u",
+                   m_passthru ? "CALIB" : "prescaling", m_nModules);
+    return 1;
+  }
+
+  // As Drp::Jungfrau declares module 0, so psana reads the files as a jungfrau's; the
+  // serial is calibSerNo's, if given, so psana finds the same constants
+  auto const calibSerNo = m_para->kwargs.find("calibSerNo");
+  auto const serNo = calibSerNo != m_para->kwargs.end()
+                   ? calibSerNo->second.substr(0, calibSerNo->second.find('_'))
+                   : std::string("sim");
+  Alg alg("raw", 0, 2, 0);
   NamesId namesId(nodeId, EventNamesIndex);
   Names& names = *new(xtc, bufEnd) Names(bufEnd,
                                          m_para->detName.c_str(), alg,
-                                         m_para->detType.c_str(), m_para->serNo.c_str(), namesId, m_para->detSegment);
-  RawDef dataDef;
+                                         "jungfrau", serNo.c_str(), namesId, m_para->detSegment);
+  JungfrauDef dataDef;
   names.add(xtc, bufEnd, dataDef);
   m_namesLookup[namesId] = NameIndex(names);
 
@@ -333,13 +340,23 @@ void JungfrauSim::event(Dgram& dgram, const void* bufEnd, PGPEvent* event, uint6
   else if (size == m_pool->dmaSize())  dgram.xtc.damage.increase(Damage::Truncated);
 }
 
-// Gpu::Jungfrau's policy, instantiated here so that it inlines.  See ReaderKernels.cuh.
+void JungfrauSim::rawEvent(Xtc& xtc, const void* bufEnd)
+{
+  describeJungfrauRaw(xtc, bufEnd, namesLookup(), NamesId(nodeId, EventNamesIndex));
+}
+
+// Gpu::Jungfrau's policies, instantiated here so that they inline.  See ReaderKernels.cuh.
 void JungfrauSim::recordEvent(cudaStream_t           stream,
                               unsigned               blocks,
                               unsigned               threads,
                               const EventKernelArgs& args)
 {
-  JungfrauCalib const calib{m_peds_d, m_gains_d, m_nModules, nPixels()};
+  if (m_passthru) {
+    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_hotCfg, m_hotCtrs_d});
+    return;
+  }
+  auto const hotCfg = m_nModules == 1 ? m_hotCfg : nullptr;
+  JungfrauCalib const calib{m_peds_d, m_gains_d, m_nModules, nPixels(), hotCfg, m_hotCtrs_d};
   _event<JungfrauCalib><<<blocks, threads, 0, stream>>>(args, calib);
 }
 

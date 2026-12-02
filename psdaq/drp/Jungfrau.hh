@@ -34,6 +34,9 @@ public:
     // which is the DRP's detSegment
     const std::vector<std::string>& serNos() const { return m_serNos; }
     const std::vector<unsigned>&    segNos() const { return m_segNos; }
+    uint16_t hotPixelThreshold()  const { return m_hotPixelThreshold; }
+    uint32_t maxHotPixels()       const { return m_maxHotPixels; }
+    bool     inFixedGain(size_t mod) const { return m_inFixedGain[mod]; }
 
 private:
     void _connectionInfo(PyObject*) override;

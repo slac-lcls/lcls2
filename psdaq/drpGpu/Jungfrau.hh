@@ -30,6 +30,7 @@ public:  // Jungfrau parameters; see JungfrauLayout
 public:
   unsigned configure(const std::string& config_alias, XtcData::Xtc&, const void* bufEnd) override;
   unsigned beginrun(XtcData::Xtc& xtc, const void* bufEnd, const nlohmann::json& runInfo) override;
+  unsigned stepScan(const nlohmann::json& stepInfo, XtcData::Xtc& xtc, const void* bufEnd) override;
   void event(XtcData::Dgram& dgram, const void* bufEnd, PGPEvent* event, uint64_t count) override;
   using Gpu::Detector::event;
 public:
@@ -41,15 +42,31 @@ public:
   { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return FirstDataTdest; }
 
+  // One module's raw as Drp::Jungfrau records it; capacity, so unconditional.  CALIB and
+  // prescaling are refused at Configure for more than one module.
+  size_t       rawSize()           const override { return JungfrauRawLayout::Bytes; }
+  unsigned     rawShape(unsigned* shape) const override
+  {
+    shape[0] = 1;
+    shape[1] = JungfrauData::Rows;
+    shape[2] = JungfrauData::Cols;
+    return 3;
+  }
+  void         rawEvent(XtcData::Xtc& xtc, const void* bufEnd) override;
+
   void recordEvent(cudaStream_t, unsigned blocks, unsigned threads,
                    const EventKernelArgs&) override;
 
   auto nModules() const { return m_nModules; }
   auto nPixels()  const { return m_nModules * ModulePixels; }
 private:
-  unsigned m_nModules;                  // From the lane mask, as on the CPU side
-  float*   m_pedsVec_d;                 // [NRanges * nPixels()]
-  float*   m_gainsVec_d;                // [NRanges * nPixels()]
+  void _updateHotPixelCfg();
+private:
+  unsigned             m_nModules;      // From the lane mask, as on the CPU side
+  float*               m_pedsVec_d;     // [NRanges * nPixels()]
+  float*               m_gainsVec_d;    // [NRanges * nPixels()]
+  JungfrauHotPixelCfg* m_hotCfg;        // Pinned: the graph is recorded before Configure
+  JungfrauHotPixelCtr* m_hotCtrs_d;     // [nbuffers], for the raw policies
 };
 
   } // Gpu

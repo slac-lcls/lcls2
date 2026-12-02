@@ -31,6 +31,17 @@ public:
   { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return JungfrauLayout::FirstDataTdest; }
 
+  // As Gpu::Jungfrau: one module's raw, as Drp::Jungfrau records it
+  size_t       rawSize()           const override { return JungfrauRawLayout::Bytes; }
+  unsigned     rawShape(unsigned* shape) const override
+  {
+    shape[0] = 1;
+    shape[1] = JungfrauData::Rows;
+    shape[2] = JungfrauData::Cols;
+    return 3;
+  }
+  void         rawEvent(XtcData::Xtc& xtc, const void* bufEnd) override;
+
   void recordEvent(cudaStream_t, unsigned blocks, unsigned threads,
                    const EventKernelArgs&) override;
 
@@ -43,6 +54,8 @@ private:
   unsigned m_nModules{0};               // From the lane mask, as Gpu::Jungfrau
   float*   m_peds_d{nullptr};           // [NRanges][nPixels()]
   float*   m_gains_d{nullptr};          // [NRanges][nPixels()]
+  JungfrauHotPixelCfg* m_hotCfg{nullptr};
+  JungfrauHotPixelCtr* m_hotCtrs_d{nullptr};  // [nbuffers]
 };
 
   } // Gpu
