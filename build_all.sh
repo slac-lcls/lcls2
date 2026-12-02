@@ -16,6 +16,7 @@ force_clean=0
 compile_only=0
 build_daq=0
 build_jobs=8
+reconfigure=0
 
 if [[ -z "${ENV_TYPE+x}" ]]; then
   echo "Please source setup_env.sh or setup_daq.sh"
@@ -29,13 +30,15 @@ if [[ "${ENV_TYPE:-}" == "daq" ]]; then
   echo "Building DAQ software"
 fi
 
-while getopts "fdcj:" opt; do
+while getopts "fdcrj:" opt; do
   case $opt in
     d) build_daq=1
     ;;
     f) force_clean=1                  # Force clean is required building between rhel6&7
     ;;
     c) compile_only=1
+    ;;
+    r) reconfigure=1                  # Apply changes to options
     ;;
     j) build_jobs="$OPTARG"
     ;;
@@ -55,8 +58,8 @@ if [ $force_clean == 1 ]; then
   if [ -d build ]; then
     rm -rf build
   fi
-  if [ -d builddir ]; then
-    rm -rf builddir
+  if [ -d $BUILDDIR ]; then
+    rm -rf $BUILDDIR
   fi
 fi
 
@@ -94,8 +97,10 @@ fi
 #########
 # Build #
 #########
-if [ ! -d "$BUILDDIR" ]; then
+if [ ! -d "$BUILDDIR/meson-info" ]; then
   meson setup "$BUILDDIR" $OPTIONS
+elif [ $reconfigure == 1 ]; then
+  meson setup --reconfigure "$BUILDDIR" $OPTIONS
 fi
 meson compile -C "$BUILDDIR" -j$build_jobs
 meson install --only-changed --no-rebuild --quiet -C "$BUILDDIR"
@@ -105,12 +110,7 @@ if [ $compile_only == 0 ]; then
     --no-compile \
     --no-deps \
     --no-build-isolation \
-    --prefix=$INSTDIR \
-    --config-settings setup-args="$OPTIONS" \
-    --config-settings compile-args="-j8" \
-    --config-settings install-args="--only-changed --no-rebuild"
-    #-v
-    #--no-index
+    --prefix=$INSTDIR
 
   if [ $build_daq == 1 ]; then
     cd psdaq
@@ -118,12 +118,7 @@ if [ $compile_only == 0 ]; then
         --no-compile \
         --no-deps \
         --no-build-isolation \
-        --prefix=$INSTDIR \
-        --config-settings setup-args="$OPTIONS" \
-        --config-settings compile-args="-j8" \
-        --config-settings install-args="--only-changed --no-rebuild"
-      # -v
-      #--no-index
+        --prefix=$INSTDIR
     cd ..
   fi
 fi

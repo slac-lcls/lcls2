@@ -89,7 +89,9 @@ add_project_arguments(
 
 subdir('xtcdata')
 subdir('psalg')
-subdir('psana')
+if get_option('build_ana')
+  subdir('psana')
+endif
 
 cuda_compiler = find_program('nvcc', required: false)
 
