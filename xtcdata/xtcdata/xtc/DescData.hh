@@ -379,6 +379,23 @@ public:
         _offset[_numentries]=_offset[_numentries-1]+Name::get_element_size(name.type());
     }
 
+    // As set_value(), but leaves the value to be written elsewhere, e.g. by a GPU
+    void reserve_value(unsigned index)
+    {
+        if(index != _numentries) {
+            const char * error_it_name = _nameindex.names().get(index).name();
+
+            printf("Item \"%s\" with index %d out of order",error_it_name, index);
+            abort();
+        }
+
+        Name& name = _nameindex.names().get(index);
+        auto size = Name::get_element_size(name.type());
+        _shapesdata.data().alloc(size, _shapesdata, _parent, _bufEnd);
+        _numentries++;
+        _offset[_numentries]=_offset[_numentries-1]+size;
+    }
+
     void* get_ptr()
     {
         return reinterpret_cast<void*>(_shapesdata.data().next());
