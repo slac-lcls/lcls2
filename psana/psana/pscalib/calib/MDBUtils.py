@@ -351,7 +351,7 @@ def object_from_data_string(s, doc):
     elif data_type == 'ndarray':
         str_dtype = doc.get('data_dtype', None)
         logger.debug(f'retrieving data for doc: {str(doc)}'\
-                    +f'\ns: {str(s)[:100]}')
+                    +f'\ns: {str(s[:100])}')
         nda = np.frombuffer(s, dtype=str_dtype)
         nda.shape = eval(doc.get('data_shape', None)) # eval converts string shape to tuple
         return nda
