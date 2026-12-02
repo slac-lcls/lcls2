@@ -285,7 +285,7 @@ def request(url, query=None, timeout=180, **kwa):
     #logger.debug('CONSUMED TIME by request %.3f sec\n  for url=%s  query=%s' % (dt, url, str(query)))
     logger.debug(f'ZZZZ request for url: {url}  query: {str(query)}')
     if r.ok:
-        logger.debug(f'request resp is ok: {str(r.content)[:100]}')
+        logger.debug(f'request resp is ok: {str(r.content[:100])}')
         return r
     s = f'get url: {url} query: {str(query)}\n  response status: {r.ok} status_code: {r.status_code} reason: {r.reason}'
     s += f'\nTry command: curl -s "{url}"'
