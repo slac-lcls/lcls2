@@ -365,7 +365,7 @@ public:
         if(index != _numentries) {
             const char * error_it_name = _nameindex.names().get(index).name();
 
-            printf("Item \"%s\" with index %d out of order",error_it_name, index);
+            printf("Item \"%s\" with index %d out of order\n",error_it_name, index);
             abort();
         }
 
@@ -385,7 +385,7 @@ public:
         if(index != _numentries) {
             const char * error_it_name = _nameindex.names().get(index).name();
 
-            printf("Item \"%s\" with index %d out of order",error_it_name, index);
+            printf("Item \"%s\" with index %d out of order\n",error_it_name, index);
             abort();
         }
 
