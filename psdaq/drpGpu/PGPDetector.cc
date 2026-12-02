@@ -1014,6 +1014,14 @@ void PGPDrp::freeBuffers(unsigned index)
   m_reader->freeDma(event);
 }
 
+unsigned PGPDrp::eventStatus(unsigned index) const
+{
+  auto& memPool = *pool.getAs<MemPoolGpu>();
+  const auto bufs = memPool.hostWrtBufs();
+  const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
+  return bufs[index * cnt + eventStatusIndex(cnt)];
+}
+
 unsigned PGPDrp::rawSlot(unsigned index) const
 {
   auto& memPool = *pool.getAs<MemPoolGpu>();
@@ -1127,6 +1135,9 @@ void PGPDrp::_collector()
       if (transitionId == TransitionId::L1Accept) {
         const void* bufEnd = (char*)dgram + pool.bufferSize();
         m_det.event(*dgram, bufEnd, event, ++l1Count);
+        // A payload the Reader could not interpret was never calibrated
+        if (eventStatus(event->buffers[0].index) != EventStatusOk) [[unlikely]]
+          dgram->xtc.damage.increase(Damage::Corrupted);
         //const auto p = (uint32_t*)&timingHeader[1];
         //printf("*** PGPDrp::Collector: trgPrim %p, sz %zu, payload %08x %08x\n",
         //       trgPrimitive, trgPrimitive->size(), p[0], p[1]);

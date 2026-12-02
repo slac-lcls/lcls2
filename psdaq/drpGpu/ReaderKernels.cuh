@@ -19,20 +19,6 @@
 namespace Drp {
   namespace Gpu {
 
-// Per-event status in the last word of the event's host-visible buffer, which
-// TrgInpGen::_receiver() reports, since a kernel can't log.
-enum EventStatus : uint32_t {
-  EventStatusOk = 0,
-  EventStatusDmaSizeTooSmall,           // DMA shorter than a TimingHeader
-  EventStatusBatchUnintelligible,       // Sub-frame scan failed; the reason is in
-                                        // Reader::batcherStatus()
-  EventStatusNoEvent,                   // _event did not run: its header is stale
-};
-
-// Where that code sits within one event's host-visible buffer
-__host__ __device__
-inline size_t eventStatusIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 1; }
-
 // What the _event kernel needs that no detector has to know about.  Assembled by
 // Reader::_recordGraph and handed to Gpu::Detector::recordEvent().
 struct EventKernelArgs

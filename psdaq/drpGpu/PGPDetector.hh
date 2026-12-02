@@ -103,6 +103,8 @@ public:
     { m_det.rawEvent(xtc, be); }
   // The prescale slot the device claimed for this event, or NoRawSlot
   unsigned rawSlot(unsigned index) const;
+  // The Reader's EventStatus for this event's host-visible buffer
+  unsigned eventStatus(unsigned index) const;
   void freeBuffers(unsigned idx);
   void reducerDump() const
     { m_reducer->dump(); }
