@@ -33,7 +33,7 @@ jobs:
           auto-update-conda: true
           activate-environment: build-conda-env
           channels: lcls-ii, conda-forge
-          environment-file: .daq_20250402_r9.txt
+          environment-file: .psana_20260904.txt
 
       - name: Build
         run: |
