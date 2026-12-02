@@ -1,13 +1,6 @@
 #pragma once
 
-#include <Python.h>
-#include <nlohmann/json.hpp>
-
-#include <cstring>
-#include <string>
-#include <vector>
-
-#include "psalg/utils/SysLog.hh"
+#include "CalibFetch.hh"
 
 namespace Drp {
   namespace Gpu {
@@ -30,56 +23,22 @@ inline int fetchEpixUHRconstants(const char* what, const std::string& serNo,
   using logging = psalg::SysLog;
 
   std::string exp;
-  unsigned    run{0};
-  if (runInfo.contains("run_info")) {
-    auto const& info = runInfo["run_info"];
-    if (info.contains("experiment_name"))  exp = info["experiment_name"];
-    if (info.contains("run_number"))       run = info["run_number"];
-  }
+  unsigned    run;
+  runOf(runInfo, exp, run);
 
-  auto const failed = std::string("no ") + what + " loaded";
-  auto module = PyImport_ImportModule("psdaq.configdb.epixuhr_calib");
-  if (!module) {
-    PyErr_Print();
-    logging::error("Gpu::EpixUHR: %s: psdaq.configdb.epixuhr_calib failed to import", failed.c_str());
-    return 1;
-  }
   auto pyModes = PyList_New(nModes);
   for (unsigned i = 0; i < nModes; ++i)
     PyList_SET_ITEM(pyModes, i, PyLong_FromUnsignedLong(modes[i]));
   auto const func = std::string("epixuhr_") + what;
-  auto result = PyObject_CallMethod(module, func.c_str(), "ssIO",
-                                    serNo.c_str(), exp.c_str(), run, pyModes);
-  Py_DECREF(pyModes);
-  Py_DECREF(module);
-  if (!result || !PyTuple_Check(result) || PyTuple_Size(result) != 2) {
-    if (!result)  PyErr_Print();
-    logging::error("Gpu::EpixUHR: %s: %s raised or returned an unexpected type",
-                   failed.c_str(), func.c_str());
-    Py_XDECREF(result);
+  auto args = Py_BuildValue("(ssIN)", serNo.c_str(), exp.c_str(), run, pyModes);
+  if (fetchCalibConstants("Gpu::EpixUHR", "psdaq.configdb.epixuhr_calib", func.c_str(),
+                          args, cons, warns)) {
+    logging::error("Gpu::EpixUHR: no %s loaded for %s", what, serNo.c_str());
     return 1;
   }
-  auto msgs = PyTuple_GetItem(result, 1);         // Borrowed
-  if (PyList_Check(msgs)) {
-    for (Py_ssize_t i = 0; i < PyList_Size(msgs); ++i) {
-      auto msg = PyUnicode_AsUTF8(PyList_GetItem(msgs, i));
-      if (msg)  warns.push_back(msg);
-    }
-  }
-  int err{1};
-  auto bytes = PyTuple_GetItem(result, 0);        // Borrowed
-  if (PyBytes_Check(bytes) && size_t(PyBytes_Size(bytes)) == cons.size() * sizeof(cons[0])) {
-    memcpy(cons.data(), PyBytes_AsString(bytes), cons.size() * sizeof(cons[0]));
-    logging::info("Gpu::EpixUHR: loaded %s of %s for %s run %u",
-                  what, serNo.c_str(), exp.c_str(), run);
-    err = 0;
-  } else {
-    logging::error("Gpu::EpixUHR: no %s loaded for %s", what, serNo.c_str());
-    if (bytes != Py_None)
-      logging::error("Gpu::EpixUHR: %s: %s returned the wrong size", failed.c_str(), func.c_str());
-  }
-  Py_DECREF(result);
-  return err;
+  logging::info("Gpu::EpixUHR: loaded %s of %s for %s run %u",
+                what, serNo.c_str(), exp.c_str(), run);
+  return 0;
 }
 
   } // Gpu

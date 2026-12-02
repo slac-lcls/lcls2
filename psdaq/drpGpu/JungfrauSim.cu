@@ -1,5 +1,6 @@
 #include "JungfrauSim.hh"
 #include "SimDetector.hh"
+#include "JungfrauConstants.hh"
 
 #include "psdaq/service/EbDgram.hh"
 #include "xtcdata/xtc/VarDef.hh"
@@ -10,6 +11,7 @@
 #include <cstring>
 #include <numeric>
 #include <random>
+#include <sstream>
 #include <vector>
 
 using logging = psalg::SysLog;
@@ -256,18 +258,42 @@ unsigned JungfrauSim::beginrun(Xtc& xtc, const void* bufEnd, const json& info)
     logging::error("Gpu::JungfrauSim::beginrun failed for %s\n", m_para->device);
   }
 
-  // Random constants for the three stages.  Range 2 (gain bits 10) is invalid: zeros
-  // there make its pixels read 0, as psana's calib_jungfrau_single_panel() does.
+  // Real modules' constants if given their serials, '_'-separated, else random ones for
+  // the three stages.  Range 2 (gain bits 10) is invalid: zeros there make its pixels
+  // read 0, as psana's calib_jungfrau_single_panel() does.
   using namespace JungfrauLayout;
   auto const nPix = nPixels();
   std::vector<float> peds(NRanges * nPix, 0.f), gains(NRanges * nPix, 0.f);
-  std::mt19937 rng(2);
-  std::uniform_real_distribution<float> pedDist(0.f, float((1u << RangeOffset) - 1));
-  std::uniform_real_distribution<float> gainDist(0.f, 2.f);
-  for (unsigned range : {0u, 1u, 3u}) {
-    for (unsigned i = 0; i < nPix; ++i) {
-      peds [range * nPix + i] = pedDist(rng);
-      gains[range * nPix + i] = gainDist(rng);
+  auto const calibSerNo = m_para->kwargs.find("calibSerNo");
+  if (calibSerNo != m_para->kwargs.end()) {
+    std::vector<std::string> serNos;
+    std::vector<unsigned>    segNos;
+    std::stringstream ss(calibSerNo->second);
+    for (std::string serNo; std::getline(ss, serNo, '_'); ) {
+      segNos.push_back(m_para->detSegment + serNos.size());   // As in the cnf's order
+      serNos.push_back(serNo);
+    }
+    auto const calibDet = m_para->kwargs.find("calibDet");
+    auto const det = calibDet != m_para->kwargs.end() ? calibDet->second : std::string();
+    if (serNos.size() != m_nModules) {
+      logging::error("Gpu::JungfrauSim: calibSerNo has %zu serials for %u module(s)",
+                     serNos.size(), m_nModules);
+      rc = 1;
+    }
+    else if (fetchJungfrauConstants("pedestals",    serNos, segNos, det, info, peds,  m_warnings) |
+             fetchJungfrauConstants("gain_factors", serNos, segNos, det, info, gains, m_warnings)) {
+      rc = 1;
+    }
+    if (rc)  m_error = "failed to fetch calibration constants";
+  } else {
+    std::mt19937 rng(2);
+    std::uniform_real_distribution<float> pedDist(0.f, float((1u << RangeOffset) - 1));
+    std::uniform_real_distribution<float> gainDist(0.f, 2.f);
+    for (unsigned range : {0u, 1u, 3u}) {
+      for (unsigned i = 0; i < nPix; ++i) {
+        peds [range * nPix + i] = pedDist(rng);
+        gains[range * nPix + i] = gainDist(rng);
+      }
     }
   }
   chkError(cudaMemcpy(m_peds_d,  peds.data(),  peds.size()  * sizeof(*m_peds_d),  cudaMemcpyDefault));

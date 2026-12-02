@@ -1,4 +1,5 @@
 #include "Jungfrau.hh"
+#include "JungfrauConstants.hh"
 
 
 #include "psdaq/service/EbDgram.hh"
@@ -134,21 +135,30 @@ unsigned Jungfrau::beginrun(Xtc& xtc, const void* bufEnd, const json& runInfo)
     return rc;
   }
 
-  // Load the calibration constants onto the GPU
-  // @todo: Fetch calibration constants.  The CPU-side Jungfrau writes raw data
-  //        and leaves calibration to analysis, so there is no source for these
-  //        yet; a unit pedestal and gain make the conversion a pass-through.
-  auto const nPix = nPixels();
-  std::vector<float> peds(nPix, 0.0);
-  std::vector<float> gains(nPix, 1.0);
-  auto peds_d  = m_pedsVec_d;
-  auto gains_d = m_gainsVec_d;
-  for (unsigned range = 0; range < NRanges; ++range) {
-    chkError(cudaMemcpy(peds_d,  peds.data(),  nPix * sizeof(*peds_d),  cudaMemcpyDefault));
-    chkError(cudaMemcpy(gains_d, gains.data(), nPix * sizeof(*gains_d), cudaMemcpyDefault));
-    peds_d  += nPix;
-    gains_d += nPix;
+  // Pass-through records raw, so a CALIB run can take darks for modules without constants
+  if (m_passthru)  return rc;
+
+  auto const& jungfrau = *static_cast<Drp::Jungfrau*>(m_det);
+  auto const& serNos   = jungfrau.serNos();
+  auto        segNos   = jungfrau.segNos();
+  if (segNos.empty())  segNos.push_back(m_para->detSegment);
+  auto const  calibDet = m_para->kwargs.find("calibDet");
+  std::vector<float> peds (NRanges * nPixels(), 0.0);
+  std::vector<float> gains(NRanges * nPixels(), 0.0);
+  if (serNos.size() != m_nModules || segNos.size() != m_nModules) {
+    logging::error("Gpu::Jungfrau: %zu serial and %zu segment numbers for %u module(s)",
+                   serNos.size(), segNos.size(), m_nModules);
+    rc = 1;
+  } else {
+    auto const det = calibDet != m_para->kwargs.end() ? calibDet->second : std::string();
+    if (fetchJungfrauConstants("pedestals", serNos, segNos, det, runInfo, peds, m_warnings))
+      rc = 1;
+    if (fetchJungfrauConstants("gain_factors", serNos, segNos, det, runInfo, gains, m_warnings))
+      rc = 1;
   }
+  if (rc)  m_error = "failed to fetch calibration constants";
+  chkError(cudaMemcpy(m_pedsVec_d,  peds.data(),  peds.size()  * sizeof(*m_pedsVec_d),  cudaMemcpyDefault));
+  chkError(cudaMemcpy(m_gainsVec_d, gains.data(), gains.size() * sizeof(*m_gainsVec_d), cudaMemcpyDefault));
 
   return rc;
 }

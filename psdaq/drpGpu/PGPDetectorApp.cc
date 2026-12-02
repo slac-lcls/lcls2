@@ -837,7 +837,10 @@ int main(int argc, char* argv[])
         if (kwargs.first == "reducer")        continue;  // GPU DRP
         if (kwargs.first == "readerHist")     continue;  // GPU DRP
         if (kwargs.first == "raw")            continue;  // GPU DRP, raw data format
-        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu and EpixUHRsim
+        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu, EpixUHRsim, JungfrauSim
+        if (kwargs.first == "calibDet")       continue;  // GPU DRP, Jungfrau and JungfrauSim
+        if (kwargs.first == "segNums")        continue;  // Jungfrau, as the CPU DRP
+        if (kwargs.first == "slsHosts")       continue;  // Jungfrau, as the CPU DRP
         if (kwargs.first == "isEmulator")     continue;  // GPU DRP, EpixUHR3x2
         //if (kwargs.first == "useGpu")       continue;  // Not allowed: the DRP type decides it
         if (kwargs.first == "sim_l1_delay")   continue;  // GPU DRP Simulator
