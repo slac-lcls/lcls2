@@ -189,8 +189,8 @@ Reader::Reader(const Parameters&                  para,
 
 Reader::~Reader()
 {
-  for (unsigned i = 0; i < m_nReaders; ++i) {
-    chkError(cudaGraphExecDestroy(m_graphExecs[i]));
+  for (auto& graphExec : m_graphExecs) {   // Empty, or partly null, if Configure failed
+    if (graphExec)  chkError(cudaGraphExecDestroy(graphExec));
   }
   m_graphExecs.clear();
 
