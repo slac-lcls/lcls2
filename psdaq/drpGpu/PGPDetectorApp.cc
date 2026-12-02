@@ -408,7 +408,9 @@ void PGPDetectorApp::handlePhase1(const json& msg)
                     error = m_det->configureScan(scan, xtc, bufEnd);
             }
             if (error) {
-                std::string errorMsg = "Phase 1 error in Detector::configure()";
+                auto const reason = m_det->takeError();
+                std::string errorMsg = reason.empty() ? "Phase 1 error in Detector::configure()"
+                                                      : "Phase 1 error: " + reason;
                 body["err_info"] = errorMsg;
                 logging::error("%s", errorMsg.c_str());
             }

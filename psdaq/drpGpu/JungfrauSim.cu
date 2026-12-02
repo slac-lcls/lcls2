@@ -233,12 +233,14 @@ unsigned JungfrauSim::configure(const std::string& config_alias, Xtc& xtc, const
   unsigned rc = m_det->configure(config_alias, xtc, bufEnd);
   if (rc) {
     logging::error("Gpu::JungfrauSim::configure failed for %s\n", m_para->device);
+    return rc;
   }
 
   auto const prescaling = m_pool->getAs<MemPoolGpu>()->prescaleBufCnt() != 0;
   if ((m_passthru || prescaling) && m_nModules > 1) {
-    logging::error("Gpu::JungfrauSim: %s supports one module, not %u",
-                   m_passthru ? "CALIB" : "prescaling", m_nModules);
+    m_error = std::string(m_passthru ? "CALIB" : "prescaling") +
+              " supports one module, not " + std::to_string(m_nModules);
+    logging::error("Gpu::JungfrauSim: %s", m_error.c_str());
     return 1;
   }
 

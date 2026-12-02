@@ -105,8 +105,9 @@ unsigned Jungfrau::configure(const std::string& config_alias, Xtc& xtc, const vo
   // The raw block holds one module, described by module 0's Names
   auto const prescaling = m_pool->getAs<MemPoolGpu>()->prescaleBufCnt() != 0;
   if ((m_passthru || prescaling) && m_nModules > 1) {
-    logging::error("Gpu::Jungfrau: %s supports one module, not %u",
-                   m_passthru ? "CALIB" : "prescaling", m_nModules);
+    m_error = std::string(m_passthru ? "CALIB" : "prescaling") +
+              " supports one module, not " + std::to_string(m_nModules);
+    logging::error("Gpu::Jungfrau: %s", m_error.c_str());
     return 1;
   }
 
