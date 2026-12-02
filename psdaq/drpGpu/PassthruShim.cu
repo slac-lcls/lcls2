@@ -20,12 +20,14 @@ void _passthru(unsigned*       const __restrict__ state,
                unsigned  const* const __restrict__ index,
                uint8_t*        const __restrict__ dataBuffers,
                size_t          const              dataBufsCnt,
+               size_t          const              rawReserve,
                size_t          const              rawSize)
 {
   if (*state == 1) {
     // Fixed size, written below the raw block, not the payload: raw data runs right
-    // up to the payload and would clobber the usual slot.
-    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, rawSize, *index);
+    // up to the payload and would clobber the usual slot.  The block starts a whole
+    // number of uint64_ts below the payload, where _reducerLoop reads the size.
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, rawReserve, *index);
     *extent  = rawSize;
   }
 }
@@ -61,6 +63,7 @@ void PassthruShim::recordGraph(cudaStream_t       stream,
                                  index_d,
                                  dataBuffers_d,
                                  dataBufsCnt,
+                                 m_pool.reduceBufsRaw(),
                                  m_rawSize);
   chkError(cudaGetLastError(), "Launch of _passthru kernel failed");
 }
