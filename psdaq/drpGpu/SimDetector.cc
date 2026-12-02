@@ -236,6 +236,9 @@ void SimDetector::_eventSimulator()
     TransitionId::Value tid;
     if (!m_eventQueue.pop(tid))  continue;
 
+    // An L1Accept queued while a Disable was arriving: the timing system would not send it
+    if (tid == TransitionId::L1Accept && !running)  continue;
+
     // Reset the DMA buffer index to be consistent with Reader::_handleDMA()
     if (tid == TransitionId::Configure) {
       dmaIdx       = 0;
