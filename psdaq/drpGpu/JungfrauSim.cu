@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <numeric>
+#include <stdexcept>
 #include <random>
 #include <sstream>
 #include <vector>
@@ -68,9 +70,11 @@ public:
   void recordEvent(cudaStream_t, unsigned, unsigned,
                    const EventKernelArgs&) override { /* Not used */ }
 
-  // Each event's packets arrive shuffled, and every fourth event has one whose packetnum
-  // is out of range, so the slot it should have filled reads as zeros
-  void generateEvents(unsigned nEvents, unsigned nModules)
+  // Each event's packets arrive shuffled.  With badPktPeriod, every that many'th event's
+  // last-arrived packet carries the fault, in every module.
+  enum class Fault { PacketNum, Size, FrameNum, Timestamp, Extra, ModuleId };
+
+  void generateEvents(unsigned nEvents, unsigned nModules, unsigned badPktPeriod, Fault fault)
   {
     using namespace JungfrauLayout;
     m_nModules = nModules;
@@ -90,11 +94,14 @@ public:
     logging::info("JungfrauSim: pixels with gain bits 00 %lu, 01 %lu, 10 %lu, 11 %lu",
                   nGain[0], nGain[1], nGain[2], nGain[3]);
 
-    std::vector<uint8_t> events, batch, nested;
+    std::vector<std::vector<uint8_t>> batches(nEvents);
+    std::vector<uint8_t> nested;
     std::vector<uint8_t> packet(JungfrauData::PacketSize);
     auto& header = *reinterpret_cast<JungfrauData::Header*>(packet.data());
     std::vector<unsigned> order(PacketNum);
     for (unsigned evt = 0; evt < nEvents; ++evt) {
+      auto& batch = batches[evt];
+      auto const badEvt = badPktPeriod && (evt % badPktPeriod == badPktPeriod - 1);
       _beginBatch(batch);
       _addSubFrame(batch, 0, nullptr, sizeof(TimingHeader));  // Filled per DMA
       for (unsigned module = 0; module < nModules; ++module) {
@@ -108,21 +115,42 @@ public:
           header.timestamp = evt;
           header.moduleID  = module;
           header.packetnum = slot;
-          if ((evt % 4 == 3) && (pkt == 0)) {
-            header.packetnum = PacketNum + slot;
-            m_present[(size_t(evt) * nModules + module) * PacketNum + slot] = 0;
+          auto size = packet.size();
+          auto const bad = badEvt && (pkt == PacketNum - 1);
+          if (bad) {
+            switch (fault) {
+              case Fault::PacketNum: header.packetnum = PacketNum + slot;  break;
+              case Fault::Size:      size -= sizeof(uint16_t);             break;  // Same padded pitch
+              case Fault::FrameNum:  ++header.framenum;                    break;
+              case Fault::Timestamp: ++header.timestamp;                   break;
+              case Fault::ModuleId:  ++header.moduleID;                    break;
+              case Fault::Extra:                                           break;
+            }
+            // The GPU drops a packet it can't place, so its slot reads as zeros
+            if (fault == Fault::PacketNum || fault == Fault::Size)
+              m_present[(size_t(evt) * nModules + module) * PacketNum + slot] = 0;
           }
           auto const pixels = &m_raw[size_t(evt) * nPixels + module * ModulePixels + slot * PixelPerPacket];
           memcpy(packet.data() + sizeof(header), pixels, PixelPerPacket * sizeof(*pixels));
-          _addSubFrame(nested, 0, packet.data(), packet.size());
+          _addSubFrame(nested, 0, packet.data(), size);
+          if (bad && fault == Fault::Extra)  _addSubFrame(nested, 0, packet.data(), size);  // A duplicate
         }
         _addSubFrame(batch, tdestOfModule(module), nested.data(), nested.size());
         if (module == 0)                // The firmware's timing message; its size is a stand-in
           _addSubFrame(batch, TimingMsgTdest, nullptr, 32);
       }
+    }
+
+    // SimDetector holds events at one stride; each is sent at its own size
+    m_l1Bytes = 0;
+    for (auto const& batch : batches)  m_l1Bytes = std::max(m_l1Bytes, batch.size());
+    std::vector<uint8_t> events;
+    m_sizes.clear();
+    for (auto& batch : batches) {
+      m_sizes.push_back(batch.size());
+      batch.resize(m_l1Bytes, 0);
       events.insert(events.end(), batch.begin(), batch.end());
     }
-    m_l1Bytes = batch.size();
     _loadEvents(nEvents, events, nPixels);
   }
 
@@ -159,7 +187,7 @@ protected:
   {
     if (tid == TransitionId::L1Accept) {
       uint8_t* data_d;
-      auto const size = _genL1Payload(&data_d, evtIdx, 0);
+      auto const size = _genL1Payload(&data_d, evtIdx, m_sizes[evtIdx % m_sizes.size()]);
       chkError(cudaMemcpyAsync(payload_d, data_d, size, cudaMemcpyDefault, m_stream));
       chkError(cudaMemcpyAsync(payload_d + LineWidth, th, thSize, cudaMemcpyDefault, m_stream));
       return size;
@@ -171,7 +199,8 @@ protected:
   }
 private:
   unsigned              m_nModules{0};
-  size_t                m_l1Bytes{0};
+  size_t                m_l1Bytes{0};    // The largest event
+  std::vector<size_t>   m_sizes;        // [nEvents]
   std::vector<uint16_t> m_raw;          // [nEvents][nPixels], each pixel where it belongs
   std::vector<uint8_t>  m_present;      // [nEvents][nModules][PacketNum]
   std::vector<uint8_t>  m_trBatch;
@@ -196,7 +225,34 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
 
   auto& simDet = *static_cast<JungfrauSimDet*>(m_det);
   constexpr unsigned nEvents{16};
-  simDet.generateEvents(nEvents, m_nModules);
+  unsigned long badPktPeriod{0};
+  auto const badPkt = para.kwargs.find("sim_bad_packet");
+  if (badPkt != para.kwargs.end()) {
+    auto const& value = badPkt->second;
+    size_t pos{0};
+    try { badPktPeriod = std::stoul(value, &pos); }
+    catch (const std::logic_error&) { pos = 0; }  // invalid_argument, out_of_range
+    if (pos == 0 || pos != value.size() || value[0] == '-') {
+      logging::critical("sim_bad_packet=%s: expected an event period, 0 for none", value.c_str());
+      abort();
+    }
+  }
+  using Fault = JungfrauSimDet::Fault;
+  static const std::map<std::string, Fault> faults{
+    {"packetnum", Fault::PacketNum}, {"size",  Fault::Size},  {"framenum", Fault::FrameNum},
+    {"timestamp", Fault::Timestamp}, {"extra", Fault::Extra}, {"moduleid", Fault::ModuleId}};
+  auto fault = Fault::PacketNum;
+  auto const pktFault = para.kwargs.find("sim_packet_fault");
+  if (pktFault != para.kwargs.end()) {
+    auto const it = faults.find(pktFault->second);
+    if (it == faults.end()) {
+      logging::critical("sim_packet_fault=%s: expected packetnum, size, framenum, timestamp, "
+                        "extra or moduleid", pktFault->second.c_str());
+      abort();
+    }
+    fault = it->second;
+  }
+  simDet.generateEvents(nEvents, m_nModules, badPktPeriod, fault);
   if (simDet.l1Bytes() + sizeof(DmaDsc) > pool.dmaSize()) {
     logging::critical("DMA buffer of %zu bytes is too small for %u module(s): need %zu",
                       pool.dmaSize(), m_nModules, simDet.l1Bytes() + sizeof(DmaDsc));
