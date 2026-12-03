@@ -67,6 +67,7 @@ private:
   float*               m_gainsVec_d;    // [NRanges * nPixels()]
   JungfrauHotPixelCfg* m_hotCfg;        // Pinned: the graph is recorded before Configure
   JungfrauHotPixelCtr* m_hotCtrs_d;     // [nbuffers], for the raw policies
+  uint16_t*            m_moduleIds_d;   // [m_nModules], each packet's expected moduleID
 };
 
   } // Gpu

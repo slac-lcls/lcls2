@@ -1022,6 +1022,14 @@ unsigned PGPDrp::eventStatus(unsigned index) const
   return bufs[index * cnt + eventStatusIndex(cnt)];
 }
 
+Damage PGPDrp::eventDamage(unsigned index) const
+{
+  auto& memPool = *pool.getAs<MemPoolGpu>();
+  const auto bufs = memPool.hostWrtBufs();
+  const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
+  return Damage(uint16_t(bufs[index * cnt + eventDamageIndex(cnt)]));
+}
+
 unsigned PGPDrp::rawSlot(unsigned index) const
 {
   auto& memPool = *pool.getAs<MemPoolGpu>();
@@ -1138,6 +1146,7 @@ void PGPDrp::_collector()
         // A payload the Reader could not interpret was never calibrated
         if (eventStatus(event->buffers[0].index) != EventStatusOk) [[unlikely]]
           dgram->xtc.damage.increase(Damage::Corrupted);
+        dgram->xtc.damage.increase(eventDamage(event->buffers[0].index).bits());
         //const auto p = (uint32_t*)&timingHeader[1];
         //printf("*** PGPDrp::Collector: trgPrim %p, sz %zu, payload %08x %08x\n",
         //       trgPrimitive, trgPrimitive->size(), p[0], p[1]);

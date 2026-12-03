@@ -37,6 +37,7 @@ public:
     uint16_t hotPixelThreshold()  const { return m_hotPixelThreshold; }
     uint32_t maxHotPixels()       const { return m_maxHotPixels; }
     bool     inFixedGain(size_t mod) const { return m_inFixedGain[mod]; }
+    uint16_t moduleId(size_t mod)    const { return m_modIds[mod]; }
 
 private:
     void _connectionInfo(PyObject*) override;

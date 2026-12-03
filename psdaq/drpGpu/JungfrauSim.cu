@@ -216,11 +216,19 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
   *m_hotCfg = {15000, 3400, false};
   chkError(cudaMalloc(&m_hotCtrs_d,    pool.nbuffers() * sizeof(*m_hotCtrs_d)));
   chkError(cudaMemset( m_hotCtrs_d, 0, pool.nbuffers() * sizeof(*m_hotCtrs_d)));
+
+  // The generated headers' moduleID is the module's index
+  std::vector<uint16_t> moduleIds(m_nModules);
+  std::iota(moduleIds.begin(), moduleIds.end(), 0);
+  chkError(cudaMalloc(&m_moduleIds_d, moduleIds.size() * sizeof(*m_moduleIds_d)));
+  chkError(cudaMemcpy( m_moduleIds_d, moduleIds.data(), moduleIds.size() * sizeof(*m_moduleIds_d),
+                       cudaMemcpyDefault));
 }
 
 JungfrauSim::~JungfrauSim()
 {
   auto pool = m_pool->getAs<MemPoolGpu>();
+  if (m_moduleIds_d)  chkError(cudaFree(m_moduleIds_d));
   if (m_hotCtrs_d)  chkError(cudaFree(m_hotCtrs_d));
   if (m_hotCfg)     chkError(hostFree(m_hotCfg));
   if (m_gains_d)  chkError(cudaFree(m_gains_d));
@@ -354,11 +362,11 @@ void JungfrauSim::recordEvent(cudaStream_t           stream,
                               const EventKernelArgs& args)
 {
   if (m_passthru) {
-    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_hotCfg, m_hotCtrs_d});
+    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg, m_hotCtrs_d});
     return;
   }
   auto const hotCfg = m_nModules == 1 ? m_hotCfg : nullptr;
-  JungfrauCalib const calib{m_peds_d, m_gains_d, m_nModules, nPixels(), hotCfg, m_hotCtrs_d};
+  JungfrauCalib const calib{m_peds_d, m_gains_d, m_nModules, nPixels(), m_moduleIds_d, hotCfg, m_hotCtrs_d};
   _event<JungfrauCalib><<<blocks, threads, 0, stream>>>(args, calib);
 }
 

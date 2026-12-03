@@ -25,7 +25,8 @@ Jungfrau::Jungfrau(Parameters& para, MemPoolGpu& pool) :
   m_pedsVec_d      (nullptr),
   m_gainsVec_d     (nullptr),
   m_hotCfg         (nullptr),
-  m_hotCtrs_d      (nullptr)
+  m_hotCtrs_d      (nullptr),
+  m_moduleIds_d    (nullptr)
 {
   // Count modules the same way Drp::Jungfrau's constructor does, so that the two
   // agree about which lane is which module
@@ -78,11 +79,14 @@ Jungfrau::Jungfrau(Parameters& para, MemPoolGpu& pool) :
   *m_hotCfg = {};
   chkError(cudaMalloc(&m_hotCtrs_d,    pool.nbuffers() * sizeof(*m_hotCtrs_d)));
   chkError(cudaMemset( m_hotCtrs_d, 0, pool.nbuffers() * sizeof(*m_hotCtrs_d)));
+  chkError(cudaMalloc(&m_moduleIds_d,    m_nModules * sizeof(*m_moduleIds_d)));
+  chkError(cudaMemset( m_moduleIds_d, 0, m_nModules * sizeof(*m_moduleIds_d)));
 }
 
 Jungfrau::~Jungfrau()
 {
   auto pool = m_pool->getAs<MemPoolGpu>();
+  if (m_moduleIds_d) chkError(cudaFree(m_moduleIds_d));
   if (m_hotCtrs_d)   chkError(cudaFree(m_hotCtrs_d));
   if (m_hotCfg)      chkError(hostFree(m_hotCfg));
   if (m_gainsVec_d)  chkError(cudaFree(m_gainsVec_d));
@@ -123,6 +127,13 @@ unsigned Jungfrau::configure(const std::string& config_alias, Xtc& xtc, const vo
   m_namesLookup[namesId] = baseLookup[namesId];
 
   _updateHotPixelCfg();
+
+  // Drp::Jungfrau learned the module IDs from the SLS detector at Connect
+  auto const& jungfrau = *static_cast<Drp::Jungfrau*>(m_det);
+  std::vector<uint16_t> moduleIds(m_nModules);
+  for (unsigned i = 0; i < m_nModules; ++i)  moduleIds[i] = jungfrau.moduleId(i);
+  chkError(cudaMemcpy(m_moduleIds_d, moduleIds.data(), moduleIds.size() * sizeof(*m_moduleIds_d),
+                      cudaMemcpyDefault));
 
   logging::info("Gpu::Jungfrau configure: xtc size %u", xtc.sizeofPayload());
 
@@ -205,12 +216,13 @@ void Jungfrau::recordEvent(cudaStream_t           stream,
                            const EventKernelArgs& args)
 {
   if (m_passthru) {
-    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_hotCfg, m_hotCtrs_d});
+    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg, m_hotCtrs_d});
     return;
   }
   // Prescaled raw rides along with the calibration, for one module only
   auto const hotCfg = m_nModules == 1 ? m_hotCfg : nullptr;
-  JungfrauCalib const calib{m_pedsVec_d, m_gainsVec_d, m_nModules, nPixels(), hotCfg, m_hotCtrs_d};
+  JungfrauCalib const calib{m_pedsVec_d, m_gainsVec_d, m_nModules, nPixels(), m_moduleIds_d,
+                            hotCfg, m_hotCtrs_d};
   _event<JungfrauCalib><<<blocks, threads, 0, stream>>>(args, calib);
 }
 

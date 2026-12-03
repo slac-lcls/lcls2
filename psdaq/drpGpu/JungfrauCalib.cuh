@@ -108,6 +108,25 @@ static __device__ inline T _loadHalves(uint8_t const* src)  // 2-byte-packed hea
   return value;
 }
 
+// A packet header's Damage bits: framenum and timestamp against ref's (null: no reference),
+// moduleID against the configured one
+static __device__ inline
+unsigned _checkHeader(uint8_t const* hdr, uint8_t const* ref, uint16_t moduleId)
+{
+  using XtcData::Damage;
+  constexpr auto frameOff = offsetof(JungfrauData::Header, framenum);
+  constexpr auto timeOff  = offsetof(JungfrauData::Header, timestamp);
+  constexpr auto modIdOff = offsetof(JungfrauData::Header, moduleID);
+  unsigned bad{0};
+  if (ref && _loadHalves<uint64_t>(hdr + frameOff) != _loadHalves<uint64_t>(ref + frameOff))
+    bad |= damageBit(Damage::OutOfOrder);
+  if (ref && _loadHalves<uint64_t>(hdr + timeOff)  != _loadHalves<uint64_t>(ref + timeOff))
+    bad |= damageBit(Damage::Corrupted);
+  if (_loadHalves<uint16_t>(hdr + modIdOff) != moduleId)
+    bad |= damageBit(Damage::Corrupted);
+  return bad;
+}
+
 // Scatter each module's packets to where their headers say, calling op.pixel(module, i,
 // value, present) for every pixel and op.module(module, header) once per block, header
 // being the first-arrived packet's, or null.  The nested packet offsets are computed,
@@ -115,18 +134,24 @@ static __device__ inline T _loadHalves(uint8_t const* src)  // 2-byte-packed hea
 //
 //   [header lw][sub-frame 0 padded to lw][tail lw][sub-frame 1 padded][tail lw]...
 //
-// Each packet's tail is still read, to check its size.
+// Each packet's tail is still read, to check its size.  Returns the event's Damage bits,
+// valid in thread 0, by Drp::Jungfrau::_event()'s rules, except that framenum isn't
+// compared with the L1Accept count, which the device doesn't have.
 template <class Op>
 static __device__
-void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
-                     unsigned tid, unsigned stride, Op& op)
+uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t const* moduleIds,
+                         unsigned tid, unsigned stride, Op& op)
 {
   using namespace JungfrauLayout;
+  using XtcData::Damage;
+  constexpr auto MissingData{damageBit(Damage::MissingData)};
+  uint16_t damage{0};
 
   // Which input packet holds which output packet slot.  Rebuilt per module;
   // NotPresent marks a slot no packet claimed, whose pixels are zeroed.
   constexpr uint8_t NotPresent{0xff};
   __shared__ uint8_t slotToPacket[PacketNum];
+  __shared__ unsigned pktDamage;        // The module's packet checks, ORed
 
   constexpr auto pktNumOff = offsetof(JungfrauData::Header, packetnum);
 
@@ -137,6 +162,7 @@ void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
     for (auto slot = threadIdx.x; slot < PacketNum; slot += blockDim.x) {
       slotToPacket[slot] = NotPresent;
     }
+    if (threadIdx.x == 0)  pktDamage = 0;
     __syncthreads();
 
     // The nested batch begins at the module sub-frame's first byte; a module that is
@@ -146,7 +172,10 @@ void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
     auto const paddedPkt = (JungfrauData::PacketSize + lineWidth - 1) & ~(lineWidth - 1);
     auto const nestedSz  = lineWidth + PacketNum * (paddedPkt + lineWidth);
     if (modSub.size == 0 || modSub.size < nestedSz) {
-      if (threadIdx.x == 0)  op.module(module, nullptr);
+      if (threadIdx.x == 0) {
+        op.module(module, nullptr);
+        damage |= MissingData;
+      }
       for (auto i = tid; i < ModulePixels; i += stride)  op.pixel(module, i, 0, false);
       continue;
     }
@@ -160,15 +189,34 @@ void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
 
     // Build the inverse map, one thread per packet.  The header's packetnum says where
     // the packet's pixels belong, as on the CPU side; a value outside the frame means
-    // an extra packet, which is dropped.
+    // an extra packet, which is dropped.  Only block 0 checks the headers against the
+    // first-arrived packet's, since only its damage is reported.
+    auto const hasRef = pktOk(0);
+    unsigned bad{0};
     for (auto pkt = threadIdx.x; pkt < PacketNum; pkt += blockDim.x) {
-      if (!pktOk(pkt))  continue;       // Wrong size: drop
-      auto const pktNum = _loadHalves<uint32_t>(pktBase + pkt * pktPitch + pktNumOff);
+      if (!pktOk(pkt)) {                // Wrong size: drop
+        bad |= damageBit(Damage::Corrupted);
+        continue;
+      }
+      auto const hdr = pktBase + pkt * pktPitch;
+      if (blockIdx.x == 0)  bad |= _checkHeader(hdr, hasRef ? pktBase : nullptr, moduleIds[module]);
+      auto const pktNum = _loadHalves<uint32_t>(hdr + pktNumOff);
       if (pktNum < PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
     }
+    if (bad)  atomicOr(&pktDamage, bad);
     __syncthreads();
 
-    if (threadIdx.x == 0)  op.module(module, pktOk(0) ? pktBase : nullptr);
+    if (threadIdx.x == 0) {
+      op.module(module, hasRef ? pktBase : nullptr);
+      damage |= pktDamage;
+      if (modSub.size > nestedSz)  damage |= damageBit(Damage::Truncated);  // Extra packets
+      for (unsigned slot = 0; slot < PacketNum; ++slot) {
+        if (slotToPacket[slot] == NotPresent) {
+          damage |= MissingData;
+          break;
+        }
+      }
+    }
 
     // Iterating over output slots means a missing packet is zeroed as it is met, with
     // no separate clearing pass
@@ -185,6 +233,7 @@ void jungfrauScatter(const EventPayload& pyld, unsigned nModules,
       op.pixel(module, i, raw[pix], true);
     }
   }
+  return damage;
 }
 
 // BEAM: calibrate each pixel into the calibrated buffer
@@ -270,21 +319,20 @@ struct JungfrauCalib
   float const*               gains;
   unsigned                   nModules;
   unsigned                   nPixels;   // nModules * ModulePixels, the p/g stride
+  uint16_t const*            moduleIds; // [nModules]
   JungfrauHotPixelCfg const* hotCfg;    // Null: no raw copy (more than one module)
   JungfrauHotPixelCtr*       hotCtrs;   // [nbuffers]
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
     // hasData is false for a transition -- whose batch has no data sub-frames --
     // and for any payload whose size or layout the Reader did not recognise
-    if (!pyld.hasData)  return;
+    if (!pyld.hasData)  return 0;
 
     JungfrauCalibOp calib{peds, gains, nPixels, pyld.out};
-    if (!pyld.raw || !hotCfg) {         // Selected by pyld.raw, never keepRaw
-      jungfrauScatter(pyld, nModules, tid, stride, calib);
-      return;
-    }
+    if (!pyld.raw || !hotCfg)           // Selected by pyld.raw, never keepRaw
+      return jungfrauScatter(pyld, nModules, moduleIds, tid, stride, calib);
     struct Both {
       JungfrauCalibOp& calib;
       JungfrauRawOp    raw;
@@ -292,8 +340,9 @@ struct JungfrauCalib
       __device__ void pixel(unsigned m, unsigned i, uint16_t v, bool p)
       { calib.pixel(m, i, v, p);  raw.pixel(m, i, v, p); }
     } both{calib, {*hotCfg, pyld.raw}};
-    jungfrauScatter(pyld, nModules, tid, stride, both);
+    auto const damage = jungfrauScatter(pyld, nModules, moduleIds, tid, stride, both);
     both.raw.finish(&hotCtrs[pyld.pebbleIdx]);
+    return damage;
   }
 };
 
@@ -301,16 +350,18 @@ struct JungfrauCalib
 // calibrated buffer is never written, so the trigger input must be data-independent.
 struct JungfrauRaw
 {
+  uint16_t const*            moduleIds; // [1]
   JungfrauHotPixelCfg const* hotCfg;
   JungfrauHotPixelCtr*       hotCtrs;   // [nbuffers]
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData || !pyld.raw)  return;
+    if (!pyld.hasData || !pyld.raw)  return 0;
     JungfrauRawOp raw{*hotCfg, pyld.raw};
-    jungfrauScatter(pyld, 1, tid, stride, raw);
+    auto const damage = jungfrauScatter(pyld, 1, moduleIds, tid, stride, raw);
     raw.finish(&hotCtrs[pyld.pebbleIdx]);
+    return damage;
   }
 };
 

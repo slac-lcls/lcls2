@@ -56,6 +56,7 @@ private:
   float*   m_gains_d{nullptr};          // [NRanges][nPixels()]
   JungfrauHotPixelCfg* m_hotCfg{nullptr};
   JungfrauHotPixelCtr* m_hotCtrs_d{nullptr};  // [nbuffers]
+  uint16_t*            m_moduleIds_d{nullptr};  // [m_nModules]
 };
 
   } // Gpu

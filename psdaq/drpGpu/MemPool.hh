@@ -47,6 +47,10 @@ enum EventStatus : uint32_t {
 hostFunc deviceFunc
 inline size_t eventStatusIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 1; }
 
+// Where the policy's Damage bits for the event sit, which the Collector applies
+hostFunc deviceFunc
+inline size_t eventDamageIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 3; }
+
 // @todo: Move to a common header file or use std::pair/std::tuple
 template <class T>
 struct Ptr
