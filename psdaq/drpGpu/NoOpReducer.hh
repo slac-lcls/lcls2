@@ -11,7 +11,6 @@ namespace Drp {
 struct NoOpCounters
 {
   unsigned errCnt;
-  unsigned blockCount;
 };
 
 class NoOpReducer : public ReducerAlgo

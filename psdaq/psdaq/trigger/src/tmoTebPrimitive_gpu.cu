@@ -15,7 +15,7 @@ void _event(float     const* const __restrict__ /*calibBuffers*/,
             size_t    const                     /*calibBufsCnt*/,
             uint32_t* const        __restrict__ outBuffers,
             size_t    const                     outBufsCnt,
-            unsigned* const        __restrict__ state,
+            unsigned  const* const __restrict__ state,
             unsigned  const* const __restrict__ index,
             unsigned* const        __restrict__ retCode)
 {
@@ -42,7 +42,7 @@ void _event(float     const* const __restrict__ /*calibBuffers*/,
 
 // This method presumes that it is being called while the stream is in capture mode
 int Pds::Trg::TmoTebPrimitive::event(cudaStream_t           stream,
-                                     unsigned* const        state_d,
+                                     unsigned  const* const state_d,
                                      float     const* const calibBuffers,
                                      size_t    const        calibBufsCnt,
                                      uint32_t* const        outBuffers,

@@ -8,7 +8,7 @@ using namespace Pds::Trg;
 
 // size() is 0, so nothing is written and the TEB accepts every event
 static __global__
-void _event(unsigned* const        __restrict__ state,
+void _event(unsigned  const* const __restrict__ state,
             unsigned* const        __restrict__ retCode)
 {
   if (*state == 1)  *retCode = 0;       // No error
@@ -16,7 +16,7 @@ void _event(unsigned* const        __restrict__ state,
 
 // This method presumes that it is being called while the stream is in capture mode
 int Pds::Trg::CalibPrimitive::event(cudaStream_t           stream,
-                                    unsigned* const        state_d,
+                                    unsigned  const* const state_d,
                                     float     const* const /*calibBuffers*/,
                                     size_t    const        /*calibBufsCnt*/,
                                     uint32_t* const        /*outBuffers*/,

@@ -131,8 +131,8 @@ void _claimRawSlot(EventKernelArgs const args)
 
 // Publish the DmaDsc and TimingHeader to the host-visible buffer, then hand the rest
 // to the detector's policy, passed by value so it can carry its own constants.
-// The Reader's grid fills every SM (Reader.cu), so all its blocks are resident only at
-// <= 32 registers (65536 / 2048 threads); above that a second wave doubles the time.
+// The Reader's grid fills every SM (Reader.cu): the register cap is what lets it all be
+// resident at once on sm_90, so a policy that needs more spills rather than run two waves.
 template<class Calib>
 __global__ __maxnreg__(32)
 void _event(EventKernelArgs const args, Calib const calib)
@@ -202,7 +202,7 @@ void _event(EventKernelArgs const args, Calib const calib)
   if (args.smMask && threadIdx.x == 0 && (pblBufIdx & 0x3f) == 0)  _markSm(args.smMask);
 
   // _readerLoop advances *state: a block of this grid that hasn't started yet still
-  // tests it above, and not all blocks are resident when the policy needs >32 registers
+  // tests it above
 }
 
 // Grid-stride pedestal/gain calibration of one contiguous run of raw elements.

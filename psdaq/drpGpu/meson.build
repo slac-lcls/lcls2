@@ -5,6 +5,7 @@ if cuda_compiler.found()
     '-gencode=arch=compute_90,code=sm_90',
     '-gencode=arch=compute_120,code=sm_120',
     '-Wno-deprecated-gpu-targets',
+    '-Xptxas=-warn-spills',       # A register cap (__maxnreg__) spills silently otherwise
     '-Xcompiler=-fPIC',
     #'-G', #for debugging
     #'--verbose',
