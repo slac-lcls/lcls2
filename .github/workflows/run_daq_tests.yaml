@@ -4,6 +4,8 @@ on:
     - cron: '0 5 * * *'  # once per day at midnight ET
   workflow_dispatch:
   pull_request:
+    # ready_for_review: run when a draft PR is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # A new push to a PR cancels that PR's run still in progress.
 concurrency:
@@ -12,6 +14,8 @@ concurrency:
 
 jobs:
   build-lcls-ii:
+    # Skip draft PRs; schedule and manual runs are unaffected
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     env:
       LCLS_CALIB_HTTP: "https://pswww.slac.stanford.edu/calib_ws/"

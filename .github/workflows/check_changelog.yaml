@@ -1,8 +1,10 @@
 name: Check changelog
 
-# Runs on every PR push, or manually from the Actions tab.
+# Runs on every push to a non-draft PR, or manually from the Actions tab.
 on:
   pull_request:
+    # ready_for_review: run when a draft PR is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -11,6 +13,8 @@ concurrency:
 
 jobs:
   changelog:
+    # Skip draft PRs; schedule and manual runs are unaffected
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
