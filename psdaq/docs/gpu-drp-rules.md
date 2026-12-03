@@ -66,6 +66,10 @@ shared DRP code they call (`psdaq/drp/`).
   one grid need not all be resident, and a late one reads the new value and skips its
   work.  Each graph's loop kernel (`_readerLoop`, `_trgInpGenLoop`, `_reducerLoop`) does
   1 -> 2 (`_event`: 2 -> 3), after the work by graph order.
+- **`_event` stays at <= 32 registers (`__maxnreg__(32)`, `ReaderKernels.cuh`).**  The
+  Reader's grid fills every SM; above 32 it runs in two waves and the event time doubles.
+  Check with `cuobjdump --dump-resource-usage` on the detector's `.so`, every arch.  Work
+  only one block's result is used belongs in that block (`blockIdx.x == 0`).
 - **`atomicInc(addr, limit)` wraps after `limit`**: counting N things needs `N - 1`.
 - **No `printf` in production kernels.**  Report through counters or flags the host reads.
   Debugging `printf` is fine while debugging.

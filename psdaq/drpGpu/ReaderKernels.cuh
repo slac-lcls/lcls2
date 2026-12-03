@@ -131,8 +131,10 @@ void _claimRawSlot(EventKernelArgs const args)
 
 // Publish the DmaDsc and TimingHeader to the host-visible buffer, then hand the rest
 // to the detector's policy, passed by value so it can carry its own constants.
+// The Reader's grid fills every SM (Reader.cu), so all its blocks are resident only at
+// <= 32 registers (65536 / 2048 threads); above that a second wave doubles the time.
 template<class Calib>
-__global__
+__global__ __maxnreg__(32)
 void _event(EventKernelArgs const args, Calib const calib)
 {
   if (*args.state != 2)  return;
