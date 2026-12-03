@@ -199,9 +199,8 @@ void _event(EventKernelArgs const args, Calib const calib)
   // Sampled 1 event in 64, since this is an atomic per block
   if (args.smMask && threadIdx.x == 0 && (pblBufIdx & 0x3f) == 0)  _markSm(args.smMask);
 
-  // The state variable is likely set before the last thread is done, but the
-  // next kernel won't check it before all threads of this kernel complete
-  if (tid == 0)  *args.state = 3;
+  // _readerLoop advances *state: a block of this grid that hasn't started yet still
+  // tests it above, and not all blocks are resident when the policy needs >32 registers
 }
 
 // Grid-stride pedestal/gain calibration of one contiguous run of raw elements.

@@ -107,9 +107,6 @@ void _reduce(unsigned* const        __restrict__ state,
         //lOutSz   = 0;                   // Reset for next time
         *retCode = counters->errCnt;    // Count of mismatched elements
         counters->errCnt = 0;           // Reset for next time
-
-        // Advance to the next state
-        *state = 2;
       }
     }
   }

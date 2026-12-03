@@ -37,9 +37,6 @@ void _event(float     const* const __restrict__ /*calibBuffers*/,
 
     *retCode = 0;                         // No error
     //printf("### TmoTebPrimitive::event: Done with idx %u\n", *index);
-
-    // Advance to the next state
-    *state = 2;
   }
 }
 

@@ -6,16 +6,12 @@ using namespace Pds;
 using namespace Pds::Trg;
 
 
-// size() is 0, so nothing is written and the TEB accepts every event.  The state
-// advance to 2 is the point: without it TrgInpGen's graph stalls on the first event.
+// size() is 0, so nothing is written and the TEB accepts every event
 static __global__
 void _event(unsigned* const        __restrict__ state,
             unsigned* const        __restrict__ retCode)
 {
-  if (*state == 1) {
-    *retCode = 0;                       // No error
-    *state   = 2;                       // Tell _trgInpGenLoop to post the event
-  }
+  if (*state == 1)  *retCode = 0;       // No error
 }
 
 // This method presumes that it is being called while the stream is in capture mode

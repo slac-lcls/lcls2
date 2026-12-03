@@ -393,6 +393,7 @@ void _reducerLoop(unsigned*                    const __restrict__ state,
                   StageHist*                   const __restrict__ hist,
                   cuda::std::atomic<unsigned>  const&             terminate)
 {
+  if (*state == 1)  *state = 2;         // The algorithm's kernels are done, by graph order
   if (*state == 2) {
     if (hist)  stageHistWorkDone(hist);
     //*stateMon = 4;

@@ -295,13 +295,6 @@ void _trgInpGenRcv(unsigned*      const        __restrict__ state,
   }
 }
 
-// Stands in for a TriggerPrimitive's kernel when this DRP provides no TEB input
-static __global__
-void _noTrgInp(unsigned* const __restrict__ state)
-{
-  if (*state == 1)  *state = 2;
-}
-
 // This will re-launch the current graph
 static __global__
 void _trgInpGenLoop(unsigned*      const  __restrict__ state,
@@ -313,6 +306,7 @@ void _trgInpGenLoop(unsigned*      const  __restrict__ state,
                     StageHist*     const  __restrict__ hist,
                     cuda::std::atomic<unsigned> const& terminate)
 {
+  if (*state == 1)  *state = 2;         // The primitive's kernels are done, by graph order
   if (*state == 2) {
     DBG(*stateMon = 10;)
     if (hist)  stageHistWorkDone(hist);
@@ -395,9 +389,6 @@ cudaGraph_t TrgInpGen::_recordGraph(cudaStream_t stream)
       if (graph)  cudaGraphDestroy(graph);
       return 0;
     }
-  }
-  else {                    // This DRP doesn't provide TEB input
-    _noTrgInp<<<1, 1, 0, stream>>>(m_state_d);
   }
 
   // Post the buffer to the host and relaunch

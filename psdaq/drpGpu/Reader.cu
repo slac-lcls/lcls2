@@ -515,6 +515,7 @@ void _readerLoop(unsigned  const                            reader,
                  StageTime* const              __restrict__ time,
                  ReaderHist* const             __restrict__ hist)
 {
+  if (*state == 2)  *state = 3;         // _event's whole grid is done, by graph order
   if (*state == 3) {
     DBG(*stateMon = 13;)
 
