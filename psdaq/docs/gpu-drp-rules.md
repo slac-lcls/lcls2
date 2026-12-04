@@ -22,9 +22,10 @@ shared DRP code they call (`psdaq/drp/`).
 
 - **A GPU `TriggerPrimitive::event()` reads `*state` but never writes it** (it is
   `const`): its kernels run only when it is 1, and `_trgInpGenLoop` advances it to 2
-  after them.  The same holds
-  for a Reducer algorithm's kernels (`_reducerLoop`).  `event()` returns non-zero on
-  failure; the base default returns -1, which fails Configure.
+  after them.  A Reducer algorithm's kernels likewise leave 1 -> 2 to `_reducerLoop`;
+  one that asks for vetoed events (`wantsVetoed()`, DRP-algos) steps their 3 -> 2
+  itself, in a kernel after its work.  `event()` returns non-zero on failure; the base
+  default returns -1, which fails Configure.
 - A primitive class is built into two libraries: `<name>.so` for CPU DRPs and
   `<name>_gpu.so` for GPU DRPs (`DrpBase::setupTriggerPrimitives()` adds the suffix).  The
   CPU library's GPU overload is a stub that aborts.
