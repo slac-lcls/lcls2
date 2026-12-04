@@ -135,8 +135,10 @@ unsigned _checkHeader(uint8_t const* hdr, uint8_t const* ref, uint16_t moduleId)
 //   [header lw][sub-frame 0 padded to lw][tail lw][sub-frame 1 padded][tail lw]...
 //
 // Each packet's tail is still read, to check its size.  Returns the event's Damage bits,
-// valid in thread 0, by Drp::Jungfrau::_event()'s rules, except that framenum isn't
-// compared with the L1Accept count, which the device doesn't have.
+// valid in thread 0.  The checks are Drp::Jungfrau::_event()'s, but where it stops placing
+// packets at the first bad one, this places every packet with a valid packetnum and drops
+// only wrong-sized ones; framenum isn't compared with the L1Accept count, which the device
+// doesn't have.
 template <class Op>
 static __device__
 uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t const* moduleIds,
