@@ -28,12 +28,15 @@ else
   echo "$AUTH_FILE file is missing"
 fi
 
-export CUDA_ROOT=/usr/local/cuda
-if [ -h "$CUDA_ROOT" ]; then
-    export PATH=${CUDA_ROOT}/bin${PATH:+:${PATH}}
-    export LD_LIBRARY_PATH=${CUDA_ROOT}/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
-    export MANPATH=${CUDA_ROOT}/man${MANPATH:+:${MANPATH}}
+_cuda_root="/usr/local/cuda"
+# Only set the real one if it exists, later we check if this env var is set for custom cuda path vs conda
+if [ -d "$_cuda_root" ]; then
+    export CUDA_ROOT="$_cuda_root"
+    export PATH="${CUDA_ROOT}/bin${PATH:+:${PATH}}"
+    export LD_LIBRARY_PATH="${CUDA_ROOT}/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    [ -d "${CUDA_ROOT}/man" ] && export MANPATH="${CUDA_ROOT}/man:${MANPATH:-}"
 fi
+unset _cuda_root
 
 # In ASC lab the command for zsh does not work, but in XPP it does.
 # So we need to check which shell we are in to get the correct path to the script

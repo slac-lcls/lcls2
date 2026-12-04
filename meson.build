@@ -89,15 +89,19 @@ subdir('xtcdata')
 subdir('psalg')
 subdir('psana')
 
-lcls2_has_cuda = add_languages('cuda', native: false, required: false)
-if lcls2_has_cuda
-  cuda_compiler = meson.get_compiler('cuda')
+if add_languages('cuda', native: false, required: false)
+  cuda_dep = dependency(
+    'cuda',
+    modules: ['cudart', 'cuda', 'cufile'],
+    static: false,
+    required: false
+  )
+else
+  cuda_dep = dependency('', required: false)
 endif
 
-cmake = import('cmake')
-
-if lcls2_has_cuda
-  # Kept for when the cusz/cuszp subprojects are re-enabled
+if cuda_dep.found()
+  cmake = import('cmake')
   cmk_opts = cmake.subproject_options()
   cmk_opts.add_cmake_defines({'CMAKE_BUILD_TYPE': 'RelWithDebInfo'})
   cmk_opts.add_cmake_defines({'CMAKE_CUDA_ARCHITECTURES': '86;90;120'})
