@@ -1,0 +1,45 @@
+{
+  "focused": {
+    "tests": 288,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml_sha256": "a8bac90c95088ffca4ac69a26997e41f49dcec3ba6c969c5833e5f896c1b415d"
+  },
+  "full": {
+    "tests": 2430,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 561,
+    "xml_sha256": "d4077bb1b60a6e411eee07df13bb0d72d603f9f8913994a8d4dd42d13a7519e5"
+  },
+  "byhand": {
+    "tests": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xml_sha256": "1a4d2828aabb758a0378c80f7a2a866889f261139fca404c6b5119d068de0a9f"
+  },
+  "negative-base": {
+    "tests": 288,
+    "failures": 35,
+    "errors": 0,
+    "skipped": 0,
+    "xml_sha256": "31125e917fc043695d9a2ba4508a14c47491c2c7549a4e99a5b3e2f6d8620d1e",
+    "failures_by_class": {
+      "test_eb_cleanup": 12,
+      "test_smd0_cleanup": 23
+    }
+  },
+  "negative-no-envelope": {
+    "tests": 288,
+    "failures": 54,
+    "errors": 0,
+    "skipped": 0,
+    "xml_sha256": "0f647961e1dcddb18cfd8a784ca98901824599ad800e776b9c147bd516a37cb8",
+    "failures_by_class": {
+      "test_eb_cleanup": 54,
+      "test_smd0_cleanup": 0
+    }
+  }
+}

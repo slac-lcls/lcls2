@@ -60,6 +60,8 @@ jobs:
           # regardless of credentials, so the test asserts on uncalibrated
           # fallback data. Root cause not yet resolved; see repo history.
           pytest psana/psana/tests/test_HBins.py \
+                 psana/psana/tests/test_smd0_cleanup.py \
+                 psana/psana/tests/test_eb_cleanup.py \
                  psana/psana/tests/test_callback_batch_interface.py \
                  psana/psana/tests/test_callback_chunk_state.py \
                  psana/psana/tests/test_callback_iterator.py \
