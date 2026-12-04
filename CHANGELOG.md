@@ -39,7 +39,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
-- Fixed MPI cleanup to check every distinct EventBuilder and BigData rank for final transitions and consume follow-up requests before termination. @monarin
+- Fixed MPI cleanup to check every distinct EventBuilder and BigData rank for final transitions and consume follow-up requests before termination. @monarin [#385](https://github.com/slac-lcls/lcls2/pull/385)
 - Fixed shared-memory DataSources (e.g. AMI) logging spurious `Unrecognized kwarg=supervisor` / `supervisor_ip_addr` warnings; these kwargs are valid and used by `ShmemDataSource`. @chrisvam [#342](https://github.com/slac-lcls/lcls2/pull/342)
 - Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)

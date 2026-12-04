@@ -33,8 +33,7 @@ explicit acceptance of that baseline.
 
 Restricted independent Claude review of the code commit above returned pass
 with no blocking findings. The reviewer inspected source and supplied test
-evidence; it did not execute tests. One suggestion requests a changelog PR link
-when the PR exists. An optional diagnostic for invalid duplicate requests is
+evidence; it did not execute tests. The changelog-link suggestion is resolved by linking PR #385. An optional diagnostic for invalid duplicate requests is
 deferred to keep this correction small; legal peers have at most one outstanding
 request. The passing code review does not waive the seven full-suite failures.
 
