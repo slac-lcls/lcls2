@@ -1136,10 +1136,6 @@ void PGPDrp::_collector()
       // It must be an EbDgram in order to be able to send it to the MEB
       auto dgram = new(pool.pebble[pebbleIndex]) EbDgram(*timingHeader, src, m_para.rogMask);
 
-      // Prepare the trigger primitive with whatever input is needed for the TEB to make trigger decisions
-      auto l3InpBuf = tebContributor().fetch(pebbleIndex);
-      auto l3InpDg  = new(l3InpBuf) EbDgram(*dgram);
-
       if (transitionId == TransitionId::L1Accept) {
         const void* bufEnd = (char*)dgram + pool.bufferSize();
         m_det.event(*dgram, bufEnd, event, ++l1Count);
@@ -1147,6 +1143,9 @@ void PGPDrp::_collector()
         if (eventStatus(event->buffers[0].index) != EventStatusOk) [[unlikely]]
           dgram->xtc.damage.increase(Damage::Corrupted);
         dgram->xtc.damage.increase(eventDamage(event->buffers[0].index).bits());
+
+        // The TEB's input, carrying the damage; the trigger primitive's data is added below
+        auto l3InpDg = new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram);
         //const auto p = (uint32_t*)&timingHeader[1];
         //printf("*** PGPDrp::Collector: trgPrim %p, sz %zu, payload %08x %08x\n",
         //       trgPrimitive, trgPrimitive->size(), p[0], p[1]);
@@ -1158,6 +1157,8 @@ void PGPDrp::_collector()
           memcpy(buf, &timingHeader[1], tpSz);
         }
       } else {  // Transition
+        new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram); // The TEB's input
+
         // Store the empty transition dgram allocated above in the pebble
         pool.transitionDgrams[pebbleIndex] = trDgram;
 
