@@ -14,9 +14,15 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added reading a `drp_pva` detector's serial number from `<prefix>SerialNumber_RBV`, for calibration. @chrisvam [#288](https://github.com/slac-lcls/lcls2/pull/288)
 - Added the event builder metrics `TCtbO_TxOut<i>`, `MCtbO_TxOut<i>` and `TEB_TxOut<i>`, the writes outstanding on each DRP-to-TEB, DRP-to-MEB and TEB-to-DRP link, and `*_TxErCt`, their failed writes and timeouts. @rclaus2 [#313](https://github.com/slac-lcls/lcls2/pull/313)
 - Add the `parkOnJump` kwarg to help with debugging jumping L1s when you need to keep the devGui running.
+- Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
 
 ### Changed
+
 - @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
+- Changed the GPU DRP and nearby event builder comments to keep only what the code needs, and shortened its privilege log messages. @rclaus2 [#356](https://github.com/slac-lcls/lcls2/pull/356)
+- Changed every DAQ app to shut down on TERM through its normal reset instead of `exit(0)` from the signal handler, so `daqmgr stop` gives the Unconfigure/Disconnect teardown and dumps; a second signal exits at once. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
+- Changed control to run a Reset on TERM and Ctrl-C, so `daqmgr stop` disables L0. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
+- Changed the TEB, MEB and DRP to wait up to 5 s for their own TERM after a peer disconnects before treating it as fatal, and to abort instead of throwing on a fatal receiver error. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - @msdubrovin [#352](https://github.com/slac-lcls/lcls2/pull/352) Fix epix_dark_proc for epixuhr3x2 and epixm320
 - @msdubrovin [#327](https://github.com/slac-lcls/lcls2/pull/327) epix_deploy_constants - exclude epixm320 from the panel loop
 - @msdubrovin [#324](https://github.com/slac-lcls/lcls2/pull/324) epix_deploy_constants - add loop over segments for constants merging
@@ -35,9 +41,18 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed shared-memory DataSources (e.g. AMI) logging spurious `Unrecognized kwarg=supervisor` / `supervisor_ip_addr` warnings; these kwargs are valid and used by `ShmemDataSource`. @chrisvam [#342](https://github.com/slac-lcls/lcls2/pull/342)
+- Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
+- Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
+- Fixed the CPU DRP posting a zeroed TEB batch ("Pulse ID did not advance") when stopped from Running, and three GPU DRP teardown faults: a null Reader on reset before Configure, a SEGV in `cuFileDriverClose()`, and a failing ioctl with the simulator. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
+- Fixed BeginRun spending time looking up calibration constants for the config-only `epixuhrhw` detector, which has none (8-12 s when the calib DB is busy). @chrisvam [#353](https://github.com/slac-lcls/lcls2/pull/353)
+- Fixed a DRP with few DMA buffers deadlocking at high trigger rates: the pebble now defaults to more than `MAX_TEBS` TEB batches (512 buffers), and a smaller or non-power-of-2 `pebbleBufCount` is refused at startup. @rclaus2 [#350](https://github.com/slac-lcls/lcls2/pull/350)
+- Fixed the GPU DRP not finding a multi-panel ePixUHR detector's calibration constants from one panel's serial number, and taking panel 0's constants for every panel. A failed fetch now tells the operator "failed to fetch calibration constants", with the details in the log. @rclaus2 [#348](https://github.com/slac-lcls/lcls2/pull/348)
+- Fixed BeginRun taking minutes with many scalar PVA detectors: psana no longer looks up calibration constants for detector types that never use them (pv, BLD, timing, epics, wave8, hsd, ...), so they also no longer get another detector's constants from the detector DB. @chrisvam [#333](https://github.com/slac-lcls/lcls2/pull/333)
 - Fixed epixuhr `raw()`/`calib()` padding to `max(segment number)+1` panels when only some panels are read out. They now return one panel per read-out segment, matching the full-detector constants and geometry found by partial-name matching, so `image()` works. @chrisvam [#338](https://github.com/slac-lcls/lcls2/pull/338)
 - Fix bug that causes non-recorded shmem data with run number zero to not use the latest calibration constants @chrisvam [#322](https://github.com/slac-lcls/lcls2/pull/322)
 - Fixed missing h5 data overflow error created by move to numpy2. @chrisvam [#303](https://github.com/slac-lcls/lcls2/pull/303)
+- Fixed calibration prefetch replacing usable cached constants with empty fetch results, and prevented unreadable caches or caches with incompatible detector IDs from being used to prepare detector caches. @chrisvam @monarin [#323](https://github.com/slac-lcls/lcls2/pull/323)
 - Fixed the 1 ms waits in the TEB batch timeout, `EbLfServer::pend()` and `SPSCQueue::pop()` ending early because they were timed on a clock that steps every ~1 ms. TEB, MEB and DRP threads blocked up to ~1000 times a second at full rate, and TEB batches were flushed early. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Fixed a GPU DRP hanging on its first event when its trigger primitive has no GPU `event()`, or when it is not in `buildDets`. The first now fails Configure with a message. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Fixed `MebContributor::post()` copying an L1Accept into the MEB buffer before checking its size. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
@@ -51,3 +66,5 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed large event builder writes stalling indefinitely on the libfabric `tcp` provider, which hung the MEB on Configure at UED (#277): every write now completes, and writes on a link that goes quiet keep moving. @rclaus2 [#313](https://github.com/slac-lcls/lcls2/pull/313)
 - Fixed a CPU DRP occasionally leaving an event out of every batch at high rate, so it was never processed or freed and the TEB later aborted with "missing src" and "Pulse ID did not advance". New metrics `drp_num_batch_gaps` and `drp_num_collector_skips` count batch gaps and skipped events, and an inadequate MEMLOCK limit is now a warning rather than fatal. @rclaus2 [#329](https://github.com/slac-lcls/lcls2/pull/329)
 - Fixed argument passing in Jungfrau geometry routines which throw hard errors after the move to NumPy v2.
+- Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
+- Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
