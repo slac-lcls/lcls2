@@ -236,6 +236,11 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
       logging::critical("sim_bad_packet=%s: expected an event period, 0 for none", value.c_str());
       abort();
     }
+    // The pre-generated events replay in a cycle, so only a divisor of it gives 1 in N
+    if (badPktPeriod && nEvents % badPktPeriod) {
+      logging::critical("sim_bad_packet=%s: expected 0 or a divisor of %u", value.c_str(), nEvents);
+      abort();
+    }
   }
   using Fault = JungfrauSimDet::Fault;
   static const std::map<std::string, Fault> faults{
