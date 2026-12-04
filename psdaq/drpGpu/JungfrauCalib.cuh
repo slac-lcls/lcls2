@@ -189,33 +189,33 @@ uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t c
 
     // Build the inverse map, one thread per packet.  The header's packetnum says where
     // the packet's pixels belong, as on the CPU side; a value outside the frame means
-    // an extra packet, which is dropped.  Only block 0 checks the headers against the
-    // first-arrived packet's, since only its damage is reported.
-    auto const hasRef = pktOk(0);
+    // an extra packet, which is dropped.  Only block 0's damage is reported, so only it
+    // checks the packets.
+    auto const checker = blockIdx.x == 0;
+    auto const hasRef  = pktOk(0);
     unsigned bad{0};
     for (auto pkt = threadIdx.x; pkt < PacketNum; pkt += blockDim.x) {
       if (!pktOk(pkt)) {                // Wrong size: drop
-        bad |= damageBit(Damage::Corrupted);
+        if (checker)  bad |= damageBit(Damage::Corrupted);
         continue;
       }
       auto const hdr = pktBase + pkt * pktPitch;
-      if (blockIdx.x == 0)  bad |= _checkHeader(hdr, hasRef ? pktBase : nullptr, moduleIds[module]);
+      if (checker)  bad |= _checkHeader(hdr, hasRef ? pktBase : nullptr, moduleIds[module]);
       auto const pktNum = _loadHalves<uint32_t>(hdr + pktNumOff);
       if (pktNum < PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
     }
     if (bad)  atomicOr(&pktDamage, bad);
     __syncthreads();
 
-    if (threadIdx.x == 0) {
-      op.module(module, hasRef ? pktBase : nullptr);
+    if (threadIdx.x == 0)  op.module(module, hasRef ? pktBase : nullptr);
+    if (checker) {                      // Block-uniform, so all of block 0 reaches the barrier
+      bool missing{false};
+      for (auto slot = threadIdx.x; slot < PacketNum; slot += blockDim.x) {
+        missing |= slotToPacket[slot] == NotPresent;
+      }
+      if (__syncthreads_or(missing))  damage |= MissingData;
       damage |= pktDamage;
       if (modSub.size > nestedSz)  damage |= damageBit(Damage::Truncated);  // Extra packets
-      for (unsigned slot = 0; slot < PacketNum; ++slot) {
-        if (slotToPacket[slot] == NotPresent) {
-          damage |= MissingData;
-          break;
-        }
-      }
     }
 
     // Iterating over output slots means a missing packet is zeroed as it is met, with
