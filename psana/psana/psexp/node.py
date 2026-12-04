@@ -699,13 +699,21 @@ class Smd0(object):
 
         # check if there are missing steps to be sent
         requests = [MPI.REQUEST_NULL for i in range(self.comms.smd_size - 1)]
-        remaining = self.comms.n_smd_nodes
-        while remaining > 0:
+        unchecked_ebs = set(range(1, self.comms.smd_size))
+        owed_requests = set()
+        while unchecked_ebs:
             _drain_requests()
             if eb_request_queue:
                 rankreq[0] = eb_request_queue.pop(0)
             else:
                 self._request_rank(rankreq)
+            eb_rank = int(rankreq[0])
+            if eb_rank not in unchecked_ebs:
+                # A checked EB is requesting again after its step-only packet.
+                # Consume that final request without skipping an unchecked EB.
+                owed_requests.remove(eb_rank)
+                continue
+            unchecked_ebs.remove(eb_rank)
             missing_step_views = self.step_hist.get_buffer(rankreq[0], smd0=True)
             repack_smds[rankreq[0]] = self.smdr_man.smdr.repack_parallel(
                 missing_step_views,
@@ -717,8 +725,21 @@ class Smd0(object):
                 requests[rankreq[0] - 1] = self.comms.smd_comm.Isend(
                     repack_smds[rankreq[0]], dest=rankreq[0]
                 )
-            remaining -= 1
+                # An EB that gets a step-only message answers it with one
+                # more data request before it sees the kill below.
+                owed_requests.add(int(rankreq[0]))
         wait_for(requests)
+
+        # Consume those final requests, so none is left queued in smd_comm
+        # for the next run of a multi-run DataSource to read as new (#209).
+        while owed_requests:
+            _drain_requests()
+            for eb_rank in list(owed_requests):
+                if eb_rank in eb_request_queue:
+                    eb_request_queue.remove(eb_rank)
+                    owed_requests.discard(eb_rank)
+            if owed_requests:
+                _await_request()
 
         # kill waiting eb nodes
         requests = [MPI.REQUEST_NULL for i in range(self.comms.smd_size - 1)]
@@ -1187,68 +1208,52 @@ class EventBuilderNode(object):
 
         batches = {}
 
-        # Check if any of the waiting bds need missing steps from the last batch
+        # Check each BD once, including requests already received while batching.
         self._init_requests()
-        copied_waiting_bds = waiting_bds[:]
-        for dest_rank in copied_waiting_bds:
-            missing_step_views = self.step_hist.get_buffer(dest_rank)
-            batches[dest_rank] = repack_for_bd(
-                bytearray(), missing_step_views, self.configs, client=dest_rank
-            )
-            if batches[dest_rank]:
-                self.logger.debug(
-                    f"TIMELINE 12.2 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{dest_rank+1} {time.monotonic()}",
-                )
-                self.requests[dest_rank - 1] = bd_comm.Isend(
-                    batches[dest_rank], dest_rank
-                )
-                self.logger.debug(
-                    f"TIMELINE 12.3 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{dest_rank+1} {time.monotonic()}",
-                )
-                waiting_bds.remove(dest_rank)
-        wait_for(self.requests)
-
-        self.logger.debug(
-            f"TIMELINE 12.4 EB{self.comms.world_rank}DONEMISSSTEPS {time.monotonic()}",
-        )
-
-        # Check if the rest of bds need missing steps from the last batch
-        self._init_requests()
-        for i in range(n_bd_nodes - len(waiting_bds)):
-            self._request_rank(rankreq)
-            missing_step_views = self.step_hist.get_buffer(rankreq[0])
-            batches[rankreq[0]] = repack_for_bd(
-                bytearray(), missing_step_views, self.configs, client=rankreq[0]
-            )
-            if batches[rankreq[0]]:
-                self.logger.debug(
-                    f"TIMELINE 12.5 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{rankreq[0]+1} {time.monotonic()}",
-                )
-                self.requests[rankreq[0] - 1] = bd_comm.Isend(
-                    batches[rankreq[0]], dest=rankreq[0]
-                )
-                self.logger.debug(
-                    f"TIMELINE 12.6 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{rankreq[0]+1} {time.monotonic()}",
-                )
+        unchecked_bds = set(range(1, n_bd_nodes + 1))
+        owed_requests = set()
+        while unchecked_bds:
+            if waiting_bds:
+                rankreq[0] = waiting_bds.pop(0)
             else:
-                waiting_bds.append(rankreq[0])
+                self._request_rank(rankreq)
+            bd_rank = int(rankreq[0])
+            if bd_rank not in unchecked_bds:
+                # Consume the final request without skipping an unchecked BD.
+                owed_requests.remove(bd_rank)
+                continue
+            unchecked_bds.remove(bd_rank)
+            missing_step_views = self.step_hist.get_buffer(bd_rank)
+            batches[bd_rank] = repack_for_bd(
+                bytearray(), missing_step_views, self.configs, client=bd_rank
+            )
+            if batches[bd_rank]:
+                self.logger.debug(
+                    f"TIMELINE 12.5 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{bd_rank+1} {time.monotonic()}",
+                )
+                self.requests[bd_rank - 1] = bd_comm.Isend(
+                    batches[bd_rank], dest=bd_rank
+                )
+                self.logger.debug(
+                    f"TIMELINE 12.6 EB{self.comms.world_rank}SENDMISSINGSTEPTOBD{bd_rank+1} {time.monotonic()}",
+                )
+                # A step-only response causes one more request before termination.
+                owed_requests.add(bd_rank)
         wait_for(self.requests)
+
+        # Consume final requests before sending termination to every BD.
+        while owed_requests:
+            self._request_rank(rankreq)
+            owed_requests.remove(int(rankreq[0]))
 
         self.logger.debug(
             f"TIMELINE 12.7 EB{self.comms.world_rank}DONE {time.monotonic()}",
         )
 
-        # end While True: done - kill idling nodes
+        # Every BD now has a received request waiting for termination.
         self._init_requests()
-        for dest_rank in waiting_bds:
+        for dest_rank in range(1, n_bd_nodes + 1):
             self.requests[dest_rank - 1] = bd_comm.Isend(bytearray(), dest=dest_rank)
-        wait_for(self.requests)
-
-        # - kill all other nodes
-        self._init_requests()
-        for i in range(n_bd_nodes - len(waiting_bds)):
-            self._request_rank(rankreq)
-            self.requests[rankreq[0] - 1] = bd_comm.Isend(bytearray(), dest=rankreq[0])
         wait_for(self.requests)
         if not bypass_bd:
             bd_stats = self._format_bd_read_stats(self._bd_pending_chunk_id)
