@@ -1324,6 +1324,16 @@ class CollectionManager():
             logging.debug('condition_alloc() returning False')
             return False
 
+        if self.use_common:
+            timing_ok = any('timing' in self.cmstate['drp'][node]['proc_info']['alias'] and
+                            self.cmstate['drp'][node]['det_info']['readout'] == self.platform
+                            for node in active_state['drp'])
+            if not timing_ok:
+                self.report_error(f'common readout group mode requires an active timing DRP '
+                                  f'in readout group {self.platform} (did it respond to rollcall?)')
+                logging.debug('condition_alloc() returning False')
+                return False
+
         # assign the readout groups bitmask
         self.groups = get_readout_group_mask(active_state)
         logging.debug('condition_alloc(): groups = 0x%02x' % self.groups)
@@ -1942,6 +1952,11 @@ class CollectionManager():
                             logging.info('rollcall: %s selected for data collection (readout group %d)' % (responder, group))
                         else:
                             logging.info('rollcall: %s selected for data collection' % responder)
+                    #  For common group: the timing DRP is hidden, so always
+                    #  force it active and into the platform's readout group
+                    if self.use_common and level == 'drp' and 'timing' in alias:
+                        self.cmstate[level][id]['active'] = 1
+                        self.cmstate[level][id]['det_info'] = {'readout': self.platform}
                     self.ids.add(id)
             self.subtract_clients(missing_set)
             if not missing_set:
