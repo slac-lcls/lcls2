@@ -1014,32 +1014,30 @@ void PGPDrp::freeBuffers(unsigned index)
   m_reader->freeDma(event);
 }
 
-unsigned PGPDrp::eventStatus(unsigned index) const
+// A word of this event's host-visible header buffer, at the slot the index function names
+uint32_t PGPDrp::_hdrWord(unsigned index, size_t (*slot)(size_t)) const
 {
   auto& memPool = *pool.getAs<MemPoolGpu>();
   const auto bufs = memPool.hostWrtBufs();
   const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
-  return bufs[index * cnt + eventStatusIndex(cnt)];
+  return bufs[index * cnt + slot(cnt)];
+}
+
+unsigned PGPDrp::eventStatus(unsigned index) const
+{
+  return _hdrWord(index, eventStatusIndex);
 }
 
 Damage PGPDrp::eventDamage(unsigned index) const
 {
-  auto& memPool = *pool.getAs<MemPoolGpu>();
-  const auto bufs = memPool.hostWrtBufs();
-  const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
-  return Damage(uint16_t(bufs[index * cnt + eventDamageIndex(cnt)]));
+  return Damage(uint16_t(_hdrWord(index, eventDamageIndex)));
 }
 
 unsigned PGPDrp::rawSlot(unsigned index) const
 {
-  auto& memPool = *pool.getAs<MemPoolGpu>();
-  if (!memPool.prescaleBufCnt())  return NoRawSlot; // Not prescaling in this mode
-
-  // _claimRawSlot wrote it into this event's host-visible header buffer, where
-  // rawSlotIndex() says it goes
-  const auto bufs = memPool.hostWrtBufs();
-  const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
-  return bufs[index * cnt + rawSlotIndex(cnt)];
+  // Not prescaling in this mode; else _claimRawSlot wrote it
+  if (!pool.getAs<MemPoolGpu>()->prescaleBufCnt())  return NoRawSlot;
+  return _hdrWord(index, rawSlotIndex);
 }
 
 void PGPDrp::_collector()
