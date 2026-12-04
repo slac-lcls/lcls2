@@ -86,7 +86,7 @@ and GPU-sharing topologies are outside this check's scope.
 Activate the Python environment used for your local build, then launch:
 
 ```bash
-source setup_env.sh
+source setup_env_ana.sh
 bash psana/psana/gpu/scripts/run_multi_gpu_test.sh --max-events 50 --batch-size 5
 ```
 

@@ -27,7 +27,7 @@ set -e
 export OMPI_MCA_btl=^smcuda
 
 cd '${REPO_ROOT}'
-source setup_env.sh 2>/dev/null
+source setup_env_ana.sh
 
 python3 '${SCRIPT_DIR}/../gpu_performance_benchmark.py' ${PYTHON_ARGS}
 " 2>&1 | grep -v "shmem: mmap\|create_and_attach\|unable to create shared\|coordinating structure"
