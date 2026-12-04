@@ -74,7 +74,8 @@ public:
   // last-arrived packet carries the fault, in every module.
   enum class Fault { PacketNum, Size, FrameNum, Timestamp, Extra, ModuleId };
 
-  void generateEvents(unsigned nEvents, unsigned nModules, unsigned badPktPeriod, Fault fault)
+  void generateEvents(unsigned nEvents, unsigned nModules, unsigned badPktPeriod, Fault fault,
+                      bool faultFirst)
   {
     using namespace JungfrauLayout;
     m_nModules = nModules;
@@ -116,7 +117,7 @@ public:
           header.moduleID  = module;
           header.packetnum = slot;
           auto size = packet.size();
-          auto const bad = badEvt && (pkt == PacketNum - 1);
+          auto const bad = badEvt && (pkt == (faultFirst ? 0 : PacketNum - 1));
           if (bad) {
             switch (fault) {
               case Fault::PacketNum: header.packetnum = PacketNum + slot;  break;
@@ -257,7 +258,17 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
     }
     fault = it->second;
   }
-  simDet.generateEvents(nEvents, m_nModules, badPktPeriod, fault);
+  // The first-arrived packet is the GPU's reference for the others' headers
+  bool faultFirst{false};
+  auto const faultPkt = para.kwargs.find("sim_fault_packet");
+  if (faultPkt != para.kwargs.end()) {
+    if (faultPkt->second != "first" && faultPkt->second != "last") {
+      logging::critical("sim_fault_packet=%s: expected first or last", faultPkt->second.c_str());
+      abort();
+    }
+    faultFirst = faultPkt->second == "first";
+  }
+  simDet.generateEvents(nEvents, m_nModules, badPktPeriod, fault, faultFirst);
   if (simDet.l1Bytes() + sizeof(DmaDsc) > pool.dmaSize()) {
     logging::critical("DMA buffer of %zu bytes is too small for %u module(s): need %zu",
                       pool.dmaSize(), m_nModules, simDet.l1Bytes() + sizeof(DmaDsc));
