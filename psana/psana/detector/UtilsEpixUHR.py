@@ -347,6 +347,8 @@ class Storage_epixuhr_v01():
         - **kwa
           -------
           - cmpars (tuple) - common mode parameters, e.g. (7,2,100,10)
+            NOTE: common-mode correction is not implemented for epixuhr; cmpars is accepted
+            and stored, but calib_v02 does not apply it - see github.com/slac-lcls/lcls2/issues/360
           - perpix (bool) - if True, preserves peds and gfac arrays shaped per pixel, as (<nsegs>, 336, 576, 7)
         """
 
@@ -354,6 +356,7 @@ class Storage_epixuhr_v01():
         self.gfac = None
         self.mask = None
         self.counter = -1
+        self.kwa = {k:v for k,v in kwa.items() if k != 'nda_raw'} # kwargs of the first entry, w/o ndarrays
 
         cmpars = kwa.get('cmpars', None)
         perpix = kwa.get('perpix', False)
@@ -453,8 +456,22 @@ def calib_v02(det_raw, evt, **kwa):
     raw = det_raw.raw(evt) if nda_raw is None else nda_raw # shape: (<nsegs>, 336, 576) dtype:uint16
     if cond_msg(raw is None, msg='raw is None', output_meth=logger.warning): return None
 
-    store = det_raw._store_ = Storage_epixuhr_v01(det_raw, **kwa) if det_raw._store_ is None else det_raw._store_  #perpix=True
+    first_entry = det_raw._store_ is None
+    store = det_raw._store_ = Storage_epixuhr_v01(det_raw, **kwa) if first_entry else det_raw._store_  #perpix=True
     store.counter += 1
+
+    kwa_cmp = {k:v for k,v in kwa.items() if k != 'nda_raw'} # ndarrays would raise in the comparison below
+    if first_entry:
+        if store.cmpars is not None:
+            logger.warning('calib_v02:'\
+                           '\n    calib epixuhr currently DOES NOT APPLY COMMON-MODE CORRECTION,'\
+                          f'\n    although common mode parameters are set, currently: {str(store.cmpars)}'\
+                           '\n    the returned array is pedestal-subtracted and gain-corrected only;'\
+                           '\n    apply common mode in user code if it is needed')
+    elif kwa_cmp != store.kwa:
+        logger.warning('IGNORED ATTEMPT to call det_raw.calib/image with different **kwargs (due to caching)'\
+                      f'\n  **kwargs at first entry: {str(store.kwa)}'\
+                      f'\n  **kwargs in this call:   {str(kwa_cmp)}')
 
     igr = grindex_array(raw, gbit=det_raw._data_gain_bitnum) # raw & 1 - for epahuhr3x2
 
