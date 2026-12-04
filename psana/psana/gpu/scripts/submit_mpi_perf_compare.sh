@@ -18,16 +18,19 @@
 #
 # Usage (from ~/lcls2 on a login node):
 #   sbatch psana/psana/gpu/scripts/submit_mpi_perf_compare.sh
+#   PSANA_REPO_ROOT=/path/to/lcls2 sbatch /path/to/lcls2/psana/psana/gpu/scripts/submit_mpi_perf_compare.sh
 #
 # Monitor progress:
 #   tail -f psana_gpu_perf_compare_<JOBID>.out
 # =============================================================================
 
-# Absolute paths — $0 inside sbatch resolves to the Slurm temp copy
-# (/var/spool/slurmd/...) so dirname-based derivation does not work.
-REPO_ROOT="/sdf/home/s/seema/lcls2"
+set -e
+
+# Slurm runs a temporary copy; submit from the checkout root or set
+# PSANA_REPO_ROOT explicitly when submitting from another directory.
+REPO_ROOT="${PSANA_REPO_ROOT:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}}"
+REPO_ROOT="$(cd "${REPO_ROOT}" && pwd)"
 BENCHMARK="${REPO_ROOT}/psana/psana/gpu/gpu_mpi_perf_compare.py"
-PYTHON="/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python3"
 
 # Topology constants — must match the #SBATCH headers above.
 # PS_EB_NODES_VAL=1: start_gpu() probes source=0 in bd_comm which is the
@@ -36,7 +39,9 @@ PYTHON="/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python3"
 PS_EB_NODES_VAL=1
 N_GPUS_PER_NODE=2
 
-source "${REPO_ROOT}/setup_env.sh" 2>/dev/null || true
+# Fail on setup errors; select Python only after environment activation.
+source "${REPO_ROOT}/setup_env_ana.sh"
+PYTHON="$(command -v python3)"
 
 # Force unbuffered Python stdout so output appears in the log file immediately
 # rather than being held in Python's 8 KB pipe buffer until the run ends.

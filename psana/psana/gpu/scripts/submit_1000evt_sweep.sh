@@ -20,17 +20,24 @@
 #
 # Usage (from ~/lcls2):
 #   sbatch psana/psana/gpu/scripts/submit_1000evt_sweep.sh
+#   PSANA_REPO_ROOT=/path/to/lcls2 sbatch /path/to/lcls2/psana/psana/gpu/scripts/submit_1000evt_sweep.sh
 #   tail -f psana_gpu_sweep_1000evt_<JOBID>.out
 # =============================================================================
 
-REPO_ROOT="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
+set -e
+
+# Slurm runs a temporary copy; submit from the checkout root or set
+# PSANA_REPO_ROOT explicitly when submitting from another directory.
+REPO_ROOT="${PSANA_REPO_ROOT:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}}"
+REPO_ROOT="$(cd "${REPO_ROOT}" && pwd)"
 BENCHMARK="${REPO_ROOT}/psana/psana/gpu/gpu_mpi_perf_compare.py"
 
 PS_EB_NODES_VAL=1
 N_GPUS_PER_NODE=2
 
-source "${REPO_ROOT}/setup_env.sh" 2>/dev/null || true
-PYTHON="$(which python3)"
+# Fail on setup errors; select Python only after environment activation.
+source "${REPO_ROOT}/setup_env_ana.sh"
+PYTHON="$(command -v python3)"
 
 export PYTHONUNBUFFERED=1 PS_EB_NODES=${PS_EB_NODES_VAL} PS_SRV_NODES=0
 export SLURM_GPUS_ON_NODE=${N_GPUS_PER_NODE} OMPI_MCA_btl='^smcuda'
