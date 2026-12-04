@@ -286,6 +286,7 @@ void Jungfrau::_connectionInfo(PyObject*)
 
         // clear out any old serial numbers from previous calls
         m_serNos.clear();
+        m_modIds.clear();
         // Clearout the old data in delimited string.
         m_para->serNo = std::string("");
 
