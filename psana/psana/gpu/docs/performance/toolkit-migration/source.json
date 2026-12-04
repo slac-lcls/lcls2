@@ -1,0 +1,447 @@
+{
+  "source_commit": "2dea3b922c5163f7cb4b59f5d6fb9c1ed1fc6f13",
+  "target_base": "546764e0338225d026faa29627297a4a390d3396",
+  "files": [
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/README.md",
+      "source_blob": "34df9a75f1f3ffab71d71a7a1925bde4875ff74a",
+      "source_sha256": "fe1e141ace8298e0a8554ad7a704e212529f34b2c6a6c55568d668adbc998924",
+      "mode": "100644",
+      "imported_sha256": "4082ce95b8e11aaaff132c99659cda6cb85d23bc30cb2aee721cb8978bd6f115",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/component-regression.md",
+      "source_blob": "5c55f750a5db2da90c596ee8c38e8df1259be17d",
+      "source_sha256": "e3fe641577d57ecbe7b1b6d3b2501fa96c336b4e674a353b31c64d55afdd7373",
+      "mode": "100644",
+      "imported_sha256": "e3fe641577d57ecbe7b1b6d3b2501fa96c336b4e674a353b31c64d55afdd7373",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/merge-master-handoff.md",
+      "source_blob": "86036ab65e53daef94e7beb69c60f7b5b1e8f4fa",
+      "source_sha256": "6d55e7e931a5ce32ee00c9aecc5bd15a58bbc24f5668045d8fa726f506648751",
+      "mode": "100644",
+      "imported_sha256": "6d55e7e931a5ce32ee00c9aecc5bd15a58bbc24f5668045d8fa726f506648751",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/performance-repository.md",
+      "source_blob": "fe8231264042ca1f54a170181dcaa4b5d0d5d285",
+      "source_sha256": "8c4654b2de7cd72316498bbed445631c04ec925a94c4cea2fb4b2501e52f0d08",
+      "mode": "100644",
+      "imported_sha256": "79ddf5d09757bbc21988545f03d48364f7d14f37215e1c6f8c7031bcc187268e",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/pr-performance-handoff.md",
+      "source_blob": "0a2d47cb4c3f616a03b24fb016770cd4c73c5c40",
+      "source_sha256": "141b33a924844a4012328d9b852ceabdd2264f9c7b76281cc527eb15e29a6f95",
+      "mode": "100644",
+      "imported_sha256": "f0e8ca6c1de699eb2bf124f0a0e356cb54fcae8fc2ce0b1d3a3563f44145b4fd",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/docs/performance/templates/pr-regression.md",
+      "source_blob": "cfb9da7bb9a5fe30bccfcd5a110d91ea22b958e3",
+      "source_sha256": "52f95d60e981c358e36c76913d9cc525e410902731e0e4bd69c19af70ac535e3",
+      "mode": "100644",
+      "imported_sha256": "08bc342d303117b6576451feff3211193e4a94f5e81531e370ae1f79a1bb11dc",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/ACCOUNTING.md",
+      "source_blob": "09dd009238d30dec0a378fd0eba091d45a38cd83",
+      "source_sha256": "2e11e63737ddfac7fcd39a9aa7f3c7d2f1643f0b3af9c8b9339bc788871a232f",
+      "mode": "100644",
+      "imported_sha256": "0a67c17b04c5260f955e83087817294ab03f07cbc2bf0ed7550154213e763a8d",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/CLEANUP.md",
+      "source_blob": "afc65b7d3441e84ddc2fd5bd0b3267aad7675b16",
+      "source_sha256": "4929266f6ae012a88a53aa8ab9c0bd7b32bdba8b362304d00d8a500a7451dc97",
+      "mode": "100644",
+      "imported_sha256": "4929266f6ae012a88a53aa8ab9c0bd7b32bdba8b362304d00d8a500a7451dc97",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/NATIVE.md",
+      "source_blob": "6eb107192e13dfd9f7e1d01172b431ac5dc37177",
+      "source_sha256": "8b336ad8bf321cb10eeb3ea8edd8ff54a0cc4a3b7309c66dd73bd45243139f0d",
+      "mode": "100644",
+      "imported_sha256": "26f00bc63b5e48a347348c4149b71c6b6765da840747da9ae69e90b0f3d4ad26",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/OVERHEAD.md",
+      "source_blob": "c18a6fc697cf989f864e0fda90c10eb554dce3b1",
+      "source_sha256": "ac7208d7271fd24427a3d0200039a53a42393dda8f2f2c9b120392cc8e66fd76",
+      "mode": "100644",
+      "imported_sha256": "551496c2fa25a2c60e6a05a084556e7738c53514a208928eae015793277724a2",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/PREPARE.md",
+      "source_blob": "496eccb4097eba7b199dcf2d2846b9fb3f0bdaf1",
+      "source_sha256": "6f28a3777accf53a2a5e540100b3d3ed5de14d2a532f37e0aed2d5a4a9ea775e",
+      "mode": "100644",
+      "imported_sha256": "6f28a3777accf53a2a5e540100b3d3ed5de14d2a532f37e0aed2d5a4a9ea775e",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "source_blob": "dca60156b257f7209c9f295963040fa99615045e",
+      "source_sha256": "64330aa30a0c386acf8c1e79801235cffcc359d924f8782aaf0883d08a05cc0a",
+      "mode": "100644",
+      "imported_sha256": "1bcfba0821e6da327831ef0dc267069fa07b1be972ecb2b3baa1ac71f70c6579",
+      "modified_after_extraction": true
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/RUNTIME.md",
+      "source_blob": "05f7e28fcabdf3bc4a6a28340d52188f03b7b64a",
+      "source_sha256": "cb11817f393fbe5d2011203199441e9f58e61c4bc1f7656995fd28be27184822",
+      "mode": "100644",
+      "imported_sha256": "cb11817f393fbe5d2011203199441e9f58e61c4bc1f7656995fd28be27184822",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/SDF.md",
+      "source_blob": "ac645017d11f3504bf8960f5c3cdcd4c8d2b7d7d",
+      "source_sha256": "f1d3e22ffb8a7eadff482b1f463df524d3ff5ae74c80b3e6bad830944a761740",
+      "mode": "100644",
+      "imported_sha256": "f1d3e22ffb8a7eadff482b1f463df524d3ff5ae74c80b3e6bad830944a761740",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/SITE.md",
+      "source_blob": "d1e4deffb14f43b2a1f1cc1a54f6ab49fa8a3b49",
+      "source_sha256": "9186cf7e16bf0d99ff1088ddb276a0a582805c596fd32bed6b3a3e0c4c89b036",
+      "mode": "100644",
+      "imported_sha256": "9186cf7e16bf0d99ff1088ddb276a0a582805c596fd32bed6b3a3e0c4c89b036",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/SMOKE.md",
+      "source_blob": "4f301b0664e17109928b1b8a1c211016c1ee8619",
+      "source_sha256": "e1099941f9c14f59e29284b59b19906fc51cd6cc1b6b52cf3a10d40b821231fa",
+      "mode": "100644",
+      "imported_sha256": "e1099941f9c14f59e29284b59b19906fc51cd6cc1b6b52cf3a10d40b821231fa",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/accounting_probe.py",
+      "source_blob": "32c2eff9d4986af0027c58d33593fa61999d6cf2",
+      "source_sha256": "f410d073ce2e7ac9ba391fccdbe2d2852cf6e47a31e49ec0e894a7d9b942d338",
+      "mode": "100644",
+      "imported_sha256": "f410d073ce2e7ac9ba391fccdbe2d2852cf6e47a31e49ec0e894a7d9b942d338",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/campaign.py",
+      "source_blob": "bcfd51dd44730fffd9ddbaa84825b75bee448d38",
+      "source_sha256": "6e58af572a83867b766d2c7557e993bb251833f009b3b625b17f6a30f0170c1e",
+      "mode": "100644",
+      "imported_sha256": "6e58af572a83867b766d2c7557e993bb251833f009b3b625b17f6a30f0170c1e",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/cleanup_worker.py",
+      "source_blob": "b422265358c90675ca1b1c66c4c0adeee8b3163a",
+      "source_sha256": "d9318fc2728035ef6b150dbd56adace482c48347de4ea03cff04cf0c9b6b4d4d",
+      "mode": "100644",
+      "imported_sha256": "d9318fc2728035ef6b150dbd56adace482c48347de4ea03cff04cf0c9b6b4d4d",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/native_contract.py",
+      "source_blob": "921d7a12ae96c03789fde4b0bbee227015d6d1c8",
+      "source_sha256": "9c47a5848489781af0396aae6255e713f9838474257693562753d5b1ef963ac8",
+      "mode": "100644",
+      "imported_sha256": "9c47a5848489781af0396aae6255e713f9838474257693562753d5b1ef963ac8",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/native_worker.py",
+      "source_blob": "7b1fce49b9267db556099e917f0b39fa335b2771",
+      "source_sha256": "ac7cac94c9a2a9812e1aba6b24748e40229043ab2f70cfa5eb06dce13d33f241",
+      "mode": "100644",
+      "imported_sha256": "ac7cac94c9a2a9812e1aba6b24748e40229043ab2f70cfa5eb06dce13d33f241",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/overhead.py",
+      "source_blob": "eafca9cfc845f955a398b497c3ec11442a2906c6",
+      "source_sha256": "c03931a37211b17826dcddef2882e5255cab9d4bbfb628248088126edd98624c",
+      "mode": "100644",
+      "imported_sha256": "c03931a37211b17826dcddef2882e5255cab9d4bbfb628248088126edd98624c",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/perlmutter_adapter.py",
+      "source_blob": "2cbddcf4b26d27fe7a3943172dfc6070169cd9dd",
+      "source_sha256": "8ad2e73a228ee63ecb1ac8aa9b34cfbd47af8327e2aea2bb17e10a9ce22e41d5",
+      "mode": "100644",
+      "imported_sha256": "8ad2e73a228ee63ecb1ac8aa9b34cfbd47af8327e2aea2bb17e10a9ce22e41d5",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/prepare_inputs.py",
+      "source_blob": "cc5ed8b7667b36b25551c1e644afa08657c1f672",
+      "source_sha256": "cc77e818a405eb8aa1ab98d693cea1263f4d25bf43ec6be9c7952c670fc56aa8",
+      "mode": "100644",
+      "imported_sha256": "cc77e818a405eb8aa1ab98d693cea1263f4d25bf43ec6be9c7952c670fc56aa8",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/prepare_runtime.py",
+      "source_blob": "f679bb75a5e718cd3148c6b27aa9394194f0e477",
+      "source_sha256": "31b468ba03edc2c93504c8666448610697daf7e1a3606c86b0fbe1abfe5a4872",
+      "mode": "100644",
+      "imported_sha256": "31b468ba03edc2c93504c8666448610697daf7e1a3606c86b0fbe1abfe5a4872",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/prepare_site.py",
+      "source_blob": "6f09670f4e258ed4d93a2d8e027aa1feb8cb7a4f",
+      "source_sha256": "21b270d11fa7a5597f1a0536c5b6da04391e26715d7242484e83c03ecb0512c0",
+      "mode": "100644",
+      "imported_sha256": "21b270d11fa7a5597f1a0536c5b6da04391e26715d7242484e83c03ecb0512c0",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/profile.json",
+      "source_blob": "9f4af2f4ad2f4733926fae0538fa2b10eab8416d",
+      "source_sha256": "f6763f103c40c6bb4cc92f167eedfd776e82d3b0009d4d8496ff536eb4880601",
+      "mode": "100644",
+      "imported_sha256": "f6763f103c40c6bb4cc92f167eedfd776e82d3b0009d4d8496ff536eb4880601",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/qualify_cleanup.py",
+      "source_blob": "ec7a16f9ec8e56341c94dabf38c30c68f9faefe4",
+      "source_sha256": "15c67e43e82f5b70616ee49168ad1d82fdba3fad749990e65bff62da5fa9d055",
+      "mode": "100644",
+      "imported_sha256": "15c67e43e82f5b70616ee49168ad1d82fdba3fad749990e65bff62da5fa9d055",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/run_smoke.py",
+      "source_blob": "a2b3570dcf9b44ce0fb1aa3b67bfd6a4e78a4957",
+      "source_sha256": "6d058ed6defacb620758197cb4706cafd6115a755f1b1e4c5f803ca2414eefd8",
+      "mode": "100644",
+      "imported_sha256": "6d058ed6defacb620758197cb4706cafd6115a755f1b1e4c5f803ca2414eefd8",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/sdf_rank.py",
+      "source_blob": "93ad2a9b74f6f51b8d30732ebf51b929826ee0bb",
+      "source_sha256": "14971e4870df54cd44182586f8e60ae31858cbd6a0f5d7112eb16f479c0cfb80",
+      "mode": "100644",
+      "imported_sha256": "14971e4870df54cd44182586f8e60ae31858cbd6a0f5d7112eb16f479c0cfb80",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/select_site.py",
+      "source_blob": "2dce044a04260d42ca0a439e8e7efd2384db60a1",
+      "source_sha256": "a84432b3912bc85235e7a889bb1c1601892d4f0782ea5ce90932e83b8892e5c9",
+      "mode": "100644",
+      "imported_sha256": "a84432b3912bc85235e7a889bb1c1601892d4f0782ea5ce90932e83b8892e5c9",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/site_probe.py",
+      "source_blob": "890c40b0bcf395f95657345c7a19861714c006b0",
+      "source_sha256": "7c9cdb1ad6ca040784d49cff67c459a836d4f530d2b94b2e72a2455b18a03ca2",
+      "mode": "100644",
+      "imported_sha256": "7c9cdb1ad6ca040784d49cff67c459a836d4f530d2b94b2e72a2455b18a03ca2",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_accounting.py",
+      "source_blob": "56adb3fa9d20ffc01fc484129c53d356b015bb10",
+      "source_sha256": "19a3939050ad5974647337c7b5df059643cfe529733d9fc8cd872703be02c32f",
+      "mode": "100644",
+      "imported_sha256": "19a3939050ad5974647337c7b5df059643cfe529733d9fc8cd872703be02c32f",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_campaign.py",
+      "source_blob": "a2381e95bc355d9709ebc6829d896aceb6ba5ab6",
+      "source_sha256": "902b66188daa78eea13a26f5453cca1366f338bd39467ffa1e984aab4160bed9",
+      "mode": "100644",
+      "imported_sha256": "902b66188daa78eea13a26f5453cca1366f338bd39467ffa1e984aab4160bed9",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_native.py",
+      "source_blob": "7fbdacac4b231624d673c2ae20f6c756a4df368b",
+      "source_sha256": "ab0b6346e7842b079eaa7810035acaf57d2b90bca3e09887f0acc760596e9958",
+      "mode": "100644",
+      "imported_sha256": "ab0b6346e7842b079eaa7810035acaf57d2b90bca3e09887f0acc760596e9958",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_overhead.py",
+      "source_blob": "ee9df30fa29e24db8fc7e08d959bc743a28a5f86",
+      "source_sha256": "86b513be70f7f34cb6b2037d6950d83dc57cd5836d4f8b66e63ebe9e08a8c5b8",
+      "mode": "100644",
+      "imported_sha256": "86b513be70f7f34cb6b2037d6950d83dc57cd5836d4f8b66e63ebe9e08a8c5b8",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_overhead_abc.py",
+      "source_blob": "c113fbc40c2bb9ebdd350c9e14de7cd78eba0827",
+      "source_sha256": "e5a6392a6700e2e1114f798cc62441cd7d5046c40b23fc7a9ed248fc02676615",
+      "mode": "100644",
+      "imported_sha256": "e5a6392a6700e2e1114f798cc62441cd7d5046c40b23fc7a9ed248fc02676615",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_prepare_inputs.py",
+      "source_blob": "f6e38433e29901b6c47dd6c5a77412d5442bb53e",
+      "source_sha256": "57e1e38832848f8543250e2926394f6e8e48a4f857534f1a0aeef3e5b358fd21",
+      "mode": "100644",
+      "imported_sha256": "57e1e38832848f8543250e2926394f6e8e48a4f857534f1a0aeef3e5b358fd21",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_prepare_runtime.py",
+      "source_blob": "340bf88315b8650d5b80bba7d858a9c84af72eca",
+      "source_sha256": "903690c7afd6185e508365769a2f8b51761de47ff9e65289e854951219516a1d",
+      "mode": "100644",
+      "imported_sha256": "903690c7afd6185e508365769a2f8b51761de47ff9e65289e854951219516a1d",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_prepare_site.py",
+      "source_blob": "f52f67f3555c3fd7c5447f2a8fe7d07ab0b327b4",
+      "source_sha256": "81034fe063341139c59f2b1556e504e0caab029b43690f66c48d9ed412de3134",
+      "mode": "100644",
+      "imported_sha256": "81034fe063341139c59f2b1556e504e0caab029b43690f66c48d9ed412de3134",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_qualify_cleanup.py",
+      "source_blob": "6586b30abd49f5ed113ea9b6b0581835fc96dcf4",
+      "source_sha256": "1ce6b47ec2668962515782b064f501efef3390123562ea3ec8a1443a2774170f",
+      "mode": "100644",
+      "imported_sha256": "1ce6b47ec2668962515782b064f501efef3390123562ea3ec8a1443a2774170f",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_run_smoke.py",
+      "source_blob": "818467c5704f2a55356c99817a16f2a56d059006",
+      "source_sha256": "e8ba8d55fe88cd86cc956eebfc7e16e13119712dca9931385fe22618f5f18e58",
+      "mode": "100644",
+      "imported_sha256": "e8ba8d55fe88cd86cc956eebfc7e16e13119712dca9931385fe22618f5f18e58",
+      "modified_after_extraction": false
+    },
+    {
+      "path": "psana/psana/gpu/scripts/performance/regression/test_sdf.py",
+      "source_blob": "69eddcc05af6eaff41dbdc86adb82531677044ca",
+      "source_sha256": "0ab3c9d74681cab67b921d6fe9d222fd9e742f30ec2709fa13021a067e93e4ff",
+      "mode": "100644",
+      "imported_sha256": "0ab3c9d74681cab67b921d6fe9d222fd9e742f30ec2709fa13021a067e93e4ff",
+      "modified_after_extraction": false
+    }
+  ],
+  "excluded_legacy_template": "psana/psana/gpu/docs/performance/templates/manifest.json",
+  "historical_link_redirects": [
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/README.md",
+      "old": "../datasets.md",
+      "archive_path": "psana/psana/gpu/docs/performance/datasets.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-performance-handoff.md",
+      "old": "../../../notes/pr_regression_abc_20261119/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_abc_20261119/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-performance-handoff.md",
+      "old": "../../../notes/pr_regression_overhead_20261118/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_overhead_20261118/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-regression.md",
+      "old": "../../../notes/pr_regression_template_20261116/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_template_20261116/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-regression.md",
+      "old": "../datasets.md",
+      "archive_path": "psana/psana/gpu/docs/performance/datasets.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-regression.md",
+      "old": "../../../notes/pr_regression_inputs_20261117/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_inputs_20261117/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/pr-regression.md",
+      "old": "../../../notes/pr_regression_runtimes_20261117/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_runtimes_20261117/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/ACCOUNTING.md",
+      "old": "../../../notes/pr_regression_accounting_20261118/response-01.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_accounting_20261118/response-01.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/NATIVE.md",
+      "old": "../../../notes/pr_regression_site_20261117/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_site_20261117/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/OVERHEAD.md",
+      "old": "../../../notes/pr_regression_overhead_20261118/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_overhead_20261118/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/OVERHEAD.md",
+      "old": "../../../notes/pr_regression_abc_20261119/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_abc_20261119/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/OVERHEAD.md",
+      "old": "../../../notes/pr_regression_abc_20261119/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_abc_20261119/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "old": "../../../notes/pr_regression_template_20261116/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_template_20261116/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "old": "../../../notes/pr_regression_cleanup_20261118/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_cleanup_20261118/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "old": "../../../notes/pr_regression_accounting_20261118/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_accounting_20261118/README.md"
+    },
+    {
+      "file": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "old": "../../../notes/pr_regression_abc_20261119/README.md",
+      "archive_path": "psana/psana/gpu/notes/pr_regression_abc_20261119/README.md"
+    }
+  ],
+  "replaced_legacy_links": [
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/README.md",
+      "old": "manifest.json",
+      "archive_path": "psana/psana/gpu/docs/performance/templates/manifest.json",
+      "disposition": "Removed with legacy record instructions; replaced by psana-performance record-format link."
+    },
+    {
+      "file": "psana/psana/gpu/docs/performance/templates/README.md",
+      "old": "../FORMAT.md",
+      "archive_path": "psana/psana/gpu/docs/performance/FORMAT.md",
+      "disposition": "Removed with legacy record instructions; replaced by psana-performance record-format link."
+    }
+  ]
+}

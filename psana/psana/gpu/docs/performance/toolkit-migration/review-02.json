@@ -1,0 +1,26 @@
+{
+  "reviewed_commit": "2c77abd35378314b5c181ee3441225045860018e",
+  "verdict": "pass",
+  "summary": "All three round-1 documentation findings are fixed, and I found no regressions or new findings. TM-R1-01: regression/README.md:104-110 now says the shared adapter implements Perlmutter/Cray MPICH and SDF/Open MPI dispatch. It keeps the pending native workload qualification and the remaining SDF hardware qualification, and points to the handoff. This matches NATIVE.md:1-6 and pr-performance-handoff.md:87-90 and :165-170. The placement wording at README.md:118-119 now refers to the selected site. TM-R1-02: toolkit-migration.md:59-63 separates the documented Python 3.9+ target from validation done only on Python 3.11. That is consistent with regression/README.md:43, NATIVE.md:178, RUNTIME.md:12 and SDF.md:37. TM-R1-03: each of the 43 entries in source.json now has imported_sha256 and modified_after_extraction. Unmodified entries have imported_sha256 equal to source_sha256, and modified entries have different values. All 26 Python files and profile.json are recorded as unmodified, with matching hashes. historical_link_redirects now has exactly 16 entries. The manifest.json and ../FORMAT.md links are moved to a separate replaced_legacy_links list with a disposition, and templates/README.md:10-15 contains the psana-performance record-format link that replaced them. The modified flags are set on the files that actually carry interim-status or redirected-link edits (templates/README, performance-repository, pr-performance-handoff, pr-regression, and regression ACCOUNTING/NATIVE/OVERHEAD/README). The interim workflow, H/A/B pinning, before-merge reconciliation, ban on new records in the lcls2 results branch, and no-retirement/no-auto-merge text are unchanged. The added review-01.json and response-01.md are review evidence only and account for 51 files versus the original 49. The supplied 145-test pass remains applicable because the claimed source hashes are unchanged.",
+  "checks": [
+    "Read review-01.json, response-01.md, toolkit-migration.md, source.json, static-validation.json and validation.json first",
+    "TM-R1-01: checked regression/README.md:104-120 against NATIVE.md:1-18, pr-performance-handoff.md:87-90 and :165-170, and pr-regression.md:223-226; the descriptions agree and the qualification caveats are kept",
+    "TM-R1-02: toolkit-migration.md:59-63 is consistent with the Python 3.9+ statements in regression/README.md:43, NATIVE.md:14 and :178, RUNTIME.md:12 and SDF.md:37; validation.json records python3.11",
+    "TM-R1-03: source.json has 43 entries, each with imported_sha256 and modified_after_extraction; the flag matches the hash comparison in every entry; all 26 .py files and profile.json are unmodified; there are 16 historical redirects plus 2 replaced_legacy_links with a disposition",
+    "Checked that the redirected links appear at the archive URLs in ACCOUNTING.md:84, NATIVE.md:8, OVERHEAD.md:28/150/154, regression/README.md:11/125/130/135, pr-regression.md:41/63/231/238, pr-performance-handoff.md:147/150 and templates/README.md:22",
+    "Regression directory inventory: 10 Markdown files, 26 Python files and profile.json; nothing outside the source inventory",
+    "Relative-link spot check: component-regression.md targets under psana/psana/tests/gpu/unit (7 test files plus tests/gpu/README.md), gpu_kvikio_read.py, gpu_input_group.py and ../input_group_bookkeeping.md all exist; template-to-script links and the navigation README links resolve; psexp/transitionid.py exists for test_native.py",
+    "Publication direction: pr-regression.md:152-163, performance-repository.md:49-83, templates/README.md:7-30 and toolkit-migration.md:19-21 send new records only to psana-performance and forbid the lcls2 results catalog",
+    "Interim workflow (toolkit-migration.md:9-25), reconciliation before merge (:29-33) and no retirement, freeze or auto-merge (:35-38) are unchanged from round 1",
+    "File count: 49 original additions plus review-01.json and response-01.md (review evidence only) = 51",
+    "Supplied validation: 145 tests OK, exit 0, MUNGE note recorded; no runtime or test hashes changed, so not rerunning it is justified by the source.json identity claims"
+  ],
+  "limitations": [
+    "Review was file-reading only. I did not recompute the SHA256 or blob hashes, diff against base 546764e0 or source 2dea3b92, or run tests. Byte identity, the 77-link count and the 145-test result rely on supplied evidence.",
+    "I could not confirm that the source_sha256 values match the actual files at 2dea3b92, or that the imported_sha256 values match the committed files.",
+    "I did not fetch the pinned psana-performance archive URLs or the main-branch docs/record-format.md, so external link targets are not verified by me.",
+    "I spot-checked relative links and did not exhaustively enumerate all 77.",
+    "Native, SDF and Perlmutter qualification and runtime logic are out of scope, and I did not inspect them beyond path and import conventions."
+  ],
+  "findings": []
+}

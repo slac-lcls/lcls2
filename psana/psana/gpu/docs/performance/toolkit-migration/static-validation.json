@@ -1,0 +1,36 @@
+{
+  "local_links_checked": 77,
+  "missing_links": [],
+  "source_identical_python_files": 26,
+  "changed_runtime_or_profile": [],
+  "external_imports": {
+    "psana/psana/gpu/scripts/performance/regression/accounting_probe.py": [
+      "mpi4py",
+      "psana"
+    ],
+    "psana/psana/gpu/scripts/performance/regression/native_contract.py": [
+      "psana"
+    ],
+    "psana/psana/gpu/scripts/performance/regression/native_worker.py": [
+      "cupy",
+      "kvikio",
+      "mpi4py",
+      "psana"
+    ],
+    "psana/psana/gpu/scripts/performance/regression/prepare_inputs.py": [
+      "numpy",
+      "psana"
+    ],
+    "psana/psana/gpu/scripts/performance/regression/prepare_runtime.py": [
+      "cupy",
+      "kvikio",
+      "mpi4py",
+      "psana"
+    ],
+    "psana/psana/gpu/scripts/performance/regression/site_probe.py": [
+      "cupy",
+      "mpi4py",
+      "psana"
+    ]
+  }
+}

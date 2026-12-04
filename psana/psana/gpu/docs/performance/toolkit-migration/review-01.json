@@ -1,0 +1,53 @@
+{
+  "reviewed_commit": "59d14e684a75a5bb64bb8e87cabbb20d43cfa1ce",
+  "verdict": "pass",
+  "summary": "The selective extraction matches the agreed scope. All 49 additions are present: 43 entries in source.json (6 templates, 10 regression Markdown files, 26 Python files and profile.json), plus toolkit-migration.md, 3 evidence JSON files and 2 navigation READMEs. The interim workflow (toolkit-migration.md:9-25) lets campaigns start now from results commit 2dea3b92 or a reviewed successor. It pins H separately from A and B, keeps H frozen for the whole campaign, and sends new records only to psana-performance. The before-merge reconciliation step (toolkit-migration.md:29-33) is explicit, and nothing triggers retirement or an automatic merge. templates/README.md:7-16 excludes the legacy manifest, routes schema ownership to psana-performance and limits new records to paired regression. No maintained document directs publication to the lcls2 results branch or catalog. Historical notes are reached only through SHA-pinned archive URLs. Every relative link I inspected resolves. Runtime paths stay inside the toolkit directory; the one exception is test_native.py:22 (parents[4]/psexp/transitionid.py), which resolves to the existing psana/psana/psexp/transitionid.py. External imports match static-validation.json. The supplied evidence records 145 tests passing (exit 0). I found three low-severity, non-blocking documentation inconsistencies.",
+  "checks": [
+    "Read toolkit-migration.md, source.json, static-validation.json and validation.json first",
+    "Counted the additions: 43 source.json entries + toolkit-migration.md + 3 evidence JSON files + docs/performance/README.md + scripts/README.md = 49; the regression directory has no files outside the inventory",
+    "Interim workflow does not block campaigns: they start from 2dea3b92 or a reviewed successor; H is pinned separately from A/B and frozen for the campaign",
+    "Before-merge reconciliation of concurrent results-branch toolkit changes is explicit; there is no deletion, branch freeze or automatic merge",
+    "templates/README.md excludes the legacy manifest.json, points to psana-performance docs/record-format.md and limits new records to paired regression",
+    "Searched all docs for lcls2 results publication paths (campaigns/, catalog, FORMAT.md, datasets.md): only prohibitions or psana-performance targets",
+    "Relative links resolve: component-regression.md to tests/gpu/unit/*.py, gpu_kvikio_read.py and gpu_input_group.py; template links to ../../../scripts/performance/regression/*.md; scripts/README.md to ../docs/performance/*",
+    "Python path audit: sibling with_name/parent lookups only; test_native.py:22 parents[4]/psexp/transitionid.py exists",
+    "Frozen-artifact identity checks are retained (campaign.py:157, perlmutter_adapter.py:300-302, native_worker.py:210-212, sdf_rank.py:39)",
+    "Qualification-default and SDF/native/observer limitation text remains in pr-performance-handoff.md:145-171",
+    "Supplied unittest evidence: 145 tests, exit 0, MUNGE note recorded honestly"
+  ],
+  "limitations": [
+    "File-reading only: I could not recompute SHA256/blob identity against 2dea3b92, could not diff against base 546764e0, and did not run tests. Byte-identity and test results rely on the supplied evidence.",
+    "I could not confirm that scripts/README.md and docs/performance/README.md were absent from base 546764e0 (the claim that no existing file was modified).",
+    "I could not fetch the pinned psana-performance archive URLs (9eb15c8d...) or its record-format.md, so the external links are unverified by me.",
+    "I did not inspect the internal logic of the native/SDF scripts beyond path and import conventions; native qualification is out of scope."
+  ],
+  "findings": [
+    {
+      "id": "TM-R1-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/performance/regression/README.md",
+      "line": 104,
+      "evidence": "Lines 104-108 call it a 'Perlmutter native raw adapter' and say 'SDF is not yet supported by this adapter'. NATIVE.md:1-6 (title 'Perlmutter and SDF'), NATIVE.md:81, SDF.md and pr-regression.md:225-226 all say the shared adapter dispatches SDF/Open MPI. The stale text is probably inherited from the source, but this README becomes the maintained entry point.",
+      "requested_change": "Fix this in a follow-up, or in this PR if the authors want: say the shared adapter supports Perlmutter and SDF, with SDF entry points not yet hardware-qualified. Record the change as a deliberate post-source edit."
+    },
+    {
+      "id": "TM-R1-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/toolkit-migration.md",
+      "line": 58,
+      "evidence": "The migration doc requires Python 3.11+ for the test command. regression/README.md:43, NATIVE.md:178 and RUNTIME.md:12 say Python 3.9+. Validation was run with python3.11.",
+      "requested_change": "Reconcile the stated minimum Python version. Either say tests were validated on 3.11 while the toolkit targets 3.9+, or update the toolkit docs."
+    },
+    {
+      "id": "TM-R1-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/docs/performance/toolkit-migration/source.json",
+      "line": 265,
+      "evidence": "historical_link_redirects lists templates/README.md 'manifest.json' and '../FORMAT.md' as redirected to archive paths. The committed templates/README.md has no such links; they were replaced by the psana-performance record-format.md link. source.json also records only source hashes. It does not identify which docs were edited after extraction (e.g. the interim-status text in pr-performance-handoff.md:68-72, performance-repository.md:11-15 and templates/README.md:28-30). That makes the before-merge reconciliation harder.",
+      "requested_change": "Optionally mark the manifest.json and FORMAT.md entries as removed or replaced rather than redirected. Add target hashes or a 'modified_after_extraction' flag for the Markdown files so later reconciliation can tell deliberate edits from source drift."
+    }
+  ]
+}
