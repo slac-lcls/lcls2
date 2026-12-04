@@ -34,6 +34,17 @@ from threading import RLock
 _failed_upload_budgets = set()
 
 
+class _Quarantined(tuple):
+    """``(stream, arrays, sources)``, plus bytes to release once joined.
+
+    A tuple subclass rather than a wider tuple because the memory report
+    unpacks these entries as three fields (``gpu_events.memory_stats``); an
+    extra position would break it.
+    """
+
+    release = 0
+
+
 def _locked(method):
     @wraps(method)
     def locked(self, *args, **kwargs):
@@ -190,15 +201,51 @@ class _GpuBudget:
     @_locked
     def quarantine_upload(self, stream, arrays, sources):
         """Retain unproven upload work even if setup loses its budget owner."""
-        self._failed_allocations.append((stream, tuple(arrays), tuple(sources)))
+        self._failed_allocations.append(_Quarantined((stream, tuple(arrays),
+                                                      tuple(sources))))
+        _failed_upload_budgets.add(self)
+
+    @_locked
+    def quarantine_state(self, stream, owners, release=0):
+        """Retain task-state owners whose stream completion was not established.
+
+        The upload case above loses its budget owner; this one loses its
+        owner entirely. ``TaskWorkers.build()`` holds each instance and its
+        context in local lists until it returns, so a setup failure whose
+        cleanup join also fails had nothing but the exception traceback
+        keeping the state alive: once the caller dropped that, CuPy freed
+        device memory that queued work may still be reading, while the
+        budget went on charging for it. Keeping the charge is not keeping
+        the allocation.
+
+        Same list and the same drain as a failed upload -- the stream must
+        complete before the owners may go -- so no extra teardown step.
+
+        ``release`` is this stream's share of the task's state reservation.
+        Unlike an upload, whose arrays each carry their own charge and give it
+        back when freed, task state is charged once as a reservation that only
+        ``TaskWorkers`` returns -- and a build that raised never produced one.
+        So the drain gives the share back, otherwise a quarantine that later
+        joined cleanly still cost the budget those bytes for the whole run.
+        """
+        entry = _Quarantined((stream, (), tuple(owners)))
+        entry.release = int(release)
+        self._failed_allocations.append(entry)
         _failed_upload_budgets.add(self)
 
     @_locked
     def drain_failed_allocations(self):
         """Retry setup uploads whose stream completion was not established."""
         while self._failed_allocations:
-            self._failed_allocations[0][0].synchronize()
+            entry = self._failed_allocations[0]
+            # Before the del, so a sync that raises leaves the entry -- and
+            # its charge -- in quarantine for the next attempt.
+            entry[0].synchronize()
             del self._failed_allocations[0]
+            # Only now is the stream proven idle, so only now may the bytes
+            # its owners held go back to the budget.
+            if getattr(entry, 'release', 0):
+                self.release(entry.release)
         _failed_upload_budgets.discard(self)
 
     @_locked

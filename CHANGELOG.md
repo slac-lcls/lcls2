@@ -7,6 +7,14 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Added
 
+- Stateful GPU tasks: `GpuTask(factory=...)` builds one `GpuTaskWorker` per
+  CUDA execution stream with run-owned, budget-reserved state (`ctx.state`),
+  `begin_step`/`end_step` hooks placed per stream at scope change, and keyed
+  export through `ctx.emit` to a per-BD reducer and user sink. Phase 1 of the
+  design in [#270](https://github.com/slac-lcls/lcls2/pull/270): step scans
+  only ([#344](https://github.com/slac-lcls/lcls2/pull/344)). Example:
+  `psana/psana/gpu/examples/step_cube.py`.
+
 - Added `psdaq/AGENTS.md` and rules in `psdaq/docs/` for AI assistants editing the GPU DRP or reading DAQ measurements. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added sm_120 (RTX PRO 6000 Blackwell) to the CUDA architectures built. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added the GPU DRP metrics `DRP_tigSleeps` and `DRP_colBlocks`, counting when the trigger-input receiver sleeps and when the Collector blocks. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
