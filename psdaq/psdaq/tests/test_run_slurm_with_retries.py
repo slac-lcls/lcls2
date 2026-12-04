@@ -4,7 +4,7 @@ import shutil
 import logging
 import pytest
 
-from psdaq.slurm.utils import run_slurm, run_slurm_with_retries
+from psalg.slurm.utils import run_slurm, run_slurm_with_retries
 
 logger = logging.getLogger(__name__)
 
