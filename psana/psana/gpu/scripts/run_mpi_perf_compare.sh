@@ -21,15 +21,16 @@
 #   GPU path: 2 BD ranks run CUDA calibration (1 GPU each)
 #
 # For 2 nodes × 2 GPUs (6 BD ranks, 8 total ranks):
-#   N_NODES=2 N_GPUS_PER_NODE=2 sh run_mpi_perf_compare.sh
+#   N_NODES=2 N_GPUS_PER_NODE=2 bash run_mpi_perf_compare.sh
 #
 # Usage (from ~/lcls2 on a login node):
-#   sh psana/psana/gpu/scripts/run_mpi_perf_compare.sh
-#   sh psana/psana/gpu/scripts/run_mpi_perf_compare.sh --n-events 100
-#   sh psana/psana/gpu/scripts/run_mpi_perf_compare.sh --scaling
-#   sh psana/psana/gpu/scripts/run_mpi_perf_compare.sh --skip-cpu
+#   bash psana/psana/gpu/scripts/run_mpi_perf_compare.sh
+#   bash psana/psana/gpu/scripts/run_mpi_perf_compare.sh --n-events 100
+#   bash psana/psana/gpu/scripts/run_mpi_perf_compare.sh --scaling
+#   bash psana/psana/gpu/scripts/run_mpi_perf_compare.sh --skip-cpu
 #
 # Environment variables:
+#   PSANA_REPO_ROOT   Checkout to use (default: this script's checkout)
 #   N_NODES           Number of nodes (default 1)
 #   N_GPUS_PER_NODE   A100s per node  (default 2)
 #   N_BD_PER_GPU      BD ranks per GPU (default 1; set >1 to share a GPU)
@@ -39,8 +40,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
-BENCHMARK="${SCRIPT_DIR}/../gpu_mpi_perf_compare.py"
+REPO_ROOT="$(cd "${PSANA_REPO_ROOT:-${SCRIPT_DIR}/../../../..}" && pwd)"
+BENCHMARK="${REPO_ROOT}/psana/psana/gpu/gpu_mpi_perf_compare.py"
 
 # ── Topology ─────────────────────────────────────────────────────────────────
 N_NODES="${N_NODES:-1}"
@@ -53,16 +54,15 @@ N_TASKS_PER_NODE=$(( N_TOTAL / N_NODES ))
 
 PYTHON_ARGS="$*"
 
-# Full path to conda Python — accessible from all nodes without sourcing.
-PYTHON="/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python3"
-
 echo "Topology: ${N_TOTAL} ranks  (smd0=1, eb=${PS_EB_NODES_VAL}, bd=${N_BD}, ${N_BD_PER_GPU}/GPU)"
 echo "Hardware: ${N_NODES} node(s) × ${N_GPUS_PER_NODE} A100(s) × ${N_BD_PER_GPU} BD/GPU = ${N_BD} BD ranks"
 echo "Slurm:    --ntasks=${N_TOTAL} --ntasks-per-node=${N_TASKS_PER_NODE} --mpi=pmix"
 echo ""
 
 # ── Set env vars in calling shell before srun so --export=ALL forwards them ──
-source "${REPO_ROOT}/setup_env.sh" 2>/dev/null || true
+# Fail on setup errors; select Python only after environment activation.
+source "${REPO_ROOT}/setup_env_ana.sh"
+PYTHON="$(command -v python3)"
 
 export PS_EB_NODES="${PS_EB_NODES_VAL}"
 export PS_SRV_NODES=0

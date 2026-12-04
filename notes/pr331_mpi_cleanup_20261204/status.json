@@ -1,0 +1,25 @@
+{
+  "scope": "PR331 distinct-rank MPI cleanup integration",
+  "phase": "review_passed",
+  "implementation_commit": "0f69aa609b84fc7a504357b1d4ccf4afba883ba2",
+  "reviewed_commit": "0f69aa609b84fc7a504357b1d4ccf4afba883ba2",
+  "review_round": 1,
+  "round_limit": 3,
+  "reviewer_verdict": "pass",
+  "checks": {
+    "focused": "288 passed",
+    "full": "1869 passed, 561 skipped, 8 deselected",
+    "byhand": "9 passed"
+  },
+  "unresolved_blocking_findings": [],
+  "deferred_findings": [
+    "MPI331-R1-001",
+    "MPI331-R1-002"
+  ],
+  "standalone_master_pr": 385,
+  "limitations": [
+    "No new GPU hardware run",
+    "PR385 retains seven master baseline test failures",
+    "Overall PR331 landing requirements remain separate"
+  ]
+}

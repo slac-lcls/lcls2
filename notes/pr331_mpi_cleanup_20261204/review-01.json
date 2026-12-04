@@ -1,0 +1,47 @@
+{
+  "reviewed_commit": "0f69aa609b84fc7a504357b1d4ccf4afba883ba2",
+  "verdict": "pass",
+  "summary": "Scoped review of the PR331 distinct-rank MPI cleanup integration (round 1). The Smd0 and EventBuilder cleanup loops now track unchecked peers separately from owed follow-up requests: each EB/BD rank is checked exactly once, a repeat request from a checked peer is consumed without skipping an unchecked peer, owed requests are drained after final-transition sends complete, and exactly one zero-byte terminator is sent per peer. Nonempty EB cleanup replies retain the pack(smd, empty-gpu) envelope accepted by BigDataNode._unpack_batch; empty step history yields an empty repack (verified via PacketFooter semantics), so no spurious owed request is created. Send buffers remain referenced until wait_for completes and request slots are reset before reuse. Peer loops (EB _batch_managers.chunks and BD _batch_envelopes) send exactly one request after every nonempty reply and none after an empty one, so the one-outstanding-request invariant the cleanup relies on holds in real code. Normal batching/routing and the GPU envelope code before cleanup are unchanged. Deterministic tests exercise the real start() methods with a transport enforcing matched request/reply, one outstanding request, no cross-run leftovers, and independent envelope verification; the byhand test uses real MPI with staggered BDs over two runs. Supplied evidence: focused 288 passed, full 1869 passed/561 skipped/8 deselected, byhand 9 passed, negative controls 35 and 54 failures as expected. Two low, non-blocking observations only. This does not certify overall PR331 readiness, GPU hardware behavior, or waive PR385 baseline failures.",
+  "checks": [
+    "Read notes/pr331_mpi_cleanup_20261204/scope.md, validation.md, validation-receipts.json, review-diff.md; receipts internally consistent (full: 1869 passed + 561 skipped = 2430 tests; negative-base 35 = 23 SMD0 + 12 EB; negative-no-envelope 54 EB).",
+    "Confirmed embedded diff matches checkout: node.py Smd0 cleanup (lines 700-750), EB cleanup (lines 1232-1284), CI workflow lines 63-64, CHANGELOG line 33.",
+    "Smd0 cleanup: unchecked_ebs seeded from smd_comm size (covers colocated layouts); repeat request from checked EB consumed from owed_requests via continue without removing an unchecked EB; owed loop drains queue and blocks only while owed remain; one terminator per EB rank 1..smd_size-1.",
+    "Smd0 lifetime: requests list reset after wait_for at line 698; each rank slot gets at most one Isend in cleanup; repack_smds dict holds send buffer until wait_for at line 731.",
+    "EB cleanup: wait_for(self.requests) completes all batching sends before batches dict is dropped; unchecked_bds seeded 1..n_bd_nodes; queued waiting_bds consumed first; repeat request consumed without skipping; nonempty reply wrapped with pack(repacked, bytearray()); owed loop then one terminator per BD.",
+    "Verified via PacketFooter that repack_for_bd(bytearray(), all-empty step views) returns an empty bytearray, so BDs with no missing steps get no cleanup reply and are not marked owed; their pending request is answered by the terminator.",
+    "Verified BigDataNode._unpack_batch accepts a two-packet envelope with empty second packet and that BD _batch_envelopes sends exactly one request after each nonempty reply and Recv-consumes the empty terminator; EB chunks() loop likewise re-requests after nonempty SMD0 reply and drains to terminator in finally.",
+    "Confirmed real smdreader.repack_parallel only_steps path and Smd0 nbytes>0 guard; both footer-only and truly empty cases handled by the bookkeeping.",
+    "Confirmed normal batching, strict round-robin, explicit destination routing, gpubat1 packing, _send_to_dest and step_hist updates are unchanged in this diff.",
+    "Reviewed test_smd0_cleanup.py: real Smd0.start with simulated transport asserting matched replies, single outstanding request, eager/delayed/reverse ordering, each EB checked once, full ordered step delivery, one terminator per EB, no leftovers.",
+    "Reviewed test_eb_cleanup.py: real EventBuilderNode.start, StepHistory, repack_for_bd with real DgramEdit datagrams; independent 2-packet envelope assertion plus _unpack_batch check; two runs on one transport; exact final-transition set per BD without duplicates; any_bd and explicit_bd destinations; 1-4 BDs.",
+    "Reviewed byhand_bd_cleanup.py/run_bd_cleanup.py: mpirun with PS_EB_NODES=1 and 1-4 BDs, staggered BD start, two runs via run=[14,14] (ds_base uses list as given), instance override of run._handle_transition is effective because mpi_ds.py:680 resolves it on the instance at call time; asserts EndStep+EndRun per BD per run and 10 total events.",
+    "Confirmed CI selection adds both focused test files and CHANGELOG entry present."
+  ],
+  "limitations": [
+    "Could not run any tests or builds; all pass/fail counts and negative-control results are coordinator-supplied evidence.",
+    "Could not recompute or verify the XML sha256 values in validation-receipts.json; raw logs are outside this checkout and unavailable to read-only tools.",
+    "GPU hardware execution was not performed by anyone; GPU envelope correctness is verified by code inspection and the deterministic envelope test only.",
+    "Byhand test correctness relies on mpirun and local test data via setup_input_files; verified by reading only.",
+    "Scope excludes issues #379-#383, overall PR331 readiness, and the PR385 calibration baseline failures; none are waived."
+  ],
+  "findings": [
+    {
+      "id": "MPI331-R1-001",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/psexp/node.py",
+      "line": 714,
+      "evidence": "Smd0 cleanup: `owed_requests.remove(eb_rank)` (line 714) and EB cleanup `owed_requests.remove(bd_rank)` (line 1246) and `owed_requests.remove(int(rankreq[0]))` (line 1274) raise a bare KeyError if a peer that is neither unchecked nor owed sends a request. In the Smd0 owed loop (lines 735-742) such a stray rank stays in eb_request_queue and `_await_request()` blocks forever. Example: EB 2 somehow sends two requests before receiving any reply; second one arrives after EB 2 was checked with an empty repack -> KeyError. Only reachable if the one-outstanding-request-per-peer invariant is violated, which the real EB/BD loops do not do, so this is an invalid-state diagnostic, not a correctness defect.",
+      "requested_change": "Optional: replace the bare remove with an explicit check that raises RuntimeError naming the rank and the current unchecked/owed sets, and in the Smd0 owed loop fail fast on a non-owed rank in eb_request_queue instead of blocking. No change required for this round."
+    },
+    {
+      "id": "MPI331-R1-002",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/tests/test_smd0_cleanup.py",
+      "line": 86,
+      "evidence": "The `empty_packet=True` branch (lines 86-89) exercises the Smd0 no-send path, but the test itself notes the real repack_parallel always emits a footer, so the real system always takes the owed path on SMD0. Neither deterministic test drives the strict round-robin batching path (dsparms.smd_callback != 0 with >1 BD) before cleanup; the cleanup code is shared, so coverage is adequate for this scope.",
+      "requested_change": "No change required. Optional follow-up: add a strict-RR parametrization to test_eb_cleanup if the smd_callback path is touched later."
+    }
+  ]
+}
