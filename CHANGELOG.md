@@ -40,6 +40,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 ### Fixed
 
 - Fixed control in common readout group mode (`-c`) to always select the hidden timing DRP in the platform's readout group, and to refuse alloc without it, so a missed rollcall can no longer leave it deselected with no way to re-select it in the GUI. @chrisvam [#371](https://github.com/slac-lcls/lcls2/pull/371)
+- Fixed shared-memory DataSources (e.g. AMI) logging spurious `Unrecognized kwarg=supervisor` / `supervisor_ip_addr` warnings; these kwargs are valid and used by `ShmemDataSource`. @chrisvam [#342](https://github.com/slac-lcls/lcls2/pull/342)
 - Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed the CPU DRP posting a zeroed TEB batch ("Pulse ID did not advance") when stopped from Running, and three GPU DRP teardown faults: a null Reader on reset before Configure, a SEGV in `cuFileDriverClose()`, and a failing ioctl with the simulator. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
@@ -65,3 +66,4 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed a CPU DRP occasionally leaving an event out of every batch at high rate, so it was never processed or freed and the TEB later aborted with "missing src" and "Pulse ID did not advance". New metrics `drp_num_batch_gaps` and `drp_num_collector_skips` count batch gaps and skipped events, and an inadequate MEMLOCK limit is now a warning rather than fatal. @rclaus2 [#329](https://github.com/slac-lcls/lcls2/pull/329)
 - Fixed argument passing in Jungfrau geometry routines which throw hard errors after the move to NumPy v2.
 - Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
+- Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
