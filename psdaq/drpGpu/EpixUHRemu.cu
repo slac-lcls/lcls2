@@ -201,7 +201,7 @@ uint16_t _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
   auto const nElem = payloadCnt > rawCnt ? rawCnt : payloadCnt;
   for (auto i = tid; i < rawCnt; i += stride)
     dst[i] = i < nElem ? src[i] : 0;
-  return nElem < rawCnt ? damageBit(XtcData::Damage::MissingData) : 0;
+  return nElem < EpixUHRemu::NPixels ? damageBit(XtcData::Damage::MissingData) : 0;  // rawCnt may be padded
 }
 
 // CALIB mode: raw instead of calibrated, so nothing writes the calibrated buffer.

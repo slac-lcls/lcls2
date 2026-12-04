@@ -185,7 +185,7 @@ uint16_t _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
   auto const nElem  = cnt > rawCnt ? rawCnt : cnt;
   for (auto i = tid; i < rawCnt; i += stride)
     dst[i] = i < nElem ? src[i] : 0;
-  return nElem < rawCnt ? damageBit(XtcData::Damage::MissingData) : 0;
+  return nElem < EpixUHR3x2::NPixels ? damageBit(XtcData::Damage::MissingData) : 0;  // rawCnt may be padded
 }
 
 // BEAM with fp16 firmware: the per-element work is a width conversion.  Named for the
