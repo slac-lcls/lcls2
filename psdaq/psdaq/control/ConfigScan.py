@@ -88,7 +88,11 @@ class ConfigScan:
 
                 # wait for step done
                 logging.debug('Waiting for step done...')
-                self.step_done.wait()
+                waited = 0
+                while not self.step_done.wait(60.0):
+                    waited += 60
+                    logging.warning(f'no step done from control after {waited} s '
+                                    f'(still waiting; check the step_group / StepDone PV)')
                 self.step_done.clear()
                 logging.debug('step done.')
 
