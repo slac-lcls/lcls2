@@ -1023,16 +1023,6 @@ uint32_t PGPDrp::_hdrWord(unsigned index, size_t (*slot)(size_t)) const
   return bufs[index * cnt + slot(cnt)];
 }
 
-unsigned PGPDrp::eventStatus(unsigned index) const
-{
-  return _hdrWord(index, eventStatusIndex);
-}
-
-Damage PGPDrp::eventDamage(unsigned index) const
-{
-  return Damage(uint16_t(_hdrWord(index, eventDamageIndex)));
-}
-
 unsigned PGPDrp::rawSlot(unsigned index) const
 {
   // Not prescaling in this mode; else _claimRawSlot wrote it
@@ -1068,6 +1058,8 @@ void PGPDrp::_collector()
   // Run the Collector
   auto trgPrimitive = triggerPrimitive();
   const uint32_t bufferMask = pool.nbuffers() - 1;
+  const auto hdrBufs    = pool.getAs<MemPoolGpu>()->hostWrtBufs();
+  const auto hdrBufsCnt = pool.getAs<MemPoolGpu>()->hostWrtBufsSize() / sizeof(*hdrBufs);
   uint64_t lastPid = 0;
   uint64_t nPidErrors = 0;
   uint64_t l1Count = 0;
@@ -1138,9 +1130,10 @@ void PGPDrp::_collector()
         const void* bufEnd = (char*)dgram + pool.bufferSize();
         m_det.event(*dgram, bufEnd, event, ++l1Count);
         // A payload the Reader could not interpret was never calibrated
-        if (eventStatus(event->buffers[0].index) != EventStatusOk) [[unlikely]]
+        auto const hdr = &hdrBufs[event->buffers[0].index * hdrBufsCnt];
+        if (hdr[eventStatusIndex(hdrBufsCnt)] != EventStatusOk) [[unlikely]]
           dgram->xtc.damage.increase(Damage::Corrupted);
-        dgram->xtc.damage.increase(eventDamage(event->buffers[0].index).bits());
+        dgram->xtc.damage.increase(uint16_t(hdr[eventDamageIndex(hdrBufsCnt)]));
 
         // The TEB's input, carrying the damage; the trigger primitive's data is added below
         auto l3InpDg = new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram);
