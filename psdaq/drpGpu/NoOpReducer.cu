@@ -61,12 +61,10 @@ NoOpReducer::~NoOpReducer()
   for (auto counters : m_counters_d)  chkError(cudaFree(counters));
 }
 
-static __shared__ bool isLastBlockDone;
-
 // GPU kernel for actually performing the data reduction
 // In this case, the calibrated data is just copied to the output buffer
 static __global__
-void _reduce(unsigned* const        __restrict__ state,
+void _reduce(unsigned  const* const __restrict__ state,
              unsigned  const* const __restrict__ index,
              float     const* const __restrict__ calibBuffers,
              size_t    const                     calibBufsCnt,
@@ -74,8 +72,7 @@ void _reduce(unsigned* const        __restrict__ state,
              size_t    const                     dataBufsCnt,
              float     const* const __restrict__ refBuffers,
              unsigned  const                     refBufCnt,
-             NoOpCounters* const    __restrict__ counters,
-             unsigned* const        __restrict__ retCode)
+             NoOpCounters* const    __restrict__ counters)
 {
   if (*state == 1) {
     int tid    = blockIdx.x * blockDim.x + threadIdx.x;
@@ -89,29 +86,26 @@ void _reduce(unsigned* const        __restrict__ state,
         atomicAdd(&counters->errCnt, 1);
       }
       data[i] = calib[i];
-      //atomicAdd(&lOutSz, sizeof(*data)); // @todo: Not working
     }
+  }
+}
 
-    __syncthreads();    // Wait for all threads to complete so that thread 0 can't increment blockCount before they're done
-    if (threadIdx.x == 0) {
-      __threadfence();                                        // Ensure global memory is updated before the following
-      unsigned value = atomicInc(&counters->blockCount, gridDim.x - 1); // Wraps to 0 for the next launch
-      isLastBlockDone = (value == (gridDim.x - 1));           // Thread 0 determines if its block is the last block to be done
-    }
-    if (isLastBlockDone) {
-      if (threadIdx.x == 0) {
-        // Place the size of the reduced data in reserved space just before the data
-        size_t* const __restrict__ extent = &((size_t*)data)[-1];
-        *extent = calibBufsCnt * sizeof(*data);
-        //*extent  = lOutSz;              // @todo: This returns crazy values: why?
-        //lOutSz   = 0;                   // Reset for next time
-        *retCode = counters->errCnt;    // Count of mismatched elements
-        counters->errCnt = 0;           // Reset for next time
-
-        // Advance to the next state
-        *state = 2;
-      }
-    }
+// Runs after _reduce by graph order, so every block's copy and count are done
+static __global__
+void _finish(unsigned  const* const __restrict__ state,
+             unsigned  const* const __restrict__ index,
+             size_t    const                     calibBufsCnt,
+             uint8_t*  const        __restrict__ dataBuffers,
+             size_t    const                     dataBufsCnt,
+             NoOpCounters* const    __restrict__ counters,
+             unsigned* const        __restrict__ retCode)
+{
+  if (*state == 1) {
+    // No raw block: in pass-through PassthruShim runs instead
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, 0, *index);
+    *extent = calibBufsCnt * sizeof(float);
+    *retCode = counters->errCnt;        // Count of mismatched elements
+    counters->errCnt = 0;               // Reset for next time
   }
 }
 
@@ -155,9 +149,16 @@ void NoOpReducer::recordGraph(cudaStream_t       stream,
                                        dataBufsCnt,
                                        m_refBufs_d,
                                        m_refBufCnt,
-                                       counters,
-                                       retCode);
+                                       counters);
   chkError(cudaGetLastError(), "Launch of _reduce kernel failed");
+  _finish<<<1, 1, 0, stream>>>(state_d,
+                               index_d,
+                               calibBufsCnt,
+                               dataBuffers_d,
+                               dataBufsCnt,
+                               counters,
+                               retCode);
+  chkError(cudaGetLastError(), "Launch of _finish kernel failed");
 }
 
 int NoOpReducer::configure(const nlohmann::json& configureMsg,

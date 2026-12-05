@@ -35,10 +35,10 @@ namespace Pds {
                            const XtcData::Xtc& contribution,
                            XtcData::Xtc&       xtc,
                            const void*         bufEnd) = 0;
-      // GPU overload: enqueue a kernel that advances *state from 1 to 2, even when it
-      // produces no TEB input, or TrgInpGen stalls.  Return non-zero on failure.
+      // GPU overload: enqueue kernels that do their work when *state is 1; TrgInpGen
+      // advances it afterwards.  Return non-zero on failure.
       virtual int    event(cudaStream_t           stream,
-                           unsigned* const        state,
+                           unsigned  const* const state,
                            float     const* const calibBuffers,
                            size_t    const        calibBufsCnt,
                            uint32_t* const        outBuffers,
