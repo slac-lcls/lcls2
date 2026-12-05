@@ -71,7 +71,7 @@ public:
                    const EventKernelArgs&) override { /* Not used */ }
 
   // Each event's packets arrive shuffled.  With badPktPeriod, every that many'th event's
-  // last-arrived packet carries the fault, in every module.
+  // last-arrived packet (first-arrived if faultFirst) carries the fault, in every module.
   enum class Fault { PacketNum, Size, FrameNum, Timestamp, Extra, ModuleId };
 
   void generateEvents(unsigned nEvents, unsigned nModules, unsigned badPktPeriod, Fault fault,
@@ -136,6 +136,9 @@ public:
           _addSubFrame(nested, 0, packet.data(), size);
           if (bad && fault == Fault::Extra)  _addSubFrame(nested, 0, packet.data(), size);  // A duplicate
         }
+        // A leading duplicate pushes the last-arrived packet past the PacketNum the GPU reads
+        if (badEvt && fault == Fault::Extra && faultFirst)
+          m_present[(size_t(evt) * nModules + module) * PacketNum + order[PacketNum - 1]] = 0;
         _addSubFrame(batch, tdestOfModule(module), nested.data(), nested.size());
         if (module == 0)                // The firmware's timing message; its size is a stand-in
           _addSubFrame(batch, TimingMsgTdest, nullptr, 32);
