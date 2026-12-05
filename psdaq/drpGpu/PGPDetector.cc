@@ -380,6 +380,10 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
       // raw block is reserved in BEAM too, where the reduced region is the limit.
       if (reduce == Reduce::Data) {
         dataSize = rt.dataSize;
+        if (dataSize == ReducerNoSize) [[unlikely]] {
+          logging::critical("Reducer wrote no size for index %u: its graph did not run", rt.index);
+          abort();
+        }
         auto capacity = drp.detPassthru() ? memPool.reduceBufsRaw()
                                           : memPool.reduceBufsSize();
         if (dataSize > capacity) {
@@ -1059,6 +1063,7 @@ void PGPDrp::_collector()
   auto trgPrimitive = triggerPrimitive();
   const uint32_t bufferMask = pool.nbuffers() - 1;
   uint64_t lastPid = 0;
+  uint64_t nPidErrors = 0;
   uint64_t l1Count = 0;
   unsigned bufIndex = 0;                // Staging buffer index
   while (!m_terminate.load(std::memory_order_relaxed)) {
@@ -1094,7 +1099,7 @@ void PGPDrp::_collector()
 
       auto pid = timingHeader->pulseId();
       //printf("*** P: pid %014lx, svc %u\n", pid, timingHeader->service());
-      if (pid <= lastPid)
+      if (pid <= lastPid && nPidErrors++ < 5) // Limit prints at rate
         logging::error("%s: PulseId did not advance: %014lx <= %014lx", __PRETTY_FUNCTION__, pid, lastPid);
       lastPid = pid;
 

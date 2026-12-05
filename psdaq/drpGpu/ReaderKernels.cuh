@@ -26,6 +26,7 @@ enum EventStatus : uint32_t {
   EventStatusDmaSizeTooSmall,           // DMA shorter than a TimingHeader
   EventStatusBatchUnintelligible,       // Sub-frame scan failed; the reason is in
                                         // Reader::batcherStatus()
+  EventStatusNoEvent,                   // _event did not run: its header is stale
 };
 
 // Where that code sits within one event's host-visible buffer

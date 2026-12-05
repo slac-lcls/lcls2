@@ -23,11 +23,9 @@ void _passthru(unsigned*       const __restrict__ state,
                size_t          const              rawSize)
 {
   if (*state == 1) {
-    auto const __restrict__ data = &dataBuffers[*index * dataBufsCnt];
-
     // Fixed size, written below the raw block, not the payload: raw data runs right
     // up to the payload and would clobber the usual slot.
-    size_t* const __restrict__ extent = &((size_t*)(data - rawSize))[-1];
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, rawSize, *index);
     *extent  = rawSize;
   }
 }

@@ -464,6 +464,7 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
   const auto     hostWrtBufs    = m_pool.hostWrtBufs(); // When no error, hdrs in all are the same
   const auto     hostWrtBufsCnt = m_pool.hostWrtBufsSize() / sizeof(*hostWrtBufs);
   const uint32_t bufferMask     = m_pool.nbuffers() - 1;
+  uint64_t       nPidErrors{0};
 
   // Spin until the queue has been empty for spinTime, then back off; rates above 1 kHz never sleep
   constexpr std::chrono::milliseconds spinTime{1};
@@ -490,8 +491,19 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[10], p[11]); // Skip TH.opaques
       }
 
+      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
+      // code in the last word of the event's buffer and we do the reporting.
+      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
+                                         eventStatusIndex(hostWrtBufsCnt)];
+
+      // The rest of this event's header is stale: running on would record it
+      if (evtStatus == EventStatusNoEvent) [[unlikely]] {
+        logging::critical("Reader _event did not run for pebble index %u", index);
+        abort();
+      }
+
       uint64_t pid = timingHeader->pulseId();
-      if (pid <= m_lastPid) [[unlikely]]
+      if (pid <= m_lastPid && nPidErrors++ < 5) [[unlikely]] // Limit prints at rate
         logging::error("%s: PulseId did not advance: %014lx <= %014lx", __PRETTY_FUNCTION__, pid, m_lastPid);
       m_lastPid = pid;
 
@@ -534,10 +546,6 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
         }
       }
 
-      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
-      // code in the last word of the event's buffer and we do the reporting.
-      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
-                                         eventStatusIndex(hostWrtBufsCnt)];
       if (evtStatus != EventStatusOk) [[unlikely]] {
         if (m_metrics.nEvtStatusError++ < 5) { // Limit prints at rate
           switch (evtStatus) {

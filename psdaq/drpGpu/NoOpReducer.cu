@@ -101,8 +101,8 @@ void _finish(unsigned  const* const __restrict__ state,
              unsigned* const        __restrict__ retCode)
 {
   if (*state == 1) {
-    // Place the size of the reduced data in reserved space just before the data
-    auto const extent = (size_t*)(&dataBuffers[*index * dataBufsCnt]) - 1;
+    // No raw block: in pass-through PassthruShim runs instead
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, 0, *index);
     *extent = calibBufsCnt * sizeof(float);
     *retCode = counters->errCnt;        // Count of mismatched elements
     counters->errCnt = 0;               // Reset for next time

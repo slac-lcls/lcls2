@@ -384,6 +384,8 @@ void _waitForDMA(unsigned  const                            reader,
                  size_t    const                            frameSize,
                  EvtBatcherSubFrames* const    __restrict__ subFrames,     // nullptr if not batched
                  unsigned* const               __restrict__ evtStatus,
+                 uint32_t* const               __restrict__ hdrBuffers,    // [nBuffers * hdrBufsCnt]
+                 size_t    const                            hdrBufsCnt,
                  RingIndexHtoD*   const        __restrict__ pebbleQueue,
                  uint64_t* const               __restrict__ stateMon,
                  uint64_t* const               __restrict__ pblWtCtr,
@@ -485,6 +487,7 @@ void _waitForDMA(unsigned  const                            reader,
       }
     }
     *pebbleIdx = idx;
+    hdrBuffers[idx * hdrBufsCnt + eventStatusIndex(hdrBufsCnt)] = EventStatusNoEvent; // _event overwrites it
     if (hist) {
       hist->tPop = globalTimer();
       histLog2(hist->pop, hist->sum[3], hist->tPop - hist->tDetect);
@@ -515,7 +518,10 @@ void _readerLoop(unsigned  const                            reader,
                  StageTime* const              __restrict__ time,
                  ReaderHist* const             __restrict__ hist)
 {
-  if (*state == 2)  *state = 3;         // _event's whole grid is done, by graph order
+  if (*state == 2) {                    // _event's whole grid is done, by graph order
+    __threadfence_system();             // Its header writes reach the host before the push below
+    *state = 3;
+  }
   if (*state == 3) {
     DBG(*stateMon = 13;)
 
@@ -662,6 +668,8 @@ cudaGraph_t Reader::_recordGraph(unsigned reader)
                                    frameSize,
                                    m_subFrames[reader].d,
                                    m_evtStatus_d[reader],
+                                   hostWrtBufs,
+                                   hostWrtBufsCnt,
                                    m_pebbleQueue.d,
                                    m_metrics.states[reader],
                                    m_metrics.pblWtCtrs[reader],
