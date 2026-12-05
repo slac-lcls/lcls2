@@ -405,7 +405,7 @@ void Compressor::updateGraph(cudaStream_t         stream,
 {
   d_reset<<<1, 1, 0, stream>>>();
   const int chunks = (inBufSize + CS - 1) / CS;  // round up
-  cudaMemsetAsync(_d_fullcarry, 0, chunks * sizeof(byte), stream);
+  cudaMemsetAsync(_d_fullcarry, 0, chunks * sizeof(int), stream);
   d_encode<<<_blocks, TPB, 0, stream>>>(state_d,
                                         index_d,
                                         d_input_base,
