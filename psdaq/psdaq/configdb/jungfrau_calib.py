@@ -38,9 +38,6 @@ def _detector(sernos, calibdet):
         if not entries:
             _fail(f'calibDet {calibdet} does not hold modules {sernos}')
             return None
-    exact = [entry for entry in entries if entry[1] == '_'.join(['jungfrau'] + sernos)]
-    if len(exact) == 1:
-        return exact[0]
     if not entries:
         _fail(f'modules {sernos} are in no calibdb detector')
         return None
