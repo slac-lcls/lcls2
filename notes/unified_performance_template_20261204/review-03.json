@@ -1,0 +1,25 @@
+{
+  "reviewed_commit": "9363faed0e85c636b2507d2e00c090da29f20e5f",
+  "verdict": "pass",
+  "summary": "Round 3 final review of the wording-only commit. All three round-2 low findings are resolved as inspected: UPT-R2-F1 (SDF.md:5 now 'predeclared timing margin and result validation are shared with Perlmutter'; component-regression.md:103 now 'within the predeclared margin', consistent with component-regression.md:92 'predeclared ... margin (historically +/-5%)'); UPT-R2-F2 (RUNTIME.md:89 now 'capture-local CuPy cache', matching prepare_runtime.py:269 which sets CUPY_CACHE_DIR to folder/'cupy-cache' after native_environment and leaves CUDA_CACHE_PATH untouched, consistent with RUNTIME.md:100-104); UPT-R2-F3 (SDF.md:83-84 step 5 now states 'From a batch allocation shell (these qualification drivers do not accept interactive shells)', matching qualify_cleanup.py:177, run_smoke.py:226, accounting_probe.py:183 requiring SLURM_STEP_ID == 'batch' while prepare_site.py:91 accepts batch/interactive/4294967290 as step 4 says). No regressions: the supplied diff touches only three Markdown hunks; SDF.md link targets CLEANUP.md, SMOKE.md, RUNTIME.md, PREPARE.md exist; no remaining fixed-5% campaign-margin phrasing in templates or regression docs (OVERHEAD.md:98 'within 5%' describes overhead.py's own separate +/-5% screen band and is unchanged, out of diff and not a campaign-margin claim); 'CUDA cache' remains only in historical notes. No code, test or profile changes; no new hardware or performance claims. Validation evidence (151 offline tests, 16 runtime-preparation tests, 63 link targets, diff --check, hooks) is coordinator-reported and consistent with a docs-only change; the 62 vs 63 link count is explained in response-02.md as successive checks after the RUNTIME.md link was added. Verdict: pass, no findings.",
+  "checks": [
+    "Read scope.md, validation.md, review-02.json and response-02.md; mapped UPT-R2-F1..F3 to the three hunks in the supplied diff and to the checked-out text.",
+    "Read component-regression.md:80-109 and confirmed line 103 uses 'predeclared margin' consistent with line 92's predeclared margin (historically +/-5%) wording.",
+    "Read SDF.md:1-110 and confirmed line 5 says 'predeclared timing margin' and step 5 (lines 83-84) states the batch-shell requirement while step 4 (65-66) still permits batch or interactive shells for prepare_site.py.",
+    "Grepped SLURM_STEP_ID across regression/*.py: qualify_cleanup.py:177, run_smoke.py:226, overhead.py:387, accounting_probe.py:183 require 'batch'; prepare_site.py:91 accepts batch/interactive/4294967290; this matches the SDF.md step 4/5 split.",
+    "Read RUNTIME.md:78-107 and prepare_runtime.py:258-275; confirmed the capture directory holds the launch record, probe.log, cupy-cache (CUPY_CACHE_DIR override at line 269) and probe input, and CUDA_CACHE_PATH is not redirected, so 'capture-local CuPy cache' is accurate.",
+    "Grepped psana/gpu Markdown for 'within 5%', '5% timing', 'the 5%', 'fixed 5%', '5% policy': only OVERHEAD.md:98 (overhead.py screen's own +/-5% band, unchanged, out of diff) and archived notes remain.",
+    "Grepped psana/gpu Markdown for 'CUDA cache': only historical notes remain; none in maintained toolkit docs.",
+    "Globbed the SDF.md link targets (CLEANUP.md, SMOKE.md, RUNTIME.md, PREPARE.md) plus other regression docs and confirmed they exist.",
+    "Grepped 'interactive' in regression/*.md and confirmed SDF.md, SITE.md and README.md consistently limit interactive-shell support to site capture and the controller.",
+    "Confirmed the supplied diff touches only component-regression.md, RUNTIME.md and SDF.md; no code, test or profile files."
+  ],
+  "limitations": [
+    "No commands were run; checkout SHA, worktree cleanliness, 151/16 passing test counts, 63-target link check, git diff --check and hook results are coordinator-reported and not independently re-executed.",
+    "That the diff since 2e44b9062 is limited to the three supplied hunks is taken from the supplied diff and review context; no full tree comparison was possible without commands.",
+    "Interactive-shell behavior for site preparation and the controller remains verified by code inspection and mocked tests only; real Slurm interactive-step behavior is unverified hardware behavior, consistent with the no-hardware scope.",
+    "The psana-performance destination repository was not inspected; the pending compact-schema status (lcls2#390) is taken from scope.md, validation.md and the review context.",
+    "Unchanged documents (CLEANUP.md, SMOKE.md, ACCOUNTING.md, OVERHEAD.md, NATIVE.md, SITE.md, README.md, pr-regression.md) were only grepped for regressions, not fully re-reviewed in this round."
+  ],
+  "findings": []
+}
