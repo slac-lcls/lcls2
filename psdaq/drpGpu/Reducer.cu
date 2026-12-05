@@ -216,7 +216,7 @@ Reducer::~Reducer()
   m_outputQueues.clear();
 
   for (auto& graphExec : m_graphExecs) {
-    chkError(cudaGraphExecDestroy(graphExec));
+    if (graphExec)  chkError(cudaGraphExecDestroy(graphExec));
   }
   m_graphExecs.clear();
 

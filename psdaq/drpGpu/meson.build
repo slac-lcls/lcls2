@@ -257,6 +257,26 @@ cuda_inc_dir = include_directories([
     ],
   )
 
+  JungfrauSim_gpu_lib = shared_library('JungfrauSim_gpu',
+    [
+      'Detector.cc',
+      'SimDetector.cc',
+      'JungfrauSim.cu',
+    ],
+    include_directories: [drpgpu_inc_dir],
+    install: true,
+    install_rpath: libdir_install_rpath,
+    link_with: [],
+    cuda_args: cuda_args,
+    dependencies: [
+      xtcdata_dep,
+      psalg_utils_dep,
+      cuda_dep,
+      python_dep,
+      nlohmann_json_dep,
+    ],
+  )
+
   NoOpReducer_lib = shared_library('NoOpReducer',
     'NoOpReducer.cu',
     include_directories: [drpgpu_inc_dir],

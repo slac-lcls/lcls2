@@ -57,6 +57,12 @@ def detector_names(longname):
     return None, None
 
 
+def detector_entries(dettype):
+    """[(short, long)] of every detnames entry of the type, e.g. 'jungfrau'."""
+    return [(doc.get('short'), doc.get('long')) for doc in _find_docs('cdb_detnames', dettype, {}) or []
+            if doc.get('short') and doc.get('long')]
+
+
 def short_name(longname):
     """The database's short detector name, e.g. 'epixuhr3x2_000002', or None."""
     return detector_names(longname)[0]

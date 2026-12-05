@@ -4,9 +4,10 @@
 // policy inlines.
 //
 // A policy supplies
-//   __device__ void process(const EventPayload&, unsigned tid, unsigned stride) const
+//   __device__ uint16_t process(const EventPayload&, unsigned tid, unsigned stride) const
 // and owns the payload's interpretation, including where each sub-frame goes: tdests
-// need not be contiguous (Jungfrau: 2, 4, 5, 6, ...) and batches may nest.
+// need not be contiguous (Jungfrau: 2, 4, 5, 6, ...) and batches may nest.  It returns
+// the event's Damage bits (see damageBit()), which only thread 0's return delivers.
 #pragma once
 
 #include <cuda_runtime.h>
@@ -15,23 +16,10 @@
 #include "MemPool.hh"                   // For DmaDsc
 #include "EventBatcher.hh"
 #include "psdaq/service/EbDgram.hh"     // For Pds::TimingHeader
+#include "xtcdata/xtc/Damage.hh"
 
 namespace Drp {
   namespace Gpu {
-
-// Per-event status in the last word of the event's host-visible buffer, which
-// TrgInpGen::_receiver() reports, since a kernel can't log.
-enum EventStatus : uint32_t {
-  EventStatusOk = 0,
-  EventStatusDmaSizeTooSmall,           // DMA shorter than a TimingHeader
-  EventStatusBatchUnintelligible,       // Sub-frame scan failed; the reason is in
-                                        // Reader::batcherStatus()
-  EventStatusNoEvent,                   // _event did not run: its header is stale
-};
-
-// Where that code sits within one event's host-visible buffer
-__host__ __device__
-inline size_t eventStatusIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 1; }
 
 // What the _event kernel needs that no detector has to know about.  Assembled by
 // Reader::_recordGraph and handed to Gpu::Detector::recordEvent().
@@ -76,6 +64,11 @@ static __device__ __forceinline__ void _markSm(unsigned* const mask)
   auto const id{_smid()};
   atomicOr(&mask[(id >> 5) & 7], 1u << (id & 31));
 }
+
+// A Damage value as the bit Damage::increase() sets, since Damage is host-only
+hostFunc deviceFunc
+constexpr uint16_t damageBit(XtcData::Damage::Value value)
+{ return (1u << value) & XtcData::Damage::ValueBitMask; }
 
 // This event's bucket of bytes, and where its results go.  Handed to the policy.
 struct EventPayload
@@ -197,7 +190,8 @@ void _event(EventKernelArgs const args, Calib const calib)
                           batched,
                           hasData,
                           pblBufIdx};
-  calib.process(pyld, tid, stride);
+  auto const damage = calib.process(pyld, tid, stride);
+  if (tid == 0)  hdr[eventDamageIndex(args.hdrBufsCnt)] = damage;
 
   // Sampled 1 event in 64, since this is an atomic per block
   if (args.smMask && threadIdx.x == 0 && (pblBufIdx & 0x3f) == 0)  _markSm(args.smMask);
@@ -256,9 +250,9 @@ struct PedGainCalib
   unsigned     dataBits;
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData)  return;         // A transition, or nothing intelligible
+    if (!pyld.hasData)  return 0;       // A transition, or nothing intelligible
 
     auto const __restrict__ raw = (uint16_t const*)(pyld.data + sizeof(Pds::TimingHeader));
     auto const payloadCnt = (pyld.size - sizeof(Pds::TimingHeader))/sizeof(*raw);
@@ -270,6 +264,7 @@ struct PedGainCalib
     pedGainCalibrate(pyld.out, raw, elementCnt, rangeOffset, rangeBits,
                      dataOffset, dataBits,
                      peds, gains, pyld.outCnt, 0, refBuf, tid, stride);
+    return elementCnt < pyld.outCnt ? damageBit(XtcData::Damage::MissingData) : 0;
   }
 };
 

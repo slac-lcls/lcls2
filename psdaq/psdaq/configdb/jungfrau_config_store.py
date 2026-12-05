@@ -5,6 +5,8 @@ import argparse
 import IPython
 import pyrogue as pr
 
+ALG_VERSION = [0, 3, 0]         # A CALIB entry must match its BEAM entry's version
+
 def lookupValue(d,name):
     key = name.split(".",1)
     if key[0] in d:
@@ -47,9 +49,15 @@ def write_to_daq_config_db(args):
     mycdb.add_alias(args.alias)
     mycdb.add_device_config("jungfrau")
 
+    if args.alias == "CALIB":
+        top = calib_cdict()
+        top.setInfo("jungfrau", args.name, args.segm, args.id, "No comment")
+        mycdb.modify_device(args.alias, top)
+        return
+
     top: mcdict = mcdict(args.yaml)
     top.setInfo("jungfrau", args.name, args.segm, args.id, "No comment")
-    top.setAlg("config", [0,3,0])
+    top.setAlg("config", ALG_VERSION)
 
     help_str: str = (
         "-- user --\n"
@@ -116,6 +124,25 @@ def write_to_daq_config_db(args):
 
     mycdb.add_alias(args.alias)
     mycdb.modify_device(args.alias, top)
+
+
+def calib_cdict():
+    """CALIB alias entry: everything is inherited from the BEAM entry.
+
+    The GPU DRP records raw and skips the constants fetch when the alias is CALIB;
+    the pedestal scan steps the gain modes itself (pass it --config CALIB).
+    """
+    top = cdict()
+    top.setAlg("config", ALG_VERSION)
+
+    top.set("_cfgTypeRef", "BEAM", "CHARSTR")
+
+    help_str  = "-- user --"
+    help_str += "\n_cfgTypeRef\t: Unlisted parameters are inherited from this"
+    help_str += "\n\t  Configuration Type"
+    top.set("help:RO", help_str, "CHARSTR")
+
+    return top
 
 
 if __name__ == "__main__":

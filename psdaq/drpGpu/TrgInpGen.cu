@@ -119,7 +119,7 @@ TrgInpGen::TrgInpGen(const Parameters&                  para,
 
 TrgInpGen::~TrgInpGen()
 {
-  chkError(cudaGraphExecDestroy(m_graphExec));
+  if (m_graphExec)  chkError(cudaGraphExecDestroy(m_graphExec));
 
   if (m_metrics.rcvWtCtr) {
     chkError(hostFree(m_metrics.rcvWtCtr));

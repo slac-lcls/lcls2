@@ -125,10 +125,10 @@ Reader::Reader(const Parameters&                  para,
   }
 
   // Host-visible header buffers: the DmaDsc, TimingHeader and trigger primitive, then
-  // two words, at eventStatusIndex() and rawSlotIndex()
+  // three words, at eventDamageIndex(), rawSlotIndex() and eventStatusIndex()
   size_t bufSz = sizeof(DmaDsc) + sizeof(TimingHeader) + trgPrimitiveSize;
   bufSz  = ((bufSz + sizeof(uint32_t) - 1) / sizeof(uint32_t)) * sizeof(uint32_t);
-  bufSz += 2 * sizeof(uint32_t);
+  bufSz += 3 * sizeof(uint32_t);
   m_pool.createHostBuffers(bufSz);
 
   auto const gpuNode = numaNodeOfGpu(m_pool.context().deviceNo());
@@ -189,8 +189,8 @@ Reader::Reader(const Parameters&                  para,
 
 Reader::~Reader()
 {
-  for (unsigned i = 0; i < m_nReaders; ++i) {
-    chkError(cudaGraphExecDestroy(m_graphExecs[i]));
+  for (auto& graphExec : m_graphExecs) {   // Empty, or partly null, if Configure failed
+    if (graphExec)  chkError(cudaGraphExecDestroy(graphExec));
   }
   m_graphExecs.clear();
 
