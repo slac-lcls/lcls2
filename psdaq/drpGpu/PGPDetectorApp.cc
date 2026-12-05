@@ -848,6 +848,7 @@ int main(int argc, char* argv[])
         if (kwargs.first == "sim_l1_delay")   continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_su_rate")    continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_l1_verify")  continue;  // GPU DRP Simulator
+        if (kwargs.first == "sim_keep_raw")   continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_bad_packet") continue;  // GPU DRP Simulator, JungfrauSim
         if (kwargs.first == "sim_packet_fault") continue; // GPU DRP Simulator, JungfrauSim
         if (kwargs.first == "sim_fault_first")  continue; // GPU DRP Simulator, JungfrauSim

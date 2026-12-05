@@ -68,6 +68,8 @@ namespace Drp {
       std::thread                             m_eventThread;
       unsigned                                m_l1Delay;
       ms_t                                    m_suPeriod;
+      uint64_t                                m_keepRawPeriod{1000000000}; // ns between keepRaw L1Accepts
+      uint64_t                                m_nextKeepRaw{0};             // CLOCK_REALTIME ns
 };
 
   } // Gpu

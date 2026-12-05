@@ -47,6 +47,9 @@ SimDetector::SimDetector(Parameters* para, MemPoolGpu* pool, unsigned len) :
     auto rate = std::stof(para->kwargs.at("sim_su_rate"));
     m_suPeriod = ms_t{rate ? unsigned(1000./rate) : 0};
   }
+  if (para->kwargs.find("sim_keep_raw") != para->kwargs.end()) {
+    m_keepRawPeriod = uint64_t(std::stod(para->kwargs.at("sim_keep_raw")) * 1e9);
+  }
 }
 
 SimDetector::~SimDetector()
@@ -129,6 +132,12 @@ size_t SimDetector::_genTimingHeader(uint8_t* buffer, TransitionId::Value tid)
   *(uint64_t*)th = (uint64_t(tid)<<56) | (pid & ((1ul << 56) - 1)); // PulseId
   th->time       = TimeStamp(ts);
   th->env        = 1 << m_readoutGroup;
+  // As the XPM marks a readout group's raw-prescaled L0s (TransitionBase::keepRaw())
+  uint64_t const now{uint64_t(ts.tv_sec) * 1000000000 + ts.tv_nsec};
+  if (tid == TransitionId::L1Accept && m_keepRawPeriod && now >= m_nextKeepRaw) {
+    th->env     |= 1 << 22;
+    m_nextKeepRaw = now + m_keepRawPeriod;
+  }
   th->evtCounter = m_evtCounter;
   th->_opaque[0] = 0;
   th->_opaque[1] = 0;
