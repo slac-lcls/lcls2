@@ -93,7 +93,9 @@ native campaign qualification beyond the earlier launch/NIC and cleanup probes.
 - [NATIVE.md](NATIVE.md): supported raw workload and adapter/result checks.
 - [PREPARE.md](PREPARE.md): input identity and private staging.
 - [RUNTIME.md](RUNTIME.md): isolated builds, explicit runtime/cache environment.
-- [SITE.md](SITE.md): batch/interactive allocation and placement checks.
+- [SITE.md](SITE.md): batch/interactive site capture and placement checks; campaign
+  execution supports either shell, while the qualification drivers below still
+  require a batch shell.
 - [CLEANUP.md](CLEANUP.md): bounded disposable launcher/cleanup checks.
 - [SMOKE.md](SMOKE.md) and [ACCOUNTING.md](ACCOUNTING.md): native work and input/cache/traffic checks.
 - [OVERHEAD.md](OVERHEAD.md): observer diagnostics, whose recorded estimates remain inconclusive.

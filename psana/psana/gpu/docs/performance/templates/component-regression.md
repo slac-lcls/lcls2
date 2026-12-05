@@ -89,7 +89,7 @@ profile as a hashed artifact. For each relevant metric, record:
 - Any declared intentional algorithm/work change, reviewed prospectively.
   Do not change bounds after seeing candidate results to manufacture a pass.
 
-Retain the existing +/-5% paired loop-time equivalence screen. It is not a
+Retain a predeclared paired loop-time equivalence margin (historically +/-5%). It is not a
 universal 5% allowance for every counter. Counts expected to be deterministic
 can have structural limits; variable polling/retry counts need workload-specific
 bounds. A change from roughly one poll per plan to one per physical item can

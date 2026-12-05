@@ -96,10 +96,12 @@ In addition to the controller's qualification receipts, supply:
 | `native_site` | `schema: perlmutter-raw-site-v1` or `sdf-raw-site-v1` (additional SDF fields in [SDF.md](SDF.md)), string `job_id`, actual compute `node`, full `gpu_uuid`, `cpu_affinity` mapping strings `1`/`2` to lists of CPU lists for ranks 0..BD+1, `nic_interfaces` list, `step_timeout_seconds`. Optional `step_cpus_per_task` reserves more CPUs per task than the bound mask (defaults to mask size for older manifests). Perlmutter reserves 16 physical CPUs per rank and binds four; SDF reserves four per rank inside one combined launcher step. All CPU sets have the same size; physical core sets must not overlap or contain SMT siblings. |
 | `component_contract` | Reviewed metrics/denominators/bounds and required observations per the component policy. Retain this even when bounds remain unqualified; a structurally accepted sample is not component acceptance. |
 
-Runtime `environment` must contain exactly `PATH`, `LD_LIBRARY_PATH`, `CUDA_HOME`,
-`CUDA_PATH`, `CONDA_PREFIX`, `LCLS_CALIB_HTTP`. Pin appropriate site values.
-Both runtime manifests must agree on Python/version, dependency and relevant native
-library hashes, the six environment values, and GPU package/CUDA versions. Use
+Runtime `environment` must contain the six required runtime keys and may pin
+optional `CUPY_CACHE_DIR` and `CUDA_CACHE_PATH`, as described in [RUNTIME.md](RUNTIME.md).
+Cache directories must be absolute, existing and writable. Both runtime manifests
+must agree on the complete environment (including optional cache paths),
+Python/version, dependency and relevant native library hashes, and GPU package/CUDA
+versions. Equal cache paths do not establish equal compilation-cache contents. Use
 isolated psana prefixes in the same pinned dependency environment. An intentional
 change to these controls requires a separately reviewed adapter/profile.
 Workload PS/PSANA, KvikIO, CUDA, CuPy, OMP and Python-path overrides are cleared

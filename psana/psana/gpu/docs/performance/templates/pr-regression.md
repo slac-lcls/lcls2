@@ -94,9 +94,12 @@ loop equivalence without A/A is not a passed noise check or full PR acceptance.
 Never change this choice after inspecting noisy A/A results; document any new
 study separately and retain the earlier outcome in the report.
 
-The raw toolkit accepts a batch allocation shell or Slurm's interactive shell
-step identifiers; it rejects a nested numeric workload step for site preparation.
-Check actual CPU/GPU reservation and affinity. Select account, queue/QoS, walltime,
+Site preparation and the campaign controller support batch and interactive
+allocation shells; site preparation rejects nested numeric workload steps.
+The smoke, cleanup, accounting and overhead qualification drivers still require
+a batch shell. Complete those applicable qualifications there before using an
+interactive campaign; site capture alone does not qualify a workload. Check
+actual CPU/GPU reservation and affinity. Select account, queue/QoS, walltime,
 allocation sizing and concurrent-job policy from the task and site's current
 rules. They vary by campaign and belong in the plan, not hard-coded user-wide
 queue checks. Do not cancel unrelated jobs. Check sufficient remaining walltime

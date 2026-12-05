@@ -10,16 +10,17 @@ It never submits a job or enables campaign qualification flags. A site manifest
 expires when its allocation ends; repeat this preparation in each campaign job.
 
 Use a reviewed, captured isolated runtime from [RUNTIME.md](RUNTIME.md). Freeze
-these six source files together: `prepare_site.py`, `site_probe.py`,
+these seven source files together: `prepare_site.py`, `site_probe.py`,
 `perlmutter_adapter.py`, `native_worker.py`, `native_contract.py`,
-`prepare_runtime.py`. Verify their hashes before launch. Load the same compiler
+`prepare_runtime.py`, and `sdf_rank.py` (the list in `prepare_site.SOURCES`).
+Verify their hashes before launch. Load the same compiler
 and CUDA modules used during runtime preparation; the adapter applies the pinned
 runtime environment. Preserve scheduler/Cray transport variables. The receipt
 records inherited environment key names and a full-value digest, without dumping
 arbitrary environment values.
 
 ```bash
-# Within an authorized single-node GPU sbatch allocation, after module setup:
+# In an authorized single-node GPU batch/interactive allocation shell:
 /absolute/pinned/python -B -s /frozen/prepare_site.py \
   --runtime /scratch/runtime.json --runtime-sha256 FULL_SHA256 \
   --output /new/scratch/site.json \

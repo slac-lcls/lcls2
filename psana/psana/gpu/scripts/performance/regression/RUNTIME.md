@@ -97,6 +97,12 @@ the adapter's runtime verifier. It does not construct DataSource, read run51,
 prove a multi-rank MPI launch, or exercise the six regression cases. Native
 smoke runs must still detect any previously unobserved library or API mismatch.
 
+The capture probe deliberately overrides `CUPY_CACHE_DIR` with a cache under its
+fresh capture directory. The published runtime manifest still records the pinned
+shared environment for workload launches; capture does not warm or validate the
+contents of that pinned CuPy cache. `CUDA_CACHE_PATH`, if pinned, remains applied.
+Record workload compilation-cache state/warmup separately from capture success.
+
 New manifests declare `path_policy: isolated-install-v1`. Their pinned
 `environment` is the common dependency environment. The adapter adds only the
 selected install's `bin` and `lib` paths and sets its exact Python package path.

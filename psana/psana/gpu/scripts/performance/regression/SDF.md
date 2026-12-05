@@ -62,7 +62,8 @@ instructions take precedence. Do not run benchmarks or full data hashes on login
    Freeze the list; no bond/virtual aliases, duplicate PCI endpoints, netdev/RDMA
    counter mixing or fallback to unavailable-as-zero. Ensure `ethtool` is on the
    pinned runtime PATH. These counters are bytes, not RDMA four-byte words.
-4. Run `prepare_site.py` directly from the single-node batch shell, outside srun:
+4. Run `prepare_site.py` directly from the single-node batch or interactive
+   allocation shell, outside numeric workload steps:
 
    ```bash
    python -B prepare_site.py --site sdf \
