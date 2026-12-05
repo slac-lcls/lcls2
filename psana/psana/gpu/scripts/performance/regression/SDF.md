@@ -2,7 +2,7 @@
 
 The maintained runner supports one-node SDF Ampere A100 campaigns with Open MPI 5.
 The workload, cache verification, event/byte accounting, paired scheduling,
-5% timing policy and result validation are shared with Perlmutter. The historical
+predeclared timing margin and result validation are shared with Perlmutter. The historical
 `perlmutter_adapter.py` filename is retained, but it dispatches from the frozen
 site manifest; there is no copied SDF workload implementation.
 
@@ -80,7 +80,8 @@ instructions take precedence. Do not run benchmarks or full data hashes on login
    the wrapper enforces disjoint physical CPU masks (no physical oversubscription). SDF reserves four physical
    CPUs per rank by default; exact affinity, physical-core disjointness and shared
    GPU UUID are checked. No assumption of Perlmutter's 64-core CPU topology.
-5. Run [cleanup checks](CLEANUP.md) using `--site sdf --sdf-mpiexec /sdf/path/bin/mpiexec` and
+5. From a batch allocation shell (these qualification drivers do not accept
+   interactive shells), run [cleanup checks](CLEANUP.md) using `--site sdf --sdf-mpiexec /sdf/path/bin/mpiexec` and
    [smoke/full accounting checks](SMOKE.md) using `--site sdf --sdf-mpiexec /sdf/path/bin/mpiexec
    --nic-interfaces PHYSICAL_INTERFACE`. The full accounting path uses the same
    idle/cold/warm traffic controls with SDF physical counters. The separate Cray

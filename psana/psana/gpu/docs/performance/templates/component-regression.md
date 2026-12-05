@@ -100,7 +100,7 @@ Verify event identities, byte accounting and required outputs before comparing.
 For a declared component boundary, report pass/breach/unavailable separately
 from the clean timing equivalent/regression/improvement/inconclusive label.
 Do not approve a known component-bound breach solely because loop time is
-within 5%. If a required bound cannot yet be qualified, leave that part of the
+within the predeclared margin. If a required bound cannot yet be qualified, leave that part of the
 campaign unqualified and state it explicitly; do not invent numerical limits.
 Startup/close timing bounds likewise need qualified noise/absolute tolerances;
 the current controller reports some secondary timings but does not gate them.

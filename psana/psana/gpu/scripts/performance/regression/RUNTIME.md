@@ -86,7 +86,7 @@ srun --mpi=cray_shasta --ntasks=1 --gpus-per-task=1 \
 The agent must request appropriate CPU/memory resources and sufficient walltime;
 this command does not allocate or submit a job. Capture has a 180-second child
 probe timeout by default (configurable up to 600). A fresh `.capture` directory
-beside the output keeps the launch, log, CUDA cache and small probe input. Failed
+beside the output keeps the launch, log, capture-local CuPy cache and small probe input. Failed
 attempts never publish the output manifest; use a fresh output name to retry.
 
 Capture checks CPU imports before importing GPU modules, singleton site-compatible MPI, CUDA,

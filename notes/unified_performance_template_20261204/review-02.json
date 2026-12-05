@@ -1,0 +1,55 @@
+{
+  "reviewed_commit": "2e44b9062d2ff563a0ca1fa56c123208edbdd1df",
+  "verdict": "pass",
+  "summary": "Round 2 re-review of the documentation-only correction commit. All five accepted round-1 findings are resolved against the code as inspected: UPT-R1-F1 (NATIVE.md:99-104,188-189 now say six required keys plus optional CUPY_CACHE_DIR/CUDA_CACHE_PATH, absolute/existing/writable, agreed across both manifests, with the explicit caveat that equal paths do not prove equal cache contents; this matches native_contract.validate_runtime_environment lines 179-190 and prepare_runtime.SHARED including 'environment'); UPT-R1-F2 (pr-regression.md:97-101 and README.md:96-98 now state that site preparation and the controller accept batch/interactive shells while the smoke/cleanup/accounting/overhead drivers still require a batch shell, matching prepare_site.py:91 versus run_smoke.py:226, qualify_cleanup.py:177, accounting_probe.py:183, overhead.py:387; campaign.py has no SLURM_STEP_ID check and perlmutter_adapter.matching_steps:39 tolerates '.interactive'; SDF.md:65-66 and SITE.md:3-5,23 aligned); UPT-R1-F3 (RUNTIME.md:100-104 documents the capture-local CuPy cache override at prepare_runtime.py:269 and that CUDA_CACHE_PATH remains pinned, which matches the code since only CUPY_CACHE_DIR is overwritten after native_environment); UPT-R1-F4 (SITE.md:13-15 lists seven files including sdf_rank.py, matching prepare_site.SOURCES at lines 17-18); UPT-R1-F5 (component-regression.md:92 now 'predeclared ... margin (historically +/-5%)'). No regressions found: the new NATIVE.md link to RUNTIME.md resolves, no remaining 'exactly six'/'six-key' wording in maintained toolkit docs, and no code or test files are touched by the diff. Three low, non-blocking wording residuals remain (fixed-5% phrasing in SDF.md:5 and component-regression.md:103; RUNTIME.md:89 loosely calls the capture-local CuPy cache a 'CUDA cache'; SDF.md step 5 does not itself repeat the batch-shell requirement after step 4 was widened). Validation evidence (151 offline tests, 16 runtime-preparation tests, link check, diff --check, hooks) is coordinator-reported and consistent with a docs-only change; no hardware qualification is claimed. Verdict: pass.",
+  "checks": [
+    "Read scope.md, validation.md, review-01.json and response-01.md; mapped each of UPT-R1-F1..F5 to the corrected text in the supplied diff and the checked-out files.",
+    "Read NATIVE.md:85-196 and confirmed the runtime-environment paragraph and isolated-install paragraph now match native_contract.py:179-190 (RUNTIME_ENV_KEYS, CACHE_ENV_KEYS, validate_runtime_environment) and prepare_runtime.py:23 SHARED including 'environment'.",
+    "Read pr-regression.md:80-124, README.md:60-109, SITE.md:1-45, SDF.md:1-20,50-107 and confirmed the interactive-support wording is narrowed to site preparation plus controller; grepped all SLURM_STEP_ID uses in regression/*.py and confirmed the four qualification drivers still require 'batch' while prepare_site.py:91 accepts batch/interactive/4294967290 and campaign.py has no step check.",
+    "Read perlmutter_adapter.py:30-49 matching_steps to confirm the controller's step-identity regex accepts '.interactive' and numeric step identities.",
+    "Read prepare_runtime.py:256-281 capture and RUNTIME.md:30-119; confirmed the new paragraph accurately describes the CUPY_CACHE_DIR override at line 269 and that CUDA_CACHE_PATH from native_environment is left intact.",
+    "Read prepare_site.py:17-18 SOURCES (seven entries) against SITE.md:13-15.",
+    "Read component-regression.md:80-104 and grepped templates/regression docs for remaining fixed-5% phrasing ('within 5%', '5% timing', 'the 5%').",
+    "Grepped maintained docs for 'six-key', 'exactly `PATH', 'six environment', 'six source' to check for leftover contradictory key-count wording; only historical notes retain 'six-key'.",
+    "Grepped 'interactive' across psana/gpu Markdown and Python to check all support claims against code; read test_prepare_site.py:149-153 to confirm the interactive capture test is mocked for both sites.",
+    "Grepped 'batch' in CLEANUP.md, SMOKE.md, ACCOUNTING.md, OVERHEAD.md to confirm those driver docs state the batch-shell requirement that pr-regression.md/README.md now reference.",
+    "Confirmed the diff touches only Markdown files (component-regression.md, pr-regression.md, NATIVE.md, README.md, RUNTIME.md, SDF.md, SITE.md); spot-read code lines cited by round 1 and found them unchanged in content."
+  ],
+  "limitations": [
+    "No commands were run; the checkout SHA, cleanliness, 151/16 passing test counts, link-check result, git diff --check and hook results are coordinator-reported and not independently re-executed.",
+    "Byte-identity of source/tests/profile to the previous reviewed SHA is taken from the review context and the diff supplied; spot-read code lines match round-1 citations but no full hash comparison was possible without commands.",
+    "validation.md reports 62 local Markdown link targets checked while the review context reports 63; the discrepancy is small and not material to the verdict, but the exact count was not independently verified.",
+    "Interactive-shell behavior for site preparation and the controller is verified only by code inspection and mocked tests; real Slurm interactive-step behavior on Perlmutter/SDF remains unverified hardware behavior, consistent with the no-hardware scope.",
+    "The psana-performance destination repository was not inspected; the pending compact-schema status (lcls2#390) is taken from the review context and validation.md.",
+    "Unchanged driver documents (CLEANUP.md, SMOKE.md, ACCOUNTING.md, OVERHEAD.md) were only grepped for batch wording, not fully re-reviewed."
+  ],
+  "findings": [
+    {
+      "id": "UPT-R2-F1",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/performance/regression/SDF.md",
+      "line": 5,
+      "evidence": "Residual of UPT-R1-F5. SDF.md:5 says the '5% timing policy and result validation are shared with Perlmutter', and component-regression.md:103 says 'Do not approve a known component-bound breach solely because loop time is within 5%', while component-regression.md:92 (corrected) and pr-regression.md:27 now make the margin a predeclared plan choice with +/-5% as a historical example. Reasoned example: a plan that predeclares a 3% margin still reads SDF.md as asserting a fixed 5% policy. Both are changed files in this task's diff, but the wording is not contradictory enough to block.",
+      "requested_change": "Optionally reword SDF.md:5 to 'predeclared timing margin' and component-regression.md:103 to 'within the predeclared margin'."
+    },
+    {
+      "id": "UPT-R2-F2",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/performance/regression/RUNTIME.md",
+      "line": 89,
+      "evidence": "RUNTIME.md:88-89 says the fresh '.capture' directory 'keeps the launch, log, CUDA cache and small probe input'. prepare_runtime.py:269 redirects only CUPY_CACHE_DIR to folder/'cupy-cache'; CUDA_CACHE_PATH, if pinned, is applied from the runtime environment (new paragraph at RUNTIME.md:100-104) and otherwise falls back to the driver default outside the capture directory. The 'CUDA cache' at line 89 therefore refers to the CuPy kernel cache, which reads inconsistently with the new, precise paragraph a few lines later.",
+      "requested_change": "Optionally change 'CUDA cache' at RUNTIME.md:89 to 'capture-local CuPy cache' so lines 89 and 100-104 use the same term."
+    },
+    {
+      "id": "UPT-R2-F3",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/performance/regression/SDF.md",
+      "line": 83,
+      "evidence": "Residual of UPT-R1-F2. SDF.md step 4 (lines 65-66) now permits running prepare_site.py from an interactive allocation shell, and step 5 (lines 83-88) immediately directs the reader to the cleanup and smoke/accounting drivers without noting that qualify_cleanup.py:177, run_smoke.py:226 and accounting_probe.py:183 require SLURM_STEP_ID == 'batch'. The requirement is stated in pr-regression.md:99-101, README.md:96-98, CLEANUP.md:4, SMOKE.md:11 and ACCOUNTING.md:6, so the guidance is not contradictory, only less convenient. Reasoned example: an operator following SDF.md alone in an salloc shell completes step 4 then sees 'direct single-node batch only' at step 5.",
+      "requested_change": "Optionally add a half-sentence to SDF.md step 5 that these drivers require a batch allocation shell, or link to the README.md note."
+    }
+  ]
+}
