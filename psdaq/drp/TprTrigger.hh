@@ -13,6 +13,7 @@ class TprApp : public CollectionApp
 {
 public:
     TprApp(TprParameters& para);
+    ~TprApp();
     void handleReset(const nlohmann::json& msg) override;
 private:
     nlohmann::json connectionInfo(const nlohmann::json& msg) override;
@@ -24,7 +25,7 @@ private:
     TprParameters& m_para;
     unsigned m_group;
     std::thread m_workerThread;
-    std::atomic<bool> m_terminate;
+    std::atomic<bool> m_terminate{false};
 };
 
 }

@@ -352,8 +352,7 @@ void PGPDetectorApp::initialize()
 
     m_det = f.create(&m_para, &m_pool);
     if (m_det == nullptr) {
-        logging::critical("Error !! Could not create Detector object for %s", m_para.detType.c_str());
-        throw "Could not create Detector object for " + m_para.detType;
+        throw "Unknown detector type '" + m_para.detType + "' (-D); known types: " + f.names();
     }
 
     m_drp = std::make_unique<PGPDrp>(m_para, m_pool, *m_det, context(),
@@ -752,7 +751,10 @@ void PGPDetectorApp::connectionShutdown()
         m_det->connectionShutdown();
     }
 
-    m_drp->DrpBase::shutdown();
+    // Null if the detector couldn't be created
+    if (m_drp) {
+        m_drp->DrpBase::shutdown();
+    }
 }
 
 void PGPDetectorApp::drainDrpMessageQueues()

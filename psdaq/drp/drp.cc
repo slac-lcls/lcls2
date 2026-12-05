@@ -1,3 +1,4 @@
+#include <memory>
 #include <getopt.h>
 #include <iostream>
 #include <algorithm>
@@ -188,10 +189,12 @@ int main(int argc, char* argv[])
 
     para.batchSize = 32; // Must be a power of 2
     para.maxTrSize = 8 * 1024 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::PGPDetectorApp> app;
     try {
-        Drp::PGPDetectorApp app(para);
-        app.initialize();
-        app.run();
+        app = std::make_unique<Drp::PGPDetectorApp>(para);
+        app->initialize();
+        app->run();
         logging::info("End of drp main");
         return 0;
     }
