@@ -24,7 +24,7 @@ Jungfrau::Jungfrau(Parameters& para, MemPoolGpu& pool) :
   m_nModules       (0),
   m_pedsVec_d      (nullptr),
   m_gainsVec_d     (nullptr),
-  m_hotCfg         (nullptr),
+  m_hotCfg_d       (nullptr),
   m_hotCtrs_d      (nullptr),
   m_moduleIds_d    (nullptr)
 {
@@ -75,8 +75,8 @@ Jungfrau::Jungfrau(Parameters& para, MemPoolGpu& pool) :
   chkError(cudaMalloc(&m_pedsVec_d,  NRanges * nPixels() * sizeof(*m_pedsVec_d)));
   chkError(cudaMalloc(&m_gainsVec_d, NRanges * nPixels() * sizeof(*m_gainsVec_d)));
 
-  chkError(hostAlloc(&m_hotCfg, sizeof(*m_hotCfg)));
-  *m_hotCfg = {};
+  chkError(cudaMalloc(&m_hotCfg_d,    sizeof(*m_hotCfg_d)));
+  chkError(cudaMemset( m_hotCfg_d, 0, sizeof(*m_hotCfg_d)));
   chkError(cudaMalloc(&m_hotCtrs_d,    pool.nbuffers() * sizeof(*m_hotCtrs_d)));
   chkError(cudaMemset( m_hotCtrs_d, 0, pool.nbuffers() * sizeof(*m_hotCtrs_d)));
   chkError(cudaMalloc(&m_moduleIds_d,    m_nModules * sizeof(*m_moduleIds_d)));
@@ -88,7 +88,7 @@ Jungfrau::~Jungfrau()
   auto pool = m_pool->getAs<MemPoolGpu>();
   if (m_moduleIds_d) chkError(cudaFree(m_moduleIds_d));
   if (m_hotCtrs_d)   chkError(cudaFree(m_hotCtrs_d));
-  if (m_hotCfg)      chkError(hostFree(m_hotCfg));
+  if (m_hotCfg_d)    chkError(cudaFree(m_hotCfg_d));
   if (m_gainsVec_d)  chkError(cudaFree(m_gainsVec_d));
   if (m_pedsVec_d)   chkError(cudaFree(m_pedsVec_d));
 
@@ -104,15 +104,6 @@ unsigned Jungfrau::configure(const std::string& config_alias, Xtc& xtc, const vo
   if (rc) {
     logging::error("Gpu::Jungfrau::configure failed for %s\n", m_para->device);
     return rc;
-  }
-
-  // The raw block holds one module, described by module 0's Names
-  auto const prescaling = m_pool->getAs<MemPoolGpu>()->prescaleBufCnt() != 0;
-  if ((m_passthru || prescaling) && m_nModules > 1) {
-    m_error = std::string(m_passthru ? "CALIB" : "prescaling") +
-              " supports one module, not " + std::to_string(m_nModules);
-    logging::error("Gpu::Jungfrau: %s", m_error.c_str());
-    return 1;
   }
 
   // Adopt the Names Drp::Jungfrau already declared under this NamesId: psana rejects a
@@ -186,7 +177,9 @@ unsigned Jungfrau::stepScan(const json& stepInfo, Xtc& xtc, const void* bufEnd)
 void Jungfrau::_updateHotPixelCfg()
 {
   auto const& jungfrau = *static_cast<Drp::Jungfrau*>(m_det);
-  *m_hotCfg = {jungfrau.hotPixelThreshold(), jungfrau.maxHotPixels(), jungfrau.inFixedGain(0)};
+  JungfrauHotPixelCfg const cfg{jungfrau.hotPixelThreshold(), jungfrau.maxHotPixels(),
+                                jungfrau.inFixedGain(0)};
+  chkError(cudaMemcpy(m_hotCfg_d, &cfg, sizeof(cfg), cudaMemcpyDefault));
 }
 
 void Jungfrau::rawEvent(Xtc& xtc, const void* bufEnd)
@@ -216,11 +209,11 @@ void Jungfrau::recordEvent(cudaStream_t           stream,
                            const EventKernelArgs& args)
 {
   if (m_passthru) {
-    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg, m_hotCtrs_d});
+    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg_d, m_hotCtrs_d});
     return;
   }
   // Prescaled raw rides along with the calibration, for one module only
-  auto const hotCfg = m_nModules == 1 ? m_hotCfg : nullptr;
+  auto const hotCfg = m_nModules == 1 ? m_hotCfg_d : nullptr;
   JungfrauCalib const calib{m_pedsVec_d, m_gainsVec_d, m_nModules, nPixels(), m_moduleIds_d,
                             hotCfg, m_hotCtrs_d};
   _event<JungfrauCalib><<<blocks, threads, 0, stream>>>(args, calib);

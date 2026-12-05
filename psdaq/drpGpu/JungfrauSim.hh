@@ -31,8 +31,9 @@ public:
   { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return JungfrauLayout::FirstDataTdest; }
 
-  // As Gpu::Jungfrau: one module's raw, as Drp::Jungfrau records it
-  size_t       rawSize()           const override { return JungfrauRawLayout::Bytes; }
+  // As Gpu::Jungfrau: one module's raw, as Drp::Jungfrau records it, and none for more
+  size_t       rawSize()           const override
+  { return m_nModules == 1 ? JungfrauRawLayout::Bytes : 0; }
   unsigned     rawShape(unsigned* shape) const override
   {
     shape[0] = 1;
@@ -54,7 +55,7 @@ private:
   unsigned m_nModules{0};               // From the lane mask, as Gpu::Jungfrau
   float*   m_peds_d{nullptr};           // [NRanges][nPixels()]
   float*   m_gains_d{nullptr};          // [NRanges][nPixels()]
-  JungfrauHotPixelCfg* m_hotCfg{nullptr};
+  JungfrauHotPixelCfg* m_hotCfg_d{nullptr};
   JungfrauHotPixelCtr* m_hotCtrs_d{nullptr};  // [nbuffers]
   uint16_t*            m_moduleIds_d{nullptr};  // [m_nModules]
 };

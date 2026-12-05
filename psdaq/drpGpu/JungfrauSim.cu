@@ -261,7 +261,7 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
     }
     fault = it->second;
   }
-  // The first-arrived packet is the GPU's reference for the others' headers
+  // The first-arrived right-sized packet is the GPU's reference for the others' headers
   bool faultFirst{false};
   auto const faultPkt = para.kwargs.find("sim_fault_first");
   if (faultPkt != para.kwargs.end()) {
@@ -292,8 +292,9 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
   chkError(cudaMalloc(&m_gains_d, nRanges * nPixels() * sizeof(*m_gains_d)));
 
   // Drp::Jungfrau's defaults, in dynamic gain
-  chkError(hostAlloc(&m_hotCfg, sizeof(*m_hotCfg)));
-  *m_hotCfg = {15000, 3400, false};
+  JungfrauHotPixelCfg const hotCfg{15000, 3400, false};
+  chkError(cudaMalloc(&m_hotCfg_d, sizeof(*m_hotCfg_d)));
+  chkError(cudaMemcpy(m_hotCfg_d, &hotCfg, sizeof(hotCfg), cudaMemcpyDefault));
   chkError(cudaMalloc(&m_hotCtrs_d,    pool.nbuffers() * sizeof(*m_hotCtrs_d)));
   chkError(cudaMemset( m_hotCtrs_d, 0, pool.nbuffers() * sizeof(*m_hotCtrs_d)));
 
@@ -310,7 +311,7 @@ JungfrauSim::~JungfrauSim()
   auto pool = m_pool->getAs<MemPoolGpu>();
   if (m_moduleIds_d)  chkError(cudaFree(m_moduleIds_d));
   if (m_hotCtrs_d)  chkError(cudaFree(m_hotCtrs_d));
-  if (m_hotCfg)     chkError(hostFree(m_hotCfg));
+  if (m_hotCfg_d)   chkError(cudaFree(m_hotCfg_d));
   if (m_gains_d)  chkError(cudaFree(m_gains_d));
   if (m_peds_d)   chkError(cudaFree(m_peds_d));
   pool->destroyCalibBuffers();
@@ -322,14 +323,6 @@ unsigned JungfrauSim::configure(const std::string& config_alias, Xtc& xtc, const
   if (rc) {
     logging::error("Gpu::JungfrauSim::configure failed for %s\n", m_para->device);
     return rc;
-  }
-
-  auto const prescaling = m_pool->getAs<MemPoolGpu>()->prescaleBufCnt() != 0;
-  if ((m_passthru || prescaling) && m_nModules > 1) {
-    m_error = std::string(m_passthru ? "CALIB" : "prescaling") +
-              " supports one module, not " + std::to_string(m_nModules);
-    logging::error("Gpu::JungfrauSim: %s", m_error.c_str());
-    return 1;
   }
 
   // As Drp::Jungfrau declares module 0, so psana reads the files as a jungfrau's; the
@@ -356,6 +349,9 @@ unsigned JungfrauSim::beginrun(Xtc& xtc, const void* bufEnd, const json& info)
   if (rc) {
     logging::error("Gpu::JungfrauSim::beginrun failed for %s\n", m_para->device);
   }
+
+  // As Gpu::Jungfrau: a CALIB run can take darks for modules without constants
+  if (m_passthru)  return rc;
 
   // Real modules' constants if given their serials, '_'-separated, else random ones for
   // the three stages.  Range 2 (gain bits 10) is invalid: zeros there make its pixels
@@ -442,10 +438,10 @@ void JungfrauSim::recordEvent(cudaStream_t           stream,
                               const EventKernelArgs& args)
 {
   if (m_passthru) {
-    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg, m_hotCtrs_d});
+    _event<JungfrauRaw><<<blocks, threads, 0, stream>>>(args, JungfrauRaw{m_moduleIds_d, m_hotCfg_d, m_hotCtrs_d});
     return;
   }
-  auto const hotCfg = m_nModules == 1 ? m_hotCfg : nullptr;
+  auto const hotCfg = m_nModules == 1 ? m_hotCfg_d : nullptr;
   JungfrauCalib const calib{m_peds_d, m_gains_d, m_nModules, nPixels(), m_moduleIds_d, hotCfg, m_hotCtrs_d};
   _event<JungfrauCalib><<<blocks, threads, 0, stream>>>(args, calib);
 }

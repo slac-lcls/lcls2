@@ -127,18 +127,12 @@ unsigned _checkHeader(uint8_t const* hdr, uint8_t const* ref, uint16_t moduleId)
   return bad;
 }
 
-// Scatter each module's packets to where their headers say, calling op.pixel(module, i,
-// value, present) for every pixel and op.module(module, header) once per block, header
-// being the first-arrived packet's, or null.  The nested packet offsets are computed,
-// not walked serially, from the fixed packet size:
-//
+// Scatter each module's packets to the slots their headers name, calling op.pixel() per
+// pixel and op.module() once per block; returns the event's Damage bits, valid in thread 0.
+// Packet offsets are computed from the fixed size, not walked; each tail is read for size:
 //   [header lw][sub-frame 0 padded to lw][tail lw][sub-frame 1 padded][tail lw]...
-//
-// Each packet's tail is still read, to check its size.  Returns the event's Damage bits,
-// valid in thread 0.  The checks are Drp::Jungfrau::_event()'s, but where it stops placing
-// packets at the first bad one, this places every packet with a valid packetnum and drops
-// only wrong-sized ones; framenum isn't compared with the L1Accept count, which the device
-// doesn't have.
+// Unlike Drp::Jungfrau, every right-sized packet is placed, and framenum isn't checked
+// against the L1Accept count, which the device doesn't have.
 template <class Op>
 static __device__
 uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t const* moduleIds,
@@ -194,7 +188,9 @@ uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t c
     // an extra packet, which is dropped.  Only block 0's damage is reported, so only it
     // checks the packets.
     auto const checker = blockIdx.x == 0;
-    auto const hasRef  = pktOk(0);
+    unsigned refPkt{0};                 // The first right-sized packet: the headers' reference
+    while (refPkt < PacketNum && !pktOk(refPkt))  ++refPkt;
+    auto const ref = refPkt < PacketNum ? pktBase + refPkt * pktPitch : nullptr;
     unsigned bad{0};
     for (auto pkt = threadIdx.x; pkt < PacketNum; pkt += blockDim.x) {
       if (!pktOk(pkt)) {                // Wrong size: drop
@@ -202,14 +198,14 @@ uint16_t jungfrauScatter(const EventPayload& pyld, unsigned nModules, uint16_t c
         continue;
       }
       auto const hdr = pktBase + pkt * pktPitch;
-      if (checker)  bad |= _checkHeader(hdr, hasRef ? pktBase : nullptr, moduleIds[module]);
+      if (checker)  bad |= _checkHeader(hdr, ref, moduleIds[module]);
       auto const pktNum = _loadHalves<uint32_t>(hdr + pktNumOff);
       if (pktNum < PacketNum)  slotToPacket[pktNum] = uint8_t(pkt);
     }
     if (bad)  atomicOr(&pktDamage, bad);
     __syncthreads();
 
-    if (threadIdx.x == 0)  op.module(module, hasRef ? pktBase : nullptr);
+    if (threadIdx.x == 0)  op.module(module, ref);
     if (checker) {                      // Block-uniform, so all of block 0 reaches the barrier
       bool missing{false};
       for (auto slot = threadIdx.x; slot < PacketNum; slot += blockDim.x) {
@@ -247,10 +243,10 @@ struct JungfrauCalibOp
   float*       out;
 
   __device__ void module(unsigned, uint8_t const*) {}
-  __device__ void pixel(unsigned module, unsigned i, uint16_t value, bool present)
+  __device__ void pixel(unsigned module, unsigned elem, uint16_t value, bool present)
   {
     using namespace JungfrauLayout;
-    auto const idx = module * ModulePixels + i;
+    auto const idx = module * ModulePixels + elem;
     if (!present) {
       out[idx] = 0.f;
       return;
@@ -265,7 +261,7 @@ struct JungfrauCalibOp
 // CPU DRP records them, counting hot pixels by Drp::Jungfrau::_countNumHotPixels()'s rule
 struct JungfrauRawOp
 {
-  JungfrauHotPixelCfg cfg;              // A copy: the original is in host memory
+  JungfrauHotPixelCfg cfg;              // A copy, so the loop reads registers
   uint8_t*            raw;
   unsigned            hot{0};           // This thread's hot pixels
 
@@ -283,9 +279,9 @@ struct JungfrauRawOp
     _storeBytes(raw + HotPixelThresh, cfg.threshold);
     _storeBytes(raw + MaxHotPixels,   cfg.maxHotPixels);
   }
-  __device__ void pixel(unsigned, unsigned i, uint16_t value, bool present)
+  __device__ void pixel(unsigned, unsigned elem, uint16_t value, bool present)
   {
-    ((uint16_t*)raw)[i] = value;        // Absent packets read as zeros
+    ((uint16_t*)raw)[elem] = value;     // Absent packets read as zeros
     constexpr uint16_t gainBits{3 << 14};
     constexpr uint16_t dataBits{(1 << 14) - 1};
     auto const adu = value & dataBits;
@@ -338,9 +334,9 @@ struct JungfrauCalib
     struct Both {
       JungfrauCalibOp& calib;
       JungfrauRawOp    raw;
-      __device__ void module(unsigned m, uint8_t const* h) { raw.module(m, h); }
-      __device__ void pixel(unsigned m, unsigned i, uint16_t v, bool p)
-      { calib.pixel(m, i, v, p);  raw.pixel(m, i, v, p); }
+      __device__ void module(unsigned module, uint8_t const* header) { raw.module(module, header); }
+      __device__ void pixel(unsigned module, unsigned elem, uint16_t value, bool present)
+      { calib.pixel(module, elem, value, present);  raw.pixel(module, elem, value, present); }
     } both{calib, {*hotCfg, pyld.raw}};
     auto const damage = jungfrauScatter(pyld, nModules, moduleIds, tid, stride, both);
     both.raw.finish(&hotCtrs[pyld.pebbleIdx]);

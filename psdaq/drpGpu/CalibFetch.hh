@@ -19,8 +19,11 @@ inline void runOf(const nlohmann::json& runInfo, std::string& exp, unsigned& run
   run = 0;
   if (runInfo.contains("run_info")) {
     auto const& info = runInfo["run_info"];
-    if (info.contains("experiment_name"))  exp = info["experiment_name"];
-    if (info.contains("run_number"))       run = info["run_number"];
+    // A wrong type would throw out of BeginRun; leave the default instead
+    if (info.contains("experiment_name") && info["experiment_name"].is_string())
+      exp = info["experiment_name"];
+    if (info.contains("run_number") && info["run_number"].is_number_unsigned())
+      run = info["run_number"];
   }
 }
 
@@ -56,6 +59,7 @@ inline int fetchCalibConstants(const char* who, const char* module, const char* 
     for (Py_ssize_t i = 0; i < PyList_Size(msgs); ++i) {
       auto msg = PyUnicode_AsUTF8(PyList_GetItem(msgs, i));
       if (msg)  warns.push_back(msg);
+      else      PyErr_Clear();          // Else the next C-API call fails on it
     }
   }
   int err{1};

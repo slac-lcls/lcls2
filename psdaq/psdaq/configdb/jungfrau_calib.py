@@ -45,7 +45,7 @@ def _detector(sernos, calibdet):
         _fail(f'modules {sernos} are in no calibdb detector')
         return None
     if len(entries) > 1:
-        _fail(f'modules {sernos} are in calibdb detectors {[e[0] for e in entries]}: '
+        _fail(f'modules {sernos} are in calibdb detectors {[entry[0] for entry in entries]}: '
               'choose one with the calibDet kwarg')
         return None
     return entries[0]

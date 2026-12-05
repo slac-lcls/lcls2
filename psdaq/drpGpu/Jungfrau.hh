@@ -42,9 +42,10 @@ public:
   { return JungfrauLayout::subframeCount(m_nModules); }
   unsigned     firstDataSubframe() const override { return FirstDataTdest; }
 
-  // One module's raw as Drp::Jungfrau records it; capacity, so unconditional.  CALIB and
-  // prescaling are refused at Configure for more than one module.
-  size_t       rawSize()           const override { return JungfrauRawLayout::Bytes; }
+  // One module's raw as Drp::Jungfrau records it.  The recorder can't describe more, so
+  // several modules have no raw block: BEAM records calibrated data only, CALIB is refused.
+  size_t       rawSize()           const override
+  { return m_nModules == 1 ? JungfrauRawLayout::Bytes : 0; }
   unsigned     rawShape(unsigned* shape) const override
   {
     shape[0] = 1;
@@ -65,7 +66,7 @@ private:
   unsigned             m_nModules;      // From the lane mask, as on the CPU side
   float*               m_pedsVec_d;     // [NRanges * nPixels()]
   float*               m_gainsVec_d;    // [NRanges * nPixels()]
-  JungfrauHotPixelCfg* m_hotCfg;        // Pinned: the graph is recorded before Configure
+  JungfrauHotPixelCfg* m_hotCfg_d;      // The graph, recorded before Configure, holds the pointer
   JungfrauHotPixelCtr* m_hotCtrs_d;     // [nbuffers], for the raw policies
   uint16_t*            m_moduleIds_d;   // [m_nModules], each packet's expected moduleID
 };
