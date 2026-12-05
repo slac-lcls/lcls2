@@ -184,6 +184,30 @@ class NativeTests(unittest.TestCase):
         for key in ('PSANA_TEST', 'KVIKIO_AUTO_DIRECT_IO', 'CUDA_VISIBLE_DEVICES', 'LD_PRELOAD'):
             self.assertNotIn(key, env)
 
+    def test_cache_paths_are_pinned_not_inherited(self):
+        pinned = self.root/'pinned-cache'
+        pinned.mkdir()
+        self.runtime['environment'].update(CUPY_CACHE_DIR=str(pinned), CUDA_CACHE_PATH=str(pinned))
+        with patch.dict(os.environ, {'CUPY_CACHE_DIR': '/ambient', 'CUDA_CACHE_PATH': '/ambient', 'HOME': '/home-test'}):
+            env = n.native_environment(self.request, self.runtime)
+        self.assertEqual(env['CUPY_CACHE_DIR'], str(pinned))
+        self.assertEqual(env['CUDA_CACHE_PATH'], str(pinned))
+        self.assertEqual(env['HOME'], '/home-test')
+        for key in ('CUPY_CACHE_DIR', 'CUDA_CACHE_PATH'):
+            self.runtime['environment'].pop(key)
+        with patch.dict(os.environ, {'CUPY_CACHE_DIR': '/ambient', 'CUDA_CACHE_PATH': '/ambient'}):
+            env = n.native_environment(self.request, self.runtime)
+        self.assertNotIn('CUPY_CACHE_DIR', env)
+        self.assertNotIn('CUDA_CACHE_PATH', env)
+
+    def test_invalid_cache_paths_and_unrelated_overrides_rejected(self):
+        for key, value in [('CUPY_CACHE_DIR', 'relative'), ('CUDA_CACHE_PATH', str(self.root/'missing')),
+                           ('CUDA_VISIBLE_DEVICES', '0')]:
+            bad = copy.deepcopy(self.runtime)
+            bad['environment'][key] = value
+            with self.assertRaises(ValueError):
+                n.native_environment(self.request, bad)
+
     def test_cpu_and_gpu_work_match_independent_reference(self):
         case = dict(bds=2, workload='cpu-raw', iterator='steps')
         result = n.check_rows(self.rows(2), self.reference['events'], case)

@@ -1,7 +1,9 @@
 # Allocation and placement preparation
 
-`prepare_site.py` runs **directly in a single-node sbatch script**, outside any
-srun step. It detects the allocated cluster and creates a fresh `perlmutter-raw-site-v1`
+`prepare_site.py` runs directly in a single-node batch or interactive allocation
+shell, outside numeric workload steps. Accepted shell step IDs are `batch`,
+`interactive` and `4294967290`. Choose queue, walltime and orchestration in the
+[common campaign plan](../../../docs/performance/templates/pr-regression.md). It detects the allocated cluster and creates a fresh `perlmutter-raw-site-v1`
 or `sdf-raw-site-v1` manifest. SDF requires explicit NIC endpoints and MPI launcher;
 see [SDF execution](SDF.md). The remaining examples describe Perlmutter.
 It never submits a job or enables campaign qualification flags. A site manifest
@@ -106,5 +108,5 @@ Agent next steps: obtain independent code/evidence review, qualify disposable
 step timeout/signal cleanup, then run the six short native workload smoke cases
 and qualify cache/byte accounting, instrumentation overhead and component bounds.
 Only after those reviews may a new profile enable its qualification flags and
-proceed through correctness, timed A/A and A/B. Placement success alone supplies
+proceed through correctness, the declared A/A policy and paired A/B. Placement success alone supplies
 none of those approvals or performance claims.

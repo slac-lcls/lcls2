@@ -88,7 +88,8 @@ def capture(args):
     job, node = os.environ.get('SLURM_JOB_ID', ''), os.uname().nodename
     selected_site = compute_site()
     require(getattr(args, 'site', 'auto') in ('auto', selected_site), 'requested cluster differs; connect to target before preparation')
-    require(os.environ.get('SLURM_STEP_ID', 'batch') == 'batch', 'run directly in sbatch, outside an srun step')
+    require(os.environ.get('SLURM_STEP_ID', 'batch') in ('batch', 'interactive', '4294967290'),
+            'run in allocation batch or interactive shell, outside a workload step')
     require(os.environ.get('SLURM_JOB_NUM_NODES') == '1', 'single-node allocation required')
     output, runtime_path = canonical(args.output), canonical(args.runtime)
     require(not output.exists() and not output.is_symlink(), 'output already exists')

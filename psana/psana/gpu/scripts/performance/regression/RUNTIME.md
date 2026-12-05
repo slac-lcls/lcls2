@@ -16,13 +16,13 @@ environment on the login node. Set compiler/module/CUDA paths explicitly. Both
 revisions must use this same dependency environment; do not install or upgrade
 packages between builds/captures/samples.
 
-Write a JSON object containing exactly these six keys, with their real site
+Write a JSON object containing these six required keys, with their real site
 values: `PATH`, `LD_LIBRARY_PATH`, `CUDA_HOME`, `CUDA_PATH`, `CONDA_PREFIX`, and
 `LCLS_CALIB_HTTP`. PATH/library entries must be absolute with no empty entries.
 Use the Python environment and site/CUDA libraries, without another psana
 installation's bin/lib paths. Do not source an existing psana activate.sh.
 
-For example, after site activation and setting the six environment variables:
+For example, after site activation and setting the six required environment variables:
 
 ```bash
 python - <<'PY'
@@ -36,6 +36,13 @@ PY
 
 Keep this file and compiler/module setup with the campaign. It contains selected
 runtime paths, not a dump of the full process environment or credentials.
+
+Optional `CUPY_CACHE_DIR` and `CUDA_CACHE_PATH` may also be pinned in this JSON.
+Create absolute writable directories in the campaign scratch workspace before
+preparation. They are validated during build preparation and native launches;
+ambient values are stripped. Use the same shared environment for A/B and record
+cache reuse/warmup in the plan. Do not replace HOME. Directory contents are
+mutable; their paths do not prove equal compilation-cache state.
 
 ## 2. Build each exact revision on login
 
@@ -90,7 +97,7 @@ the adapter's runtime verifier. It does not construct DataSource, read run51,
 prove a multi-rank MPI launch, or exercise the six regression cases. Native
 smoke runs must still detect any previously unobserved library or API mismatch.
 
-New manifests declare `path_policy: isolated-install-v1`. Their six-key
+New manifests declare `path_policy: isolated-install-v1`. Their pinned
 `environment` is the common dependency environment. The adapter adds only the
 selected install's `bin` and `lib` paths and sets its exact Python package path.
 It verifies the full installed support-file inventory and rejects mixed psalg

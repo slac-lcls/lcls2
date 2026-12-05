@@ -1,135 +1,111 @@
-# Maintained PR regression controller
+# Common performance toolkit
 
-This source-only template creates **new** frozen campaigns. It does not alter or
-import execution code from the PR187/208 or PR299 archives. It implements profile
-freezing, paired scheduling, process isolation/timeouts, receipt validation and
-analysis. A campaign supplies a reviewed native adapter for its exact psana
-revisions and site; there is no claim that a generic adapter works across changing
-private runtime APIs. The supplied profile is deliberately not execution-ready.
+Start with the [common campaign guide](../../../docs/performance/templates/pr-regression.md).
+It owns the campaign policy, plan, variable choices and compact publication
+requirements. There is one maintained toolkit in lcls2; historical campaign
+copies are not alternative runners. The shipped `profile.json` is a blocked
+run51 example, not a mandatory six-case plan or an execution-ready profile.
 
-Read [campaign requirements and agent instructions](../../../docs/performance/templates/pr-regression.md)
-and the [dataset decision](../../../notes/pr_regression_template_20261116/README.md).
+This controller handles profile freezing, balanced paired scheduling, process
+isolation/timeouts, receipt checks and statistical summaries. The native raw
+adapter has an explicitly limited run51/A100 contract. Different detectors,
+private APIs, settings or sites require verified support in this common toolkit;
+Markdown choices alone cannot qualify them.
 
-For the next campaign, use the [PR performance handoff](../../../docs/performance/templates/pr-performance-handoff.md).
-The reusable-template task is complete; exact PR builds, component bounds and
-qualification receipts, and gated correctness/A/A/A/B execution belong to that
-one campaign task. The overhead study is retained as an unresolved limitation.
+## Commands and frozen configuration
 
-## Repository ownership
-
-This whole maintained toolkit, including the native worker, adapter, preparation
-helpers, profiles and tests, stays in lcls2. Campaign-specific changes are reviewed
-and committed in lcls2. Pin that toolkit revision separately from the two runtime
-revisions. Publish the resulting exact bundle and reports to **psana-performance**,
-following [the two-repository procedure](../../../docs/performance/templates/performance-repository.md).
-Copies in historical archives are frozen evidence, not maintained runners.
-
-`prepare` copies only explicitly listed artifacts and records the controller hash.
-It does not discover transitive dependencies or copy `campaign.py` itself. Freeze
-that controller explicitly and preserve every required helper/import path before
-execution; include the exact prepared controller and dependencies in publication.
-
-## Choose the execution cluster
-
-Run `python -B select_site.py` from this directory and announce the detected
-cluster. Use that cluster unless the task explicitly names another. The profile's
-`site: perlmutter` is a placeholder, not a routing default. Set the new campaign's
-site and dataset root from the confirmed target. See [SDF execution](SDF.md) for
-Open MPI, physical NIC counters, and site-specific preparation. The historical
-`perlmutter_adapter.py` filename now hosts shared execution; do not duplicate it.
-
-## Commands
-
-Requires Python 3.9+ and its standard library. From the repository root:
+Requires Python 3.9+ and its standard library. From this directory:
 
 ```bash
-python -B psana/psana/gpu/scripts/performance/regression/test_campaign.py -v
-python -B psana/psana/gpu/scripts/performance/regression/campaign.py prepare \
-  psana/psana/gpu/scripts/performance/regression/profile.json /new/scratch/campaign
+python -B select_site.py
+python -B campaign.py prepare /absolute/profile.json /new/scratch/campaign
 ```
 
-`prepare` always refuses an existing destination. It copies supplied artifacts,
-resolves artifact paths relative to the submitted JSON, records the exact profile
-and controller digest, and generates all phase schedules plus explicit blockers.
-For adapter_command use absolute executable/script paths and standalone
-`{request}` and `{result}` tokens. There is no shell interpolation. Once prepared,
-do not edit the profile or receipts; prepare a new directory after changes.
+Use the detected cluster unless the task requests another. Recheck identity at
+the destination; the example's `site` is not a routing default. See [SDF.md](SDF.md).
 
-For a **qualified**, reviewed campaign inside its authorized compute allocation:
+`prepare` refuses an existing destination, copies explicitly listed artifacts,
+resolves relative artifact paths against the submitted JSON, and records profile,
+controller and schedule identities. It does not copy the controller or discover
+transitive imports. Freeze the full needed toolkit at an immutable lcls2 commit
+and execute the identical controller throughout. The adapter command is an argv
+array with absolute executable/script paths and standalone `{request}` and
+`{result}` tokens; there is no shell interpolation. Prepare again in a new
+directory after changing configuration.
+
+Inside a qualified compute allocation, using that frozen controller:
 
 ```bash
-python -B /frozen/source/campaign.py execute /scratch/campaign correctness
-python -B /frozen/source/campaign.py execute /scratch/campaign aa
-python -B /frozen/source/campaign.py execute /scratch/campaign ab
-python -B /frozen/source/campaign.py summarize /scratch/campaign ab
+python -B campaign.py execute /scratch/campaign correctness
+python -B campaign.py execute /scratch/campaign aa
+python -B campaign.py execute /scratch/campaign ab
+python -B campaign.py summarize /scratch/campaign ab
 ```
 
-The controller must be byte-identical to the prepared version. It never submits
-Slurm jobs. Every phase gets a new directory; interruption/failure is preserved
-and cannot be silently resumed or overwritten. Correctness precedes A/A; passing
-A/A precedes A/B. `profile` is a separate diagnostic phase after correctness and
-never contributes to clean timing. Four/six/etc. even pair counts balance AB/BA
-order within each cell. A/A runs the baseline installation on both sides.
+The controller never submits jobs. `aa_policy` defaults to `required` for old and
+new profiles: passing correctness precedes A/A, and equivalent A/A precedes A/B.
+A scoped study may instead predeclare `aa_policy: omitted` plus a nonempty
+`aa_omission_reason`; omit the `aa` command in that case. The plan has no A/A
+samples and executing/summarizing A/A is rejected, not reported as passed. A/B
+still requires correctness, a complete cohort and unchanged allocation/placement.
+The numerical summary includes the A/A policy and omission reason; an equivalent
+loop interval does not certify an omitted noise check. Every selected case and
+pair is required. `profile` is diagnostic after correctness and is not clean
+performance timing. Choose the `cases` list in configuration rather than forking
+the scheduler; unsupported native cases still fail explicitly.
 
-Each native process receives request.json and writes result.json; stdout/stderr,
-argv, exit code and external wall time remain alongside it. Native evidence must use distinct files inside its sample folder and is
-hash-checked before acceptance. Full observed settings must equal the frozen
-contract; qualification flags also require hashed receipt artifacts. Every configured cell/pair is required. Failures,
-missing results, settings changes, placement changes, nonfinite timing and cache
-violations reject the phase. Never filter out a slow sample after seeing timings.
+Each phase gets a new directory. Failed or interrupted execution cannot be
+silently overwritten/resumed. Each native process receives a request and returns
+a result; argv, exit code and external wall time remain in the working directory.
+The controller checks exact settings, input identity, finite positive timing,
+local distinct evidence files, accepted hashes, cache state and stable placement.
+A new allocation requires a new cohort. These integrity checks do not establish
+the truth of arbitrary adapter assertions; review and native qualification do.
 
-`summary` output reports primary loop-time and secondary setup/first-batch/process
-changes separately. Positive means candidate slower. It uses the mean of paired
-percent changes and a two-sided 95% Student-t interval (rounded tabulated critical
-values), with the profile's predeclared symmetric margin. Only an interval fully
-inside that margin is equivalent; entirely above/below is regression/improvement;
-overlap is inconclusive. The overall A/B label `not-equivalent` is **not** a claim
-of regression: inspect each cell's outcome. Intervals are descriptive and assume
-independent paired blocks; six pairs are a screen, not a universal performance
-claim. Do not add independently maximized timing phases or pool sites/cells.
+## Analysis and publication
 
-This controller checks a contract, not the truth of arbitrary adapter assertions.
-The adapter code, numerical reference, native instrumentation and receipts need
-independent review and hardware qualification. Synthetic CPU tests prove the
-controller's failure handling; they are not native psana acceptance.
+The summary reports primary loop time and secondary setup/first-batch/process
+comparisons separately. Positive paired percentage means candidate slower.
+It uses mean paired percentage changes and a two-sided 95% Student-t interval
+with rounded tabulated critical values and a predeclared symmetric margin.
+Inside the margin is equivalent; entirely above/below is regression/improvement;
+overlap is inconclusive. Overall `not-equivalent` does not imply regression.
+Do not pool different cells/sites, sum independently maximized phases or claim
+that six pairs establish universal performance. `network_samples` retain per-case
+RX/TX and selected-byte ratios; node-wide traffic is not storage-only attribution.
 
-Read the [component performance policy](../../../docs/performance/templates/component-regression.md)
-for reuse of existing unit/device tests and native scheduling counters. The six
-raw cases stay unchanged. The controller's loop-equivalence gate is only one
-part of campaign acceptance: qualified component bounds require adapter evidence
-and results review; this controller does not yet collect or automatically gate
-those counters. Do not treat `profile`'s single diagnostic pair as a statistical
-component-timing comparison.
+Publish results, individual samples and lightweight reproduction notes in
+psana-performance, linking immutable lcls2 toolkit and runtime commits. Follow
+[the compact publication policy](../../../docs/performance/templates/performance-repository.md),
+including its explicit destination-schema migration dependency. Full working
+logs, exact copied bundles and every review transcript are not default exports.
+A new toolkit revision does not relabel historical benchmark provenance.
 
-A [Perlmutter native raw adapter](NATIVE.md) is now implemented for the six run51
-cells, targeting the current PR298 API and KvikIO 26.10. It remains **unqualified**:
-site/input/runtime manifests, native smoke/cleanup tests and instrumentation
-qualification are required before execution. The shipped profile remains blocked.
-SDF is not yet supported by this adapter. Native indexed artifacts are checked
-by the controller at acceptance and summarization; requests now include the
-controller timeout so native cleanup can reserve headroom.
+## Native preparation references
 
-Use the [runtime preparation driver](RUNTIME.md) for isolated exact-revision
-builds, compute-node runtime capture and baseline/candidate compatibility checks.
+The same raw adapter dispatches to Perlmutter/Cray MPICH and SDF/Open MPI; its
+historical `perlmutter_adapter.py` filename is not a reason to duplicate it.
+Hardware qualification is specific to the measured runtime pair/site. Earlier
+receipts do not automatically qualify current code. In particular, the maintained
+SDF runtime/site capture, smoke/accounting and worker paths still need full
+native campaign qualification beyond the earlier launch/NIC and cleanup probes.
 
-Use the [allocation and placement driver](SITE.md) inside each new Perlmutter
-allocation to freeze CPU/GPU placement and probe the adapter's launch flags and
-physical NIC counters before native workload qualification.
+- [NATIVE.md](NATIVE.md): supported raw workload and adapter/result checks.
+- [PREPARE.md](PREPARE.md): input identity and private staging.
+- [RUNTIME.md](RUNTIME.md): isolated builds, explicit runtime/cache environment.
+- [SITE.md](SITE.md): batch/interactive allocation and placement checks.
+- [CLEANUP.md](CLEANUP.md): bounded disposable launcher/cleanup checks.
+- [SMOKE.md](SMOKE.md) and [ACCOUNTING.md](ACCOUNTING.md): native work and input/cache/traffic checks.
+- [OVERHEAD.md](OVERHEAD.md): observer diagnostics, whose recorded estimates remain inconclusive.
 
-Disposable launcher/controller fault checks: [CLEANUP.md](CLEANUP.md). These use
-sleeping CPU ranks and do not replace native workload or performance qualification.
+Use [component guidance](../../../docs/performance/templates/component-regression.md)
+to select required bounds in the plan. The controller does not automatically gate
+all component counters; its loop verdict is only part of a campaign conclusion.
 
-[Perlmutter disposable cleanup qualification, 2026-11-18](../../../notes/pr_regression_cleanup_20261118/README.md): five cases passed; default profile flags remain false.
+Run offline toolkit tests from this directory:
 
-Native six-cell smoke driver and agent instructions: [SMOKE.md](SMOKE.md).
+```bash
+python -B -m unittest discover -s . -p 'test_*.py'
+```
 
-Full-prefix cache and traffic qualification: [ACCOUNTING.md](ACCOUNTING.md).
-Read the [10k qualification report](../../../notes/pr_regression_accounting_20261118/README.md)
-for preserved attempts, actual acceptance status and remaining limitations.
-
-Runner instrumentation qualification and agent instructions: [OVERHEAD.md](OVERHEAD.md).
-This compares full accounting against count-only observation; minimal results
-are isolated from normal PR acceptance. The [completed three-mode study](../../../notes/pr_regression_abc_20261119/README.md)
-records inconclusive overhead estimates. Use identical instrumentation for
-comparisons, but do not assume its cost is equal across configurations. No gate
-is waived; component bounds, qualification receipts and clean A/A remain pending.
+Synthetic tests and mocked scheduler probes are not real MPI/GPU qualification.

@@ -89,6 +89,7 @@ class SiteTests(unittest.TestCase):
         if mode == 'existing-folder':(root/'site.json.capture').mkdir()
         environment=dict(SLURM_JOB_ID='123',SLURM_STEP_ID='batch',SLURM_JOB_NUM_NODES='1',SLURM_JOB_GPUS='0')
         if mode == 'wrong-step':environment['SLURM_STEP_ID']='0'
+        if mode in ('interactive', '4294967290'):environment['SLURM_STEP_ID']=mode
         if mode == 'multiple-nodes':environment['SLURM_JOB_NUM_NODES']='2'
         if mode == 'missing-gpu':environment['SLURM_JOB_GPUS']='1'
         changed=[False]
@@ -144,6 +145,12 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(len(report['probes']),4)
             self.assertEqual(report['nic_delta']['backend'],'ethtool-physical-v1')
             self.assertEqual(report['nic_delta']['rx_bytes'],0)
+
+    def test_interactive_allocation_capture(self):
+        for step in ('interactive', '4294967290'):
+            for selected_site in ('perlmutter', 'sdf'):
+                with self.subTest(step=step, site=selected_site), tempfile.TemporaryDirectory() as temp:
+                    self.run_capture(Path(temp), mode=step, site_name=selected_site)
 
     def test_failed_launch_never_publishes(self):
         with tempfile.TemporaryDirectory() as temp:

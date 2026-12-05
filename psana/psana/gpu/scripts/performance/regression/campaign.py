@@ -48,6 +48,15 @@ def write(path, value):
     Path(path).write_text(json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + '\n')
 
 
+def aa_policy(config):
+    policy = config.get('aa_policy', 'required')
+    require(policy in ('required', 'omitted'), 'aa_policy must be required or omitted')
+    if policy == 'omitted':
+        reason = config.get('aa_omission_reason')
+        require(isinstance(reason, str) and reason.strip(), 'A/A omission requires a predeclared reason')
+    return policy
+
+
 def validate(config, ready=False):
     require(config['schema'] == SCHEMA, 'unknown schema')
     require(re.fullmatch(r'[a-z0-9][a-z0-9-]*', config['campaign_id']), 'unsafe campaign id')
@@ -60,6 +69,7 @@ def validate(config, ready=False):
     require(config['dataset']['events'] > 0, 'invalid event count')
     require(config['warmup']['policy'] == 'separate-process-before-cache-conditioning', 'invalid warmup policy')
     require(config['warmup']['events'] > 0, 'warmup events required')
+    aa_policy(config)
     require(config['cases'], 'no cases')
     names = [c['id'] for c in config['cases']]
     require(len(names) == len(set(names)), 'duplicate case')
@@ -115,6 +125,8 @@ def validate(config, ready=False):
 
 def schedule(config, phase):
     require(phase in PHASES, 'unknown phase')
+    if phase == 'aa' and aa_policy(config) == 'omitted':
+        return []
     result = []
     repetitions = 1 if phase in ('correctness', 'profile') else config['pairs']
     for case in config['cases']:
@@ -244,10 +256,13 @@ def run_command(argv, output, timeout):
 def execute(root, phase):
     config, plan = verify_prepared(root)
     require(os.environ.get('SLURM_JOB_ID'), 'execute inside an authorized compute allocation')
-    require(phase != 'ab' or summarize(root, 'aa')['acceptance'] == 'equivalent', 'A/A gate not passed')
+    needs_aa = aa_policy(config) == 'required'
+    require(phase != 'aa' or needs_aa, 'A/A omitted by frozen campaign policy')
+    if phase == 'ab' and needs_aa:
+        require(summarize(root, 'aa')['acceptance'] == 'equivalent', 'A/A gate not passed')
     if phase in ('aa', 'ab', 'profile'):
         require(summarize(root, 'correctness')['acceptance'] == 'correctness-pass', 'correctness gate not passed')
-    for prerequisite in (() if phase == 'correctness' else ('correctness', 'aa') if phase == 'ab' else ('correctness',)):
+    for prerequisite in (() if phase == 'correctness' else ('correctness', 'aa') if phase == 'ab' and needs_aa else ('correctness',)):
         require(read(root / prerequisite / 'state.json')['job_id'] == os.environ['SLURM_JOB_ID'],
                 'allocation changed; prepare a new cohort')
     destination = root / phase
@@ -301,6 +316,7 @@ def paired(left, right, margin):
 
 def summarize(root, phase):
     config, plan = verify_prepared(root)
+    require(phase != 'aa' or aa_policy(config) == 'required', 'A/A omitted by frozen campaign policy')
     destination = root / phase
     require(read(destination / 'state.json')['status'] == 'complete', 'phase not complete')
     expected = schedule(config, phase)
@@ -331,7 +347,7 @@ def summarize(root, phase):
         require(reference['placements'] == placements, 'placement changed since correctness')
         require(read(root / 'correctness' / 'state.json')['job_id'] == read(destination / 'state.json')['job_id'],
                 'allocation changed since correctness')
-    if phase == 'ab':
+    if phase == 'ab' and aa_policy(config) == 'required':
         require(summarize(root, 'aa')['acceptance'] == 'equivalent', 'A/A gate not passed')
     if phase in ('correctness', 'profile'):
         return dict(phase=phase, acceptance='correctness-pass' if phase == 'correctness' else 'diagnostic-only',
@@ -354,6 +370,8 @@ def summarize(root, phase):
             b = [rows[f'{case["id"]}-{phase}-{i:02d}-right'][metric] for i in range(config['pairs'])]
             cells[case['id']]['secondary_timings'][metric] = paired(a, b, config['equivalence_percent'])
     return dict(phase=phase, site=config['site'], profile_sha256=plan['profile_sha256'], cells=cells,
+                aa_policy=aa_policy(config),
+                aa_omission_reason=config.get('aa_omission_reason') if aa_policy(config) == 'omitted' else None,
                 acceptance='equivalent' if all(c['acceptance']=='equivalent' for c in cells.values()) else 'not-equivalent',
                 policy='paired percent loop-time change; two-sided 95% t interval; no pooling across cells/sites')
 

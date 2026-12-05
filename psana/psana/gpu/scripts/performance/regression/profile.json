@@ -3,6 +3,7 @@
   "campaign_id": "pr-number-site-date",
   "site": "perlmutter",
   "pairs": 6,
+  "aa_policy": "required",
   "timeout_seconds": 900,
   "equivalence_percent": 5.0,
   "cache_policy": "client-cold",

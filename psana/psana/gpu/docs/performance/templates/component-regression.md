@@ -2,9 +2,10 @@
 
 The campaign asks whether a PR keeps the production path within acceptable
 performance and resource boundaries. It does not recreate the unit/device test
-matrix. Keep the current six CPU/GPU raw cases, one GPU stream per BD, with
-fixed dataset, settings and topology. Add a workload only when a changed component
-is not exercised by those cases (for example calibrated work for constants sharing).
+matrix. Select the relevant cases in the common campaign plan; the six CPU/GPU
+raw cases and one stream per BD are the shipped example, not a required matrix.
+Freeze dataset, settings and topology within each comparison. Add a workload when
+a changed component needs it (for example calibrated work for constants sharing).
 A known multi-stream issue is not a reason to add a multi-stream acceptance case.
 
 This document refines the [agent workflow](pr-regression.md). It defines required
@@ -106,7 +107,8 @@ the current controller reports some secondary timings but does not gate them.
 
 ## Two complementary measurements, one workload matrix
 
-1. **Clean A/A then paired A/B:** same six cases and frozen controls; no per-item
+1. **Noise check and paired A/B:** use the declared A/A policy from the
+   [common guide](pr-regression.md), selected cases and frozen controls; no per-item
    tracing or intrusive monkeypatch timers. Persist only validated low-overhead
    counters, with overhead demonstrated during qualification.
 2. **Separate diagnostic evidence:** run the same relevant cases with counters

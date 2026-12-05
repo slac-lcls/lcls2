@@ -8,7 +8,7 @@ site manifest; there is no copied SDF workload implementation.
 
 Implementation support is distinct from campaign qualification. The shipped
 profile remains unqualified; each actual PR needs compatible builds, site/data
-receipts, component bounds and correctness -> A/A -> A/B. Small launch/NIC
+receipts, selected component bounds and correctness -> declared A/A policy -> A/B. Small launch/NIC
 validation does not establish run51 throughput, observer overhead or PR acceptance.
 
 ## Select and announce the cluster
@@ -87,7 +87,7 @@ instructions take precedence. Do not run benchmarks or full data hashes on login
    tests and normal completion/cleanup checks still apply.
 6. Set the new profile's `site` to `sdf`, use the SDF dataset root and artifacts,
    supply evidence-backed qualification receipts, freeze it, and run the existing
-   correctness/A/A/A/B commands within one allocation. No automatic flag changes.
+   correctness and declared A/A/A/B commands within one allocation. No automatic flag changes.
 
 ## Required network and cache evidence
 

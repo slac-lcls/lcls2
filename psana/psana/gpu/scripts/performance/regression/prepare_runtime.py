@@ -17,9 +17,8 @@ import sys
 import uuid
 
 from native_contract import (digest, file_hash, native_environment, read, require,
-                             runtime_evidence, write, compute_site, check_mpi)
+                             runtime_evidence, write, compute_site, check_mpi, validate_runtime_environment)
 
-ENV_KEYS = {'PATH', 'LD_LIBRARY_PATH', 'CUDA_HOME', 'CUDA_PATH', 'CONDA_PREFIX', 'LCLS_CALIB_HTTP'}
 DEPENDENCIES = ('numpy', 'mpi4py', 'cupy', 'cupyx', 'cupy_backends', 'kvikio')
 SHARED = ('python', 'python_version', 'environment', 'dependencies', 'native_libraries',
           'cupy_version', 'kvikio_version', 'cuda_runtime_version', 'cuda_driver_version', 'path_policy')
@@ -56,7 +55,7 @@ def inventory(root, code_only=False):
 
 def shared_environment(path, python):
     env = read(path)
-    require(set(env) == ENV_KEYS and all(isinstance(v, str) for v in env.values()), 'exact six-key environment required')
+    validate_runtime_environment(env)
     for key in ('PATH', 'LD_LIBRARY_PATH'):
         require(env[key] and all(Path(p).is_absolute() and p for p in env[key].split(':')), 'absolute nonempty path entries required: ' + key)
         for entry in env[key].split(':'):

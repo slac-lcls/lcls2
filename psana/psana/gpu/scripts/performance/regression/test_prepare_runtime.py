@@ -61,6 +61,20 @@ class RuntimeTests(unittest.TestCase):
         (Path(r['install'])/'lib/support.so').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError,'installed files changed'):p.checked_build(path,sha)
 
+    def test_pinned_cache_environment_survives_preparation(self):
+        cache = self.root/'cache'
+        cache.mkdir()
+        self.env.update(CUPY_CACHE_DIR=str(cache), CUDA_CACHE_PATH=str(cache))
+        self.envfile.write_text(json.dumps(self.env))
+        path, sha = self.build()
+        record = p.checked_build(path, sha)
+        self.assertEqual(record['environment']['CUPY_CACHE_DIR'], str(cache))
+        self.assertEqual(record['environment']['CUDA_CACHE_PATH'], str(cache))
+        self.env['CUDA_CACHE_PATH'] = 'relative'
+        self.envfile.write_text(json.dumps(self.env))
+        with self.assertRaisesRegex(ValueError, 'cache directory'):
+            p.shared_environment(self.envfile, self.args.python)
+
     def test_dirty_original_is_not_used_and_source_changes_fail(self):
         (self.repo/'untracked.txt').write_text('unrelated')
         path,sha=self.build();r=p.checked_build(path,sha)

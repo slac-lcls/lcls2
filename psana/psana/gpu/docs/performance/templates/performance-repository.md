@@ -1,79 +1,71 @@
-# lcls2 toolkit -> psana-performance record
+# Performance source and compact results
 
-The maintained templates and complete execution toolkit stay in lcls2. The
-psana-performance repository stores reports, evidence and immutable execution
-bundles. This replaces the old instruction to add new results to lcls2's
-`docs/performance/campaigns` and `scripts/campaigns` trees. Existing records and
-source files remain available; no old branch is frozen or deleted by this change.
+Maintain one execution toolkit and its common guide in **lcls2**, currently on
+`results/psana2-gpu-scaling`, for later integration into `features/psana2-gpu`.
+Publish measurements and lightweight reproduction/interpretation notes in
+**psana-performance**. Track bugs and follow-up work as **lcls2 GitHub issues**.
+Historical source snapshots remain history, not alternative maintained runners.
 
-## Pin the source independently of the measured revisions
+## Pin the code that actually ran
 
-Use the current reviewed lcls2 toolkit from `results/psana2-gpu-scaling` as the
-starting point; do not assume master contains it. Develop campaign-specific
-changes on an lcls2 task branch. After review and checks, commit all script,
-profile and helper changes and record the full toolkit SHA H. Preserve source
-repository, H and source path for every bundled file. Helpers under `notes/` are
-included in this inventory wherever used; directory naming does not exempt them.
+Record full toolkit SHA H independently of runtime baseline A and candidate B.
+Make reusable changes in the common lcls2 toolkit and review them before a new
+campaign. Variable cases, noise-check decisions, queues, deadlines and retry
+plans belong in the [campaign guide and per-campaign plan](pr-regression.md).
+Do not duplicate the controller for a PR or silently use each runtime's own
+benchmark implementation. Qualification depends on both actual runtime APIs.
 
-Baseline A and candidate B are independent runtime SHAs, built in isolated
-installations. H need not equal A or B. Use the same reviewed measurement and
-observer code for both runtimes. A changed private API requires a reviewed
-compatibility adjustment, not automatic selection of each side's own benchmark.
-Retain existing numerical, component, cache, placement and A/A qualification gates.
+During execution, freeze the controller, adapter and dependency files in the
+campaign workspace. The controller's artifact copier does not discover imports,
+copy itself or preserve arbitrary directory hierarchies. Verify complete imports
+against H and the intended runtime. Hashes and detailed receipts are useful for
+working checks; they are not a mandate to publish the entire workspace.
 
-## Prepare and freeze the execution bundle
+## Publish the minimum useful record
 
-Use a fresh owner-controlled campaign directory in site storage. Resolve and
-hash the explicitly listed artifact files before `campaign.py prepare`. For the
-maintained raw adapter these include the adapter, `native_worker.py`,
-`native_contract.py`, and `sdf_rank.py` for SDF, plus all actual extra dependencies.
-Retain required qualification/reference/runtime receipts and resolved configuration.
+Select an explicit psana-performance checkout and verify its origin and status.
+A compact campaign record should contain:
 
-The controller copies listed artifact files to names based on artifact keys and
-rewrites matching command arguments. It does not discover dependencies, preserve
-arbitrary directory hierarchies automatically, or copy itself. Explicitly freeze
-`campaign.py` and execute that exact copy for preparation and all phases. Check
-its hash agrees with `plan.json`. For a hierarchical custom bundle, prepare and
-review its import/path handling explicitly; the existing flat copier is not a
-general packaging system. Do not add unrelated source trees to PYTHONPATH to make
-an incomplete bundle run. Validate with mutable toolkit checkouts absent from the
-import path, while the selected A/B installation supplies psana.
+- A short report: question, conclusions, limitations, failed-attempt summary and
+  links to lcls2 issues. Distinguish implementation review from results review.
+- Original per-sample timing data (CSV/JSON), with case, revision, pair/order,
+  metric definitions and units; retain the values needed to recompute summaries.
+- Summary results and the analysis command/source revision, uncertainty method
+  and acceptance criteria. Reuse code in lcls2 instead of copying it per report.
+- Reproduction notes: immutable H/A/B links, commands, resolved settings, data
+  selection/identity and access instructions, relevant hardware/placement and
+  software versions. Small machine-readable configuration is useful when prose
+  would be ambiguous. No public credentials or unrestricted environment dumps.
+- A small manifest/index when supported by the results repository, with source
+  identities and hashes for the files actually published.
 
-Run the established implementation review and correctness -> A/A -> A/B procedure
-inside authorized compute allocations. Do not infer execution readiness from
-this documentation change or a profile's qualification booleans.
+Retain extra diagnostic excerpts only when they substantiate a conclusion or
+help reproduce a bug. Raw per-rank logs, full scheduler/agent transcripts,
+temporary checkouts, installed environments, caches, large XTC inputs and
+profiler traces are not blanket archive requirements. Keep needed working files
+until the campaign review and compact publication are complete; cleanup follows
+the task's retention policy and authorization. Record data-access/reconstruction
+limits honestly instead of claiming that a source commit alone recreates data.
 
-## Export into psana-performance
+Verify published links and sample counts, replay numerical summaries, and run
+appropriate checks for the supported record format. This is archive/numerical
+verification, not a new native qualification or scientific approval. Preserve
+failed/inconclusive outcomes and the exact revisions they describe.
 
-Set `PERFORMANCE_RECORDS_ROOT` to an explicit checkout of psana-performance. Verify
-its `git remote get-url origin`, branch and status; do not assume a sibling path
-or create a nested results tree inside lcls2 by accident. Read that checkout's
-`docs/record-format.md` and use its current supported record schema.
+## Existing archive format and migration
 
-Create `campaigns/<site>/pr-regression/<date>-pr<number>/` there with:
+At psana-performance commit `000753e6aedff6888402f6a791d97833443edb2c`, its
+`docs/record-format.md` and `tools/check_records.py` still require full `bundle/`
+and prepared-receipt exports for new `type: campaign` records. Legacy wrapper
+directories permit only their manifest. **The compact policy above does not yet
+make a report-only record pass that validator.** Update the destination schema
+and checker in a separately reviewed change before indexing a compact record;
+do not fabricate bundle files, downgrade validation or add unrecognized files to
+a legacy wrapper. Track this dependency in [lcls2#390](https://github.com/slac-lcls/lcls2/issues/390);
+it is separate from template correctness.
 
-- `README.md`: question, methods, results, timing/component verdicts and limitations.
-- `manifest.json`: independently pinned H/A/B sources, separate lifecycle states,
-  original profile/plan/runtime receipt references, and bundle/artifact hashes.
-- `bundle/`: exact controller and complete helper bundle that actually ran.
-- `evidence/`: prepared profile/plan, both runtime receipts, source-to-bundle origin
-  mapping, compact measurements, qualification and independent review receipts.
-
-The copy is an archival export. Do not rewrite internal receipt paths, patch old
-scripts, or change old source hashes to make it executable in its new location.
-Manifest paths describe exported files; the retained prepared receipts describe
-original execution paths. Large raw logs, native installs, inputs and profiler
-traces stay in retained site storage with paths, sizes, hashes and availability.
-
-Add the record to the top-level catalog and run, from the results checkout:
-
-```bash
-python3 -B tools/check_records.py
-python3 -B -m unittest discover -s tests -v
-```
-
-These checks verify archive integrity, not native performance acceptance. Run the
-independent results review and publish within the task's authorization. Avoid
-writing the new result into both repositories. Keep runner changes in lcls2 and
-link their exact commit in the result. Never treat the latest results-repository
-commit as the runtime or toolkit revision that was measured.
+Do not rewrite byte-frozen legacy imports or their old manifests to claim raw
+retention was completed. A current policy note can explain that the former raw
+archive requirement is superseded, once the destination format supports it.
+PR331's compact results already exist; only its reproduction/policy closeout is
+pending. Current template commits must not replace its measured source pins.

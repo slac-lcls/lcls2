@@ -129,7 +129,7 @@ placement are checked separately; an echoed JSON object alone proves nothing.
 
 ## Qualification sequence for the next agent
 
-1. Select and record exact baseline/candidate SHAs. Start with same-baseline A/A
+1. Select and record exact baseline/candidate SHAs. For the default noise check, start with same-baseline A/A
    qualification before any PR comparison. Review the source API on both sides;
    do not claim support for arbitrary earlier/future revisions.
 2. On authorized compute resources, prepare the private input prefix and independent
@@ -166,7 +166,7 @@ placement are checked separately; an echoed JSON object alone proves nothing.
    metrics when the reviewed component contract makes them required. Do not mark
    native_adapter qualified merely because these offline tests pass. Run the
    independent implementation/evidence review before enabling qualification flags.
-7. Prepare a fresh frozen campaign, then workload preflight, A/A, A/B in that order.
+7. Prepare a fresh frozen campaign, then workload preflight, the declared A/A policy, and A/B in that order.
    Run `profile` separately. Preserve all failures and review actual results before
    publishing a performance claim. No submit script is added by this step.
 

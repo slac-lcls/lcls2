@@ -111,6 +111,64 @@ class ControllerTests(unittest.TestCase):
             self.assertTrue(all(r['rx_bytes'] is None and r['rx_per_selected_byte'] is None for r in cell['network_samples']))
         with self.assertRaises(FileExistsError):self.execute('ab')
 
+    def prepare_without_aa(self):
+        self.config.update(aa_policy='omitted', aa_omission_reason='Scoped A/B screen; noise unqualified')
+        c.write(self.source, self.config)
+        self.prepared = self.root/'without-aa'
+        c.prepare(self.source, self.prepared)
+        self.config, self.plan = c.verify_prepared(self.prepared)
+
+    def test_omitted_aa_still_requires_correctness_and_labels_summary(self):
+        self.prepare_without_aa()
+        self.assertEqual(self.plan['phases']['aa'], [])
+        with self.assertRaises((FileNotFoundError, ValueError)):
+            self.execute('ab')
+        self.execute('correctness')
+        with self.assertRaisesRegex(ValueError, 'A/A omitted'):
+            self.execute('aa')
+        summary = self.execute('ab')
+        self.assertEqual(summary['aa_policy'], 'omitted')
+        self.assertEqual(summary['aa_omission_reason'], self.config['aa_omission_reason'])
+        self.assertEqual(summary['acceptance'], 'equivalent')
+        self.assertFalse((self.prepared/'aa').exists())
+        with self.assertRaisesRegex(ValueError, 'A/A omitted'):
+            c.summarize(self.prepared, 'aa')
+
+    def test_omitted_aa_keeps_allocation_and_placement_checks(self):
+        self.prepare_without_aa()
+        self.execute('correctness')
+        with patch.dict(os.environ, {'SLURM_JOB_ID': 'OTHER'}):
+            with self.assertRaisesRegex(ValueError, 'allocation changed'):
+                c.execute(self.prepared, 'ab')
+        self.assertFalse((self.prepared/'ab').exists())
+        original = self.row
+        def changed(request, folder=None):
+            row = original(request, folder)
+            if request['phase'] == 'ab':
+                row['placement']['cpu_affinity']['0'] = [99]
+            return row
+        with patch.object(self, 'row', changed):
+            with self.assertRaisesRegex(ValueError, 'placement changed since correctness'):
+                self.execute('ab')
+        self.assertEqual(c.read(self.prepared/'ab/state.json')['status'], 'failed')
+
+    def test_aa_policy_validation_and_cannot_change_after_preparation(self):
+        for policy, reason in [('sometimes', 'why'), ('omitted', ''), ('omitted', '  '), ('omitted', None)]:
+            bad = copy.deepcopy(self.config)
+            bad.update(aa_policy=policy, aa_omission_reason=reason)
+            with self.assertRaises(ValueError):
+                c.validate(bad)
+        old = copy.deepcopy(self.config)
+        old.pop('aa_policy', None)
+        self.assertEqual(c.aa_policy(old), 'required')
+        # Choosing omission after seeing A/A results is profile tampering.
+        self.execute('correctness')
+        changed = c.read(self.prepared/'profile.json')
+        changed.update(aa_policy='omitted', aa_omission_reason='post-hoc')
+        c.write(self.prepared/'profile.json', changed)
+        with self.assertRaisesRegex(ValueError, 'prepared profile changed'):
+            self.execute('ab')
+
     def test_failed_process_stops_and_preserves(self):
         with patch.dict(os.environ,{'SLURM_JOB_ID':'OFFLINE-TEST'}),patch.object(c,'run_command',return_value=9):
             with self.assertRaisesRegex(ValueError,'adapter failed'):c.execute(self.prepared,'correctness')

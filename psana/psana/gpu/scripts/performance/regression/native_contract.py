@@ -176,12 +176,25 @@ def check_selected_files(datasource, manifest):
         require(actual == expected, 'selected ' + attribute + ' differ in path/order')
 
 
+RUNTIME_ENV_KEYS = {'PATH', 'LD_LIBRARY_PATH', 'CUDA_HOME', 'CUDA_PATH', 'CONDA_PREFIX', 'LCLS_CALIB_HTTP'}
+CACHE_ENV_KEYS = {'CUPY_CACHE_DIR', 'CUDA_CACHE_PATH'}
+
+
+def validate_runtime_environment(environment):
+    require(RUNTIME_ENV_KEYS <= set(environment) <= RUNTIME_ENV_KEYS | CACHE_ENV_KEYS and
+            all(isinstance(value, str) for value in environment.values()),
+            'runtime environment requires six supported keys and optional cache directories')
+    for key in CACHE_ENV_KEYS & set(environment):
+        path = Path(environment[key])
+        require(path.is_absolute() and path.is_dir() and os.access(path, os.W_OK),
+                'cache directory must be absolute, existing and writable: ' + key)
+
+
 def native_environment(request, runtime):
     # Retain scheduler/Cray transport environment; replace workload/runtime overrides.
     env = {k: v for k, v in os.environ.items() if not k.startswith(('PS_', 'PSANA_', 'KVIKIO_', 'CUDA_', 'CUPY_', 'OMP_'))
            and k not in ('PYTHONPATH', 'PYTHONHOME', 'LD_PRELOAD', 'SIT_PSDM_OFFSITE')}
-    permitted = {'PATH', 'LD_LIBRARY_PATH', 'CUDA_HOME', 'CUDA_PATH', 'CONDA_PREFIX', 'LCLS_CALIB_HTTP'}
-    require(set(runtime['environment']) == permitted, 'runtime environment must pin all six supported keys')
+    validate_runtime_environment(runtime['environment'])
     env.update(runtime['environment'])
     policy = runtime.get('path_policy', 'legacy')
     require(policy in ('legacy', 'isolated-install-v1'), 'unknown runtime path policy')
