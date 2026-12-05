@@ -738,7 +738,6 @@ class CollectionManager():
         self.fast_reply_rate = 100           # Hz
         self.slow_update_enabled = False    # setter: self.set_slow_update_enabled()
         self.threads_exit = Event()
-        self.step_exit = Event()
         self.phase2_timeout = args.T
         self.user = args.user
         self.password = args.password
@@ -750,6 +749,7 @@ class CollectionManager():
         self.cydgram = dc.CyDgram()
         self.step_done = Event()
         self.step_thread_started = False # ensure thread only started once
+        self.step_sub = None             # StepDone PV subscription
 
         # instantiate DaqPVA object
         self.pva = DaqPVA(report_error=self.report_error) if not self.simulator else None
@@ -897,6 +897,8 @@ class CollectionManager():
         self.fast_reply_thread.join()
         if self.slow_update_thread is not None:
             self.slow_update_thread.join()
+        if self.step_thread_started:
+            self.step_done_thread.join()
 
     #
     # cmstate_levels - return copy of cmstate with only drp/teb/meb entries
@@ -2382,7 +2384,12 @@ class CollectionManager():
                 self.xpm.step_groups_clear(self.groups)    # default is no scanning
 
             if start_step_thread:
-                self.step_exit.clear()
+                # setup_step/setup_seq may have pointed pvStepDone at a different
+                # PV than the previous scan, so re-subscribe on every configure
+                if self.step_sub is not None:
+                    self.step_sub.close()
+                self.step_sub = self.xpm.monitor_StepDone(callback=self.step_done_callback)
+                logging.debug(f'condition_configure(): monitoring {self.xpm.pvStepDone}')
                 if not self.step_thread_started: # ensure thread only started once
                     # initialize stepdone thread
                     self.step_done_thread = Thread(target=self.step_done_func, name='stepdone')
@@ -2417,8 +2424,6 @@ class CollectionManager():
         ok = self.get_phase2_replies('unconfigure')
         if not ok:
             return False
-
-            self.step_exit.set()
 
         logging.debug('condition_unconfigure() returning %s' % ok)
 
@@ -2547,9 +2552,6 @@ class CollectionManager():
         # disable slowupdate timer
         self.set_slow_update_enabled(False)
 
-        # stop step_done thread
-        self.step_exit.set()
-
         msg = create_msg('reset')
         self.back_pub.send_multipart([b'all', json.dumps(msg)])
         self.lastTransition = 'reset'
@@ -2593,40 +2595,38 @@ class CollectionManager():
 
         logging.debug('fastreply thread shutting down')
 
+    # callback for monitoring the StepDone PV (subscribed in condition_configure)
+    def step_done_callback(self, done):
+        doneFlag = int(done)
+        if doneFlag:
+            #  There is a race between self.state=running and stepdone
+            if self.state != 'running' and self.state != 'paused':
+                logging.debug(f'StepDone PV={doneFlag} in state {self.state} (ignore)')
+            else:
+                logging.debug(f'StepDone PV={doneFlag} in state {self.state} (set step_done event)')
+                self.step_done.set()
+
     def step_done_func(self):
         logging.debug('stepdone thread starting up')
 
         # zmq sockets are not thread-safe
         # so create a zmq socket for the stepdone thread
-        self.context = zmq.Context(1)
-        self.step_pub = self.context.socket(zmq.PUB)
+        step_context = zmq.Context(1)
+        self.step_pub = step_context.socket(zmq.PUB)
         self.step_pub.bind('tcp://*:%d' % step_pub_port(self.platform))
 
-        # define nested function for monitoring the StepDone PV
-        def callback(done):
-            doneFlag = int(done)
-            if doneFlag:
-                #  There is a race between self.state=running and stepdone
-                if self.state != 'running' and self.state != 'paused':
-                    logging.debug(f'StepDone PV={doneFlag} in state {self.state} (ignore)')
-                elif doneFlag:
-                    logging.debug(f'StepDone PV={doneFlag} in state {self.state} (set step_done event)')
-                    self.step_done.set()
-
-        if not self.simulator:
-            # start monitoring the StepDone PV
-            sub = self.xpm.monitor_StepDone(callback=callback)
-
-            while not self.step_exit.is_set():
-                if self.step_done.wait(0.5):
-                    self.step_done.clear()
-                    # stepDone event received
-                    logging.debug('stepDone event received')
-                    # publish the stepDone event with zmq
-                    self.step_pub.send_json(step_msg(1))
+        while not self.threads_exit.is_set():
+            if self.step_done.wait(0.5):
+                self.step_done.clear()
+                # stepDone event received
+                logging.debug('stepDone event received')
+                # publish the stepDone event with zmq
+                self.step_pub.send_json(step_msg(1))
 
         # stop monitoring the StepDone PV
-        sub.close()
+        if self.step_sub is not None:
+            self.step_sub.close()
+            self.step_sub = None
 
         logging.debug('stepdone thread shutting down')
 
