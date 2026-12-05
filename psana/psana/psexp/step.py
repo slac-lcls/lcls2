@@ -29,6 +29,7 @@ class Step(object):
         # through events, it can add all non L1Accept transitions to the list.
         self.proxy_events = proxy_events
         self.ana_t_gauge = get_prom_manager().get_metric("psana_bd_ana_rate")
+        self.events_counter = get_prom_manager().get_metric("psana_bd_events_total")
 
     def events(self):
         st = time.time()
@@ -65,6 +66,7 @@ class Step(object):
                 continue
 
             # L1Accept: yield first and for RunDrp, update current dgramedit after
+            self.events_counter.inc()
             yield evt
             if self.run is not None:
                 self.run.curr_dgramedit.save(self.run.dm.shm_res_mv)
