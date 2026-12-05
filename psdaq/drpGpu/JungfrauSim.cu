@@ -263,13 +263,18 @@ JungfrauSim::JungfrauSim(Parameters& para, MemPoolGpu& pool) :
   }
   // The first-arrived packet is the GPU's reference for the others' headers
   bool faultFirst{false};
-  auto const faultPkt = para.kwargs.find("sim_fault_packet");
+  auto const faultPkt = para.kwargs.find("sim_fault_first");
   if (faultPkt != para.kwargs.end()) {
-    if (faultPkt->second != "first" && faultPkt->second != "last") {
-      logging::critical("sim_fault_packet=%s: expected first or last", faultPkt->second.c_str());
+    if (faultPkt->second != "0" && faultPkt->second != "1") {
+      logging::critical("sim_fault_first=%s: expected 0 or 1", faultPkt->second.c_str());
       abort();
     }
-    faultFirst = faultPkt->second == "first";
+    faultFirst = faultPkt->second == "1";
+  }
+  // Without a period no event is faulted, so a run would look like a clean fault test
+  if (!badPktPeriod && (pktFault != para.kwargs.end() || faultPkt != para.kwargs.end())) {
+    logging::critical("sim_packet_fault and sim_fault_first need sim_bad_packet=N");
+    abort();
   }
   simDet.generateEvents(nEvents, m_nModules, badPktPeriod, fault, faultFirst);
   if (simDet.l1Bytes() + sizeof(DmaDsc) > pool.dmaSize()) {

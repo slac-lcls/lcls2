@@ -850,7 +850,7 @@ int main(int argc, char* argv[])
         if (kwargs.first == "sim_l1_verify")  continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_bad_packet") continue;  // GPU DRP Simulator, JungfrauSim
         if (kwargs.first == "sim_packet_fault") continue; // GPU DRP Simulator, JungfrauSim
-        if (kwargs.first == "sim_fault_packet") continue; // GPU DRP Simulator, JungfrauSim
+        if (kwargs.first == "sim_fault_first")  continue; // GPU DRP Simulator, JungfrauSim
         logging::critical("Unrecognized kwarg '%s=%s'\n",
                           kwargs.first.c_str(), kwargs.second.c_str());
         return 1;
