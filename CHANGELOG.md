@@ -43,6 +43,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
 - Fixed GPU DRP Reader blocks that start after block 0 has finished skipping their pixels with no damage set: each graph's loop kernel now advances its state, and `_event` is capped at 32 registers so its grid runs in one wave on sm_90. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Fixed the PFPL reducer clearing only a quarter of its carry array each event, which could silently corrupt its output offsets and sizes. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Fixed control in common readout group mode (`-c`) to always select the hidden timing DRP in the platform's readout group, and to refuse alloc without it, so a missed rollcall can no longer leave it deselected with no way to re-select it in the GUI. @chrisvam [#371](https://github.com/slac-lcls/lcls2/pull/371)
