@@ -83,12 +83,16 @@ class QSFPStatus(object):
         self._nlinks= nLinks
 
     def update(self):
-        return  ##  Until C1100 QSFP readout works
+        ImageName = self._xpm.AxiPcieCore.AxiVersion.ImageName.get()
+        isxpmKcu = 'Kcu1500' in ImageName
+        if not isxpmKcu:
+            return ##  Until C1100 QSFP readout works
 
         j = self._link % 2
-        QSFP = self._xpm.AxiPcieCore.QSFP(j)
+        QSFP = self._xpm.AxiPcieCore._QSFP(j)
         rxp = QSFP.getRxPwr()
-        txp = QSFP.getTxBiasI()
+        txp = QSFP.getTxPwr()
+        
         for lane in range(4):
             self._value['TxPower'][4*self._link+lane] = txp[lane]
             self._value['RxPower'][4*self._link+lane] = rxp[lane]
