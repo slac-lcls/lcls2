@@ -75,3 +75,4 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed argument passing in Jungfrau geometry routines which throw hard errors after the move to NumPy v2.
 - Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
 - Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
+- Fixed crash on dealloc/realloc with ePixUHR3x2 if you've already configured once. @gadorlhiac [#400](https://github.com/slac-lcls/lcls2/pull/400)
