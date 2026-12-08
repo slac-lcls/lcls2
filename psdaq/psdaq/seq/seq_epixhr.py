@@ -160,7 +160,7 @@ def main():
         tmo = 0
         while(tmo<10):
             try:
-                seq.execute(title,instrset,descset)
+                seq.execute(title,instrset,descset,clean=True)
                 seq.seqcodes({i:descset[i] for i in range(len(descset))})
                 break
             except TimeoutError:

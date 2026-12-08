@@ -118,7 +118,7 @@ class SeqUser:
         self.start .put(2 if not refresh else 4,wait=tmo)
 
     #  Move from one set to the next without stopping
-    def execute(self, title, instrset, descset=None, sync=False, refresh=False, clean=False):
+    def execute(self, title, instrset, descset=None, sync=False, refresh=False, clean=True):
         if clean:
             self.clean(0)
         self.load (title,instrset,descset)
@@ -150,6 +150,8 @@ def main():
     parser.add_argument("--start", action='store_true', help="start the sequences")
     parser.add_argument("--reset", action='store_true', help="reset the sequences (async)")
     parser.add_argument("--clean", action='store_true', help="clear the sequences before loading")
+    parser.add_argument("--purge", action='store_true', help="clear the non-running sequences")
+    parser.add_argument("--list", action='store_true', help="list sequence indices")
     parser.add_argument("--verbose", action='store_true', help="verbose output")
     args = parser.parse_args()
 
@@ -201,6 +203,13 @@ def main():
                 seq.seqcodes(config['descset'])
             elif config['seqcodes'] is not None:
                 seq.seqcodes(config['seqcodes'])
+
+        if args.list:
+            idxlist = seq.idxseq.get()
+            print(f'engine {sengine} : {idxlist}')
+
+        if args.purge:
+            seq.clean(self.idxseq0.get())
 
         del seq
 
