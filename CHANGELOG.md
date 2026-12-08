@@ -9,6 +9,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 - Added Jungfrau support to the GPU DRP: calibration constants from calibdb at BeginRun, CALIB recording of one module's raw data as the CPU DRP records it, and per-event packet damage. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Added JungfrauSim, a GPU DRP simulator of one or more Jungfrau modules, verifiable with `sim_l1_verify`, with packet faults on demand (`sim_bad_packet`, `sim_packet_fault`, `sim_fault_first`); both GPU simulators now mark an L1Accept keepRaw every `sim_keep_raw` seconds (default 1, 0 for none) to exercise raw prescaling. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
+- Added the GPU DRP kwargs `readerSMs`, `trgInpGenSMs` and `reducerSMs`, setting the SM counts of the Reader, TrgInpGen and Reducer green contexts. @rclaus2 [#354](https://github.com/slac-lcls/lcls2/pull/354)
 - Added `psdaq/AGENTS.md` and rules in `psdaq/docs/` for AI assistants editing the GPU DRP or reading DAQ measurements. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added sm_120 (RTX PRO 6000 Blackwell) to the CUDA architectures built. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added the GPU DRP metrics `DRP_tigSleeps` and `DRP_colBlocks`, counting when the trigger-input receiver sleeps and when the Collector blocks. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
