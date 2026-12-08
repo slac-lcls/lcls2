@@ -807,12 +807,12 @@ def deploy_constants_ctypes_gainmodes(ctypes, gainmodes, **kwa):
     logger.info('\n\n\ndeploy_constants for'\
                +f'\n  segids         : {str(segids)}'\
                +f'\n  segnums        : {str(segnums)}'\
-               +f'\n  dicseg_num_ind : {str(dicseg_num_id)}'\
+               +f'\n  dicseg_num_id  : {str(dicseg_num_id)}'\
                +f'\n  nsegs          : {str(nsegs)}'\
                +f'\n  gainmodes      : {str(gainmodes)}'\
                +f'\n  shape_raw      : {str(shape_raw)}'\
+               +f'\n  is_epix_asics  : {str(is_epix_asics)}'\
                +'\n')
-
 
     for ctype in ctypes:
 
@@ -820,6 +820,9 @@ def deploy_constants_ctypes_gainmodes(ctypes, gainmodes, **kwa):
         nda = None
 
         for segnum in range(nsegs):
+
+            if is_epix_asics and segnum>0: continue # skip loop over ASICs for is_epix_asics
+
             segind = segnum
             segid = dicseg_num_id.get(segnum, 'missing_panels')
 
