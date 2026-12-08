@@ -348,6 +348,9 @@ static __global__
 void _reducerRcv(unsigned*                const __restrict__ state,
                  unsigned*                const __restrict__ index,
                  unsigned*                const __restrict__ retCode,
+                 uint8_t*                 const __restrict__ dataBuffers,
+                 size_t                   const              dataBufsCnt,
+                 size_t                   const              rawSize,
                  RingQueueHtoD<unsigned>* const __restrict__ inputQueue,
                  uint64_t*                const __restrict__ stateMon,
                  uint64_t* const                __restrict__ inpWtCtr,
@@ -370,6 +373,7 @@ void _reducerRcv(unsigned*                const __restrict__ state,
     const bool vetoed { (*index & ReducerVetoBit) != 0 };
     *index &= ~ReducerVetoBit;
     *retCode = 0;
+    *reducerSizeWord(dataBuffers, dataBufsCnt, rawSize, *index) = ReducerNoSize;
     stageTimeStart(time);
     if (hist)  stageHistStart(hist);
     *state = vetoed ? 3 : 1;
@@ -393,13 +397,12 @@ void _reducerLoop(unsigned*                    const __restrict__ state,
                   StageHist*                   const __restrict__ hist,
                   cuda::std::atomic<unsigned>  const&             terminate)
 {
+  if (*state == 1)  *state = 2;         // The algorithm's kernels are done, by graph order
   if (*state == 2) {
     if (hist)  stageHistWorkDone(hist);
     //*stateMon = 4;
-    auto const __restrict__ data = &dataBuffers[*index * dataBufsCnt];
-    // The size, in the word below whatever was written (below raw if there is one);
-    // read before the recorder copies the Dgram over it
-    auto dataSize = ((size_t*)(data - rawSize))[-1];
+    // Read before the recorder copies the Dgram over it
+    auto dataSize = *reducerSizeWord(dataBuffers, dataBufsCnt, rawSize, *index);
     //printf("### _reducerLoop: pushing {%u, %lu}\n", *index, dataSize);
     bool rc;
     unsigned ns{8};
@@ -458,6 +461,9 @@ cudaGraph_t Reducer::_recordGraph(unsigned worker)
   _reducerRcv<<<1, 1, 0, stream>>>(m_state_d[worker],
                                    m_indices_d[worker],
                                    m_retCode_d[worker],
+                                   dataBuffers,
+                                   dataBufsCnt,
+                                   m_pool.reduceBufsRaw(),
                                    m_inputQueues[worker].d,
                                    m_metrics.state[worker],
                                    m_metrics.inpWtCtr[worker],

@@ -24,6 +24,7 @@ class DetectorFactory
 public:
     void register_type(const std::string& name, const std::string& solib);
     Drp::Gpu::Detector* create(const std::string& name, Parameters& para, MemPoolGpu& pool);
+    std::string names() const;          // The registered names, sorted
 private:
     static
     Drp::Gpu::Detector* _instantiate(Pds::Dl& dl, const std::string& soName,

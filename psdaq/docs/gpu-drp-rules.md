@@ -20,10 +20,12 @@ shared DRP code they call (`psdaq/drp/`).
 
 ## Trigger primitives (`psdaq/trigger/src/*_gpu.cu`, `drpGpu/TrgInpGen.cu`)
 
-- **The GPU `TriggerPrimitive::event()` must enqueue a kernel that advances `*state` from
-  1 to 2**, even when `size()` is 0 and it writes nothing.  It is the only writer of 2 in
-  `TrgInpGen`'s graph; omit it and the DRP hangs on the first event with the GPU at 100%.
-  It returns non-zero on failure; the base default returns -1, which fails Configure.
+- **A GPU `TriggerPrimitive::event()` reads `*state` but never writes it** (it is
+  `const`): its kernels run only when it is 1, and `_trgInpGenLoop` advances it to 2
+  after them.  A Reducer algorithm's kernels likewise leave 1 -> 2 to `_reducerLoop`;
+  one that asks for vetoed events (`wantsVetoed()`, DRP-algos) steps their 3 -> 2
+  itself, in a kernel after its work.  `event()` returns non-zero on failure; the base
+  default returns -1, which fails Configure.
 - A primitive class is built into two libraries: `<name>.so` for CPU DRPs and
   `<name>_gpu.so` for GPU DRPs (`DrpBase::setupTriggerPrimitives()` adds the suffix).  The
   CPU library's GPU overload is a stub that aborts.
@@ -62,6 +64,15 @@ shared DRP code they call (`psdaq/drp/`).
   headers still compile from non-CUDA code.
 - **Never assume device 0: use `memPool.context().deviceNo()`.**  Under Slurm the job's GPU
   is device 0, but a standalone run selects it with `-k gpuId=N`.
+- **A kernel must not change state its own blocks test** (`_event`'s `*state`): blocks of
+  one grid need not all be resident, and a late one reads the new value and skips its
+  work.  Each graph's `<<<1,1>>>` loop kernel does the step, after the work by graph
+  order: `_readerLoop` 2 -> 3, `_trgInpGenLoop` and `_reducerLoop` 1 -> 2.
+- **`_event` is capped at 32 registers (`__maxnreg__(32)`, `ReaderKernels.cuh`)** so the
+  Reader's grid, which fills every SM, is resident in one wave on sm_90.  A policy that
+  needs more spills instead: the build's ptxas "Registers are spilled" warnings say
+  where, per arch.  Keep spills out of the per-element loop; work only one block's result
+  is used belongs in that block (`blockIdx.x == 0`).
 - **`atomicInc(addr, limit)` wraps after `limit`**: counting N things needs `N - 1`.
 - **No `printf` in production kernels.**  Report through counters or flags the host reads.
   Debugging `printf` is fine while debugging.

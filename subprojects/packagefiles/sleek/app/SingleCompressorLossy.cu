@@ -429,10 +429,6 @@ void d_encode(unsigned* const __restrict__ state, unsigned const* const __restri
       head_out[0] = insize;
       // compute compressed size
       *outsize = &data_out[fullcarry[chunkID]] - output;
-
-      // Added by RiC:
-      if (state)  *state = 2;           // Advance to the next state
-      // End RiC
     }
   } while (true);
 }
