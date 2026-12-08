@@ -338,6 +338,12 @@ def combine_peds_offs(peds, offs):
     return peds
 
 
+def kwargs_wo_nda_raw(kwa):
+    """Returns kwa without nda_raw, the only kwarg holding an ndarray - ndarrays would
+       raise in the kwargs comparison in calib_v02."""
+    return {k:v for k,v in kwa.items() if k != 'nda_raw'}
+
+
 class Storage_epixuhr_v01():
     def __init__(self, det_raw, **kwa):
         """Holds constants for 2-indices of the gain switching data bit (1st for epixuhr3x2).
@@ -356,7 +362,7 @@ class Storage_epixuhr_v01():
         self.gfac = None
         self.mask = None
         self.counter = -1
-        self.kwa = {k:v for k,v in kwa.items() if k != 'nda_raw'} # kwargs of the first entry, w/o ndarrays
+        self.kwa = kwargs_wo_nda_raw(kwa) # kwargs of the first entry, for the comparison in calib_v02
 
         cmpars = kwa.get('cmpars', None)
         perpix = kwa.get('perpix', False)
@@ -460,18 +466,22 @@ def calib_v02(det_raw, evt, **kwa):
     store = det_raw._store_ = Storage_epixuhr_v01(det_raw, **kwa) if first_entry else det_raw._store_  #perpix=True
     store.counter += 1
 
-    kwa_cmp = {k:v for k,v in kwa.items() if k != 'nda_raw'} # ndarrays would raise in the comparison below
     if first_entry:
         if store.cmpars is not None:
+            # say where the parameters came from: a user who never passed cmpars should not
+            # have to guess why they are being warned about them
+            src = 'the cmpars kwarg' if kwa.get('cmpars') is not None else 'the calibration DB'
             logger.warning('calib_v02:'\
                            '\n    calib epixuhr currently DOES NOT APPLY COMMON-MODE CORRECTION,'\
-                          f'\n    although common mode parameters are set, currently: {str(store.cmpars)}'\
+                          f'\n    although common mode parameters are set, from {src}: {str(store.cmpars)}'\
                            '\n    the returned array is pedestal-subtracted and gain-corrected only;'\
                            '\n    apply common mode in user code if it is needed')
-    elif kwa_cmp != store.kwa:
-        logger.warning('IGNORED ATTEMPT to call det_raw.calib/image with different **kwargs (due to caching)'\
-                      f'\n  **kwargs at first entry: {str(store.kwa)}'\
-                      f'\n  **kwargs in this call:   {str(kwa_cmp)}')
+    else:
+        kwa_cmp = kwargs_wo_nda_raw(kwa)
+        if kwa_cmp != store.kwa:
+            logger.warning('IGNORED ATTEMPT to call det_raw.calib/image with different **kwargs (due to caching)'\
+                          f'\n  **kwargs at first entry: {str(store.kwa)}'\
+                          f'\n  **kwargs in this call:   {str(kwa_cmp)}')
 
     igr = grindex_array(raw, gbit=det_raw._data_gain_bitnum) # raw & 1 - for epahuhr3x2
 

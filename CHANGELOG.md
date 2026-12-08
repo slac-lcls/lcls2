@@ -15,6 +15,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added the event builder metrics `TCtbO_TxOut<i>`, `MCtbO_TxOut<i>` and `TEB_TxOut<i>`, the writes outstanding on each DRP-to-TEB, DRP-to-MEB and TEB-to-DRP link, and `*_TxErCt`, their failed writes and timeouts. @rclaus2 [#313](https://github.com/slac-lcls/lcls2/pull/313)
 - Add the `parkOnJump` kwarg to help with debugging jumping L1s when you need to keep the devGui running.
 - Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
+- Added a warning when psana is given common-mode parameters for an epixuhr detector, which its calibration accepts but does not apply, so `calib()` returned a pedestal-subtracted and gain-corrected array with no common-mode correction and said nothing. The message names whether the parameters came from the `cmpars` kwarg or the calibration DB. A second warning covers kwargs from a later call being ignored, since the constants store is built only on the first call. @smarkesini [#372](https://github.com/slac-lcls/lcls2/pull/372)
 
 ### Changed
 - Changed the GPU DRP and nearby event builder comments to keep only what the code needs, and shortened its privilege log messages. @rclaus2 [#356](https://github.com/slac-lcls/lcls2/pull/356)
