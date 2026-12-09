@@ -19,6 +19,8 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
 
 ### Changed
+
+- @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
 - Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the GPU DRP to log a critical and abort when the Reader's `_event` or a reducer's kernels did not run for an event, instead of posting stale data. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the DRP executables (drp, drp_gpu, drp_bld, drp_pva, drp_udpencoder, tpr_trigger, epicsArch) to log a fatal exception before tearing down, so a fault in teardown no longer hides it; an unknown `-D` now names the registered types. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
