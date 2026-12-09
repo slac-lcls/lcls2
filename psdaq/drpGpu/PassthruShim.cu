@@ -14,8 +14,7 @@ struct pass_domain{ static constexpr char const* name{"PassthruShim"}; };
 using pass_scoped_range = nvtx3::scoped_range_in<pass_domain>;
 
 
-// Moves no data: it writes the size where _reducerLoop looks for it and advances the
-// state to 2, without which the recorder blocks for ever.  Launched <<<1, 1>>>.
+// Moves no data: it writes the size where _reducerLoop looks for it.  Launched <<<1, 1>>>.
 static __global__
 void _passthru(unsigned*       const __restrict__ state,
                unsigned  const* const __restrict__ index,
@@ -24,16 +23,10 @@ void _passthru(unsigned*       const __restrict__ state,
                size_t          const              rawSize)
 {
   if (*state == 1) {
-    auto const __restrict__ data = &dataBuffers[*index * dataBufsCnt];
-
     // Fixed size, written below the raw block, not the payload: raw data runs right
     // up to the payload and would clobber the usual slot.
-    size_t* const __restrict__ extent = &((size_t*)(data - rawSize))[-1];
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, rawSize, *index);
     *extent  = rawSize;
-
-    __threadfence();                    // Publish the size before the state change
-
-    *state = 2;                         // Tell _reducerLoop to post the result
   }
 }
 

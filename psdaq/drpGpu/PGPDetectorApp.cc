@@ -2,9 +2,11 @@
 
 #include "PGPDetector.hh"
 
+#include <memory>
 #include <getopt.h>
 #include <climits>                      // For PATH_MAX
 #include <cstdio>                       // For fopen, fread
+#include <algorithm>
 #include <cstring>                      // For memcmp
 #include <cstdlib>                      // For getenv
 #include <sys/stat.h>
@@ -112,12 +114,23 @@ void DetectorFactory::register_type(const std::string& name, const std::string& 
     m_create_funcs.emplace(name, solib);
 }
 
+std::string DetectorFactory::names() const
+{
+    std::vector<std::string> sorted;
+    for (const auto& entry : m_create_funcs)  sorted.push_back(entry.first);
+    std::sort(sorted.begin(), sorted.end());
+    std::string list;
+    for (const auto& name : sorted)  list += (list.empty() ? "" : ", ") + name;
+    return list;
+}
+
 Drp::Gpu::Detector* DetectorFactory::create(const std::string& name,
                                             Parameters&        para,
                                             MemPoolGpu&        pool)
 {
     auto it = m_create_funcs.find(name);
-    if (it == m_create_funcs.end())  return nullptr;
+    if (it == m_create_funcs.end())
+        throw "Unknown detector type '" + name + "' (-D); known types: " + names();
 
     return _instantiate(m_dl, it->second, para, pool);
 }
@@ -205,8 +218,7 @@ void PGPDetectorApp::initialize()
 
     m_det = f.create(m_para.detType, m_para, m_pool);
     if (m_det == nullptr) {
-        logging::critical("Could not create GPU Detector object for '%s'", m_para.detType.c_str());
-        throw "Could not create Detector object for " + m_para.detType;
+        throw "Could not create GPU detector '" + m_para.detType + "'"; // _instantiate logged why
     }
 
     m_drp = std::make_unique<PGPDrp>(m_para, m_pool, *m_det, context());
@@ -596,7 +608,7 @@ void PGPDetectorApp::connectionShutdown()
         m_det->connectionShutdown();
     }
 
-    // Null if the detector couldn't be created and we're unwinding that exception
+    // Null if the detector couldn't be created
     if (m_drp) {
         m_drp->DrpBase::shutdown();
     }
@@ -823,6 +835,9 @@ int main(int argc, char* argv[])
         if (kwargs.first == "pinThreads")     continue;  // GPU DRP
         if (kwargs.first == "reducer")        continue;  // GPU DRP
         if (kwargs.first == "readerHist")     continue;  // GPU DRP
+        if (kwargs.first == "readerSMs")      continue;  // GPU DRP, green context SM counts
+        if (kwargs.first == "trgInpGenSMs")   continue;  // GPU DRP
+        if (kwargs.first == "reducerSMs")     continue;  // GPU DRP
         if (kwargs.first == "raw")            continue;  // GPU DRP, raw data format
         if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu and EpixUHRsim
         if (kwargs.first == "isEmulator")     continue;  // GPU DRP, EpixUHR3x2
@@ -852,10 +867,12 @@ int main(int argc, char* argv[])
     // Must fit the largest Configure.  BEBDetector::_addJson's temporary buffer is also
     // maxTrSize, so too small a value fails at whatever it is raised to.
     para.maxTrSize = 2 * 1024 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::Gpu::PGPDetectorApp> app;
     try {
-        Drp::Gpu::PGPDetectorApp app(para);
-        app.initialize();
-        app.run();
+        app = std::make_unique<Drp::Gpu::PGPDetectorApp>(para);
+        app->initialize();
+        app->run();
         std::cout<<"end of drp main\n";
         return 0;
     }

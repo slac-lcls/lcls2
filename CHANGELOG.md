@@ -8,6 +8,8 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 ### Added
 
 - Switched to split environments: two different conda environments and checkout for the DAQ and the analysis software (which includes AMI) [#101](https://github.com/slac-lcls/lcls2/pull/101)
+- Added QSFP optical power monitoring for the KCU1500-based XPM (xpmkcu): `QSFPSTATUS` now reports per-lane TxPower/RxPower in mW, with NaN for a missing or unreadable QSFP. @CheolhongAn [#392](https://github.com/slac-lcls/lcls2/pull/392)
+- Added the GPU DRP kwargs `readerSMs`, `trgInpGenSMs` and `reducerSMs`, setting the SM counts of the Reader, TrgInpGen and Reducer green contexts. @rclaus2 [#354](https://github.com/slac-lcls/lcls2/pull/354)
 - Added `psdaq/AGENTS.md` and rules in `psdaq/docs/` for AI assistants editing the GPU DRP or reading DAQ measurements. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added sm_120 (RTX PRO 6000 Blackwell) to the CUDA architectures built. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added the GPU DRP metrics `DRP_tigSleeps` and `DRP_colBlocks`, counting when the trigger-input receiver sleeps and when the Collector blocks. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
@@ -18,6 +20,11 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
 
 ### Changed
+
+- @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
+- Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
+- Changed the GPU DRP to log a critical and abort when the Reader's `_event` or a reducer's kernels did not run for an event, instead of posting stale data. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
+- Changed the DRP executables (drp, drp_gpu, drp_bld, drp_pva, drp_udpencoder, tpr_trigger, epicsArch) to log a fatal exception before tearing down, so a fault in teardown no longer hides it; an unknown `-D` now names the registered types. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the GPU DRP and nearby event builder comments to keep only what the code needs, and shortened its privilege log messages. @rclaus2 [#356](https://github.com/slac-lcls/lcls2/pull/356)
 - Changed every DAQ app to shut down on TERM through its normal reset instead of `exit(0)` from the signal handler, so `daqmgr stop` gives the Unconfigure/Disconnect teardown and dumps; a second signal exits at once. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Changed control to run a Reset on TERM and Ctrl-C, so `daqmgr stop` disables L0. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
@@ -40,6 +47,11 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
+- Fixed GPU DRP Reader blocks that start after block 0 has finished skipping their pixels with no damage set: each graph's loop kernel now advances its state, and `_event` is capped at 32 registers so its grid runs in one wave on sm_90. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
+- Fixed the PFPL reducer clearing only a quarter of its carry array each event, which could silently corrupt its output offsets and sizes. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
+- Fixed control in common readout group mode (`-c`) to always select the hidden timing DRP in the platform's readout group, and to refuse alloc without it, so a missed rollcall can no longer leave it deselected with no way to re-select it in the GUI. @chrisvam [#371](https://github.com/slac-lcls/lcls2/pull/371)
+- Fixed shared-memory DataSources (e.g. AMI) logging spurious `Unrecognized kwarg=supervisor` / `supervisor_ip_addr` warnings; these kwargs are valid and used by `ShmemDataSource`. @chrisvam [#342](https://github.com/slac-lcls/lcls2/pull/342)
 - Fixed the GPU DRP hanging for 30 s until Slurm's SIGKILL on `daqmgr stop`, and the CPU DRP hanging in `Py_Finalize` on pyrogue Root threads once it shut down cleanly. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed daqmgr logs losing their tail when a job is cancelled: the batch script now `exec`s `srun`. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
 - Fixed the CPU DRP posting a zeroed TEB batch ("Pulse ID did not advance") when stopped from Running, and three GPU DRP teardown faults: a null Reader on reset before Configure, a SEGV in `cuFileDriverClose()`, and a failing ioctl with the simulator. @rclaus2 [#355](https://github.com/slac-lcls/lcls2/pull/355)
@@ -65,3 +77,5 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed a CPU DRP occasionally leaving an event out of every batch at high rate, so it was never processed or freed and the TEB later aborted with "missing src" and "Pulse ID did not advance". New metrics `drp_num_batch_gaps` and `drp_num_collector_skips` count batch gaps and skipped events, and an inadequate MEMLOCK limit is now a warning rather than fatal. @rclaus2 [#329](https://github.com/slac-lcls/lcls2/pull/329)
 - Fixed argument passing in Jungfrau geometry routines which throw hard errors after the move to NumPy v2.
 - Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
+- Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
+- Fixed crash on dealloc/realloc with ePixUHR3x2 if you've already configured once. @gadorlhiac [#400](https://github.com/slac-lcls/lcls2/pull/400)

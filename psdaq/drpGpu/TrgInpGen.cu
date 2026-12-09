@@ -295,13 +295,6 @@ void _trgInpGenRcv(unsigned*      const        __restrict__ state,
   }
 }
 
-// Stands in for a TriggerPrimitive's kernel when this DRP provides no TEB input
-static __global__
-void _noTrgInp(unsigned* const __restrict__ state)
-{
-  if (*state == 1)  *state = 2;
-}
-
 // This will re-launch the current graph
 static __global__
 void _trgInpGenLoop(unsigned*      const  __restrict__ state,
@@ -313,6 +306,7 @@ void _trgInpGenLoop(unsigned*      const  __restrict__ state,
                     StageHist*     const  __restrict__ hist,
                     cuda::std::atomic<unsigned> const& terminate)
 {
+  if (*state == 1)  *state = 2;         // The primitive's kernels are done, by graph order
   if (*state == 2) {
     DBG(*stateMon = 10;)
     if (hist)  stageHistWorkDone(hist);
@@ -396,9 +390,6 @@ cudaGraph_t TrgInpGen::_recordGraph(cudaStream_t stream)
       return 0;
     }
   }
-  else {                    // This DRP doesn't provide TEB input
-    _noTrgInp<<<1, 1, 0, stream>>>(m_state_d);
-  }
 
   // Post the buffer to the host and relaunch
   _trgInpGenLoop<<<1, 1, 0, stream>>>(m_state_d,
@@ -473,6 +464,7 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
   const auto     hostWrtBufs    = m_pool.hostWrtBufs(); // When no error, hdrs in all are the same
   const auto     hostWrtBufsCnt = m_pool.hostWrtBufsSize() / sizeof(*hostWrtBufs);
   const uint32_t bufferMask     = m_pool.nbuffers() - 1;
+  uint64_t       nPidErrors{0};
 
   // Spin until the queue has been empty for spinTime, then back off; rates above 1 kHz never sleep
   constexpr std::chrono::milliseconds spinTime{1};
@@ -499,8 +491,19 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[10], p[11]); // Skip TH.opaques
       }
 
+      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
+      // code in the last word of the event's buffer and we do the reporting.
+      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
+                                         eventStatusIndex(hostWrtBufsCnt)];
+
+      // The rest of this event's header is stale: running on would record it
+      if (evtStatus == EventStatusNoEvent) [[unlikely]] {
+        logging::critical("Reader _event did not run for pebble index %u", index);
+        abort();
+      }
+
       uint64_t pid = timingHeader->pulseId();
-      if (pid <= m_lastPid) [[unlikely]]
+      if (pid <= m_lastPid && nPidErrors++ < 5) [[unlikely]] // Limit prints at rate
         logging::error("%s: PulseId did not advance: %014lx <= %014lx", __PRETTY_FUNCTION__, pid, m_lastPid);
       m_lastPid = pid;
 
@@ -543,10 +546,6 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
         }
       }
 
-      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
-      // code in the last word of the event's buffer and we do the reporting.
-      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
-                                         eventStatusIndex(hostWrtBufsCnt)];
       if (evtStatus != EventStatusOk) [[unlikely]] {
         if (m_metrics.nEvtStatusError++ < 5) { // Limit prints at rate
           switch (evtStatus) {

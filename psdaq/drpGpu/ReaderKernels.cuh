@@ -26,6 +26,7 @@ enum EventStatus : uint32_t {
   EventStatusDmaSizeTooSmall,           // DMA shorter than a TimingHeader
   EventStatusBatchUnintelligible,       // Sub-frame scan failed; the reason is in
                                         // Reader::batcherStatus()
+  EventStatusNoEvent,                   // _event did not run: its header is stale
 };
 
 // Where that code sits within one event's host-visible buffer
@@ -131,8 +132,10 @@ void _claimRawSlot(EventKernelArgs const args)
 
 // Publish the DmaDsc and TimingHeader to the host-visible buffer, then hand the rest
 // to the detector's policy, passed by value so it can carry its own constants.
+// The Reader's grid fills every SM (Reader.cu): the register cap is what lets it all be
+// resident at once on sm_90, so a policy that needs more spills rather than run two waves.
 template<class Calib>
-__global__
+__global__ __maxnreg__(32)
 void _event(EventKernelArgs const args, Calib const calib)
 {
   if (*args.state != 2)  return;
@@ -199,9 +202,8 @@ void _event(EventKernelArgs const args, Calib const calib)
   // Sampled 1 event in 64, since this is an atomic per block
   if (args.smMask && threadIdx.x == 0 && (pblBufIdx & 0x3f) == 0)  _markSm(args.smMask);
 
-  // The state variable is likely set before the last thread is done, but the
-  // next kernel won't check it before all threads of this kernel complete
-  if (tid == 0)  *args.state = 3;
+  // _readerLoop advances *state: a block of this grid that hasn't started yet still
+  // tests it above
 }
 
 // Grid-stride pedestal/gain calibration of one contiguous run of raw elements.
