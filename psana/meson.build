@@ -1,3 +1,5 @@
+openmp_dep = dependency('openmp', required: true)
+
 psana_incdir = include_directories(
     '.'
 )
@@ -144,7 +146,10 @@ py.extension_module(
     install_rpath: libdir_install_rpath,
     subdir: 'psana',
     link_with: [xtc_shlib],
-    dependencies: [numpy_dep],
+    dependencies: [
+        numpy_dep,
+        openmp_dep,
+    ],
     override_options : ['cython_language=cpp'],
 )
 
@@ -168,7 +173,7 @@ py.extension_module(
     install_rpath: libdir_install_rpath,
     subdir: 'psana',
     link_with: [],
-    dependencies: [],
+    dependencies: [openmp_dep],
     override_options : ['cython_language=cpp'],
 )
 
@@ -267,6 +272,18 @@ py.extension_module(
     dependencies: [numpy_dep],
     override_options : ['cython_language=cpp'],
     cpp_args : ['-DNPY_NO_DEPRECATED_API=NPY_1_7_API_VERSION'],
+ )
+
+py.extension_module(
+    'parallel_pread',
+    'psana/psexp/parallel_pread.pyx',
+    include_directories: [psana_incdir],
+    install: true,
+    install_rpath: libdir_install_rpath,
+    subdir: 'psana',
+    link_with: [],
+    dependencies: [openmp_dep],
+    override_options : ['cython_language=cpp'],
  )
 
 roentdek_dep = cc.find_library('Resort64c_x64', required: false)
