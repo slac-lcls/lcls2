@@ -280,7 +280,7 @@ py.extension_module(
     include_directories: [psana_incdir],
     install: true,
     install_rpath: libdir_install_rpath,
-    subdir: 'psana',
+    subdir: 'psana/psexp',
     link_with: [],
     dependencies: [openmp_dep],
     override_options : ['cython_language=cpp'],
