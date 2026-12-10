@@ -15,11 +15,88 @@ Example
 """
 import asyncio
 import logging
+import datetime as dt
 
 from caproto import ChannelType, LogFormatter, SkipWrite
 from caproto.server import PVGroup, SubGroup, pvproperty, run, template_arg_parser
 
 logger = logging.getLogger('hmp_ioc')
+
+class AdminIOC(PVGroup):
+    dt_fmt = "%m/%d/%Y %H:%M:%S"
+    td_fmt = "{days} days, {hours:02d}:{minutes:02d}:{seconds:02d}"
+    heartbeat = pvproperty(
+        value=0,
+        name='HEARTBEAT',
+        dtype=ChannelType.LONG,
+        read_only=True,
+        doc='IOC admin heartbeat'
+    )
+    tod = pvproperty(
+        value='',
+        name='TOD',
+        dtype=ChannelType.STRING,
+        read_only=True,
+        doc='IOC admin time of day'
+    )
+    starttod = pvproperty(
+        value='',
+        name='STARTTOD',
+        dtype=ChannelType.STRING,
+        read_only=True,
+        doc='IOC admin boot time of day'
+    )
+    uptime = pvproperty(
+        value='',
+        name='UPTIME',
+        dtype=ChannelType.STRING,
+        read_only=True,
+        doc='IOC admin uptime'
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.boot = None
+        self.count = 0
+
+    @classmethod
+    def parse_dt(cls, datetime):
+        return datetime.strftime(cls.dt_fmt)
+
+    @classmethod
+    def parse_td(cls, timedelta):
+        days = timedelta.days
+        hours, remainder = divmod(timedelta.seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return cls.td_fmt.format(days=days, hours=hours, minutes=minutes, seconds=seconds)
+
+    @heartbeat.startup
+    async def heartbeat(self, instance, async_lib):
+        # set the boot time
+        self.boot = dt.datetime.now()
+        await self.starttod.write(self.parse_dt(self.boot))
+        await self.tod.write(self.parse_dt(self.boot))
+
+        # set the boot uptime
+        uptime_td = dt.timedelta()
+        await self.uptime.write(self.parse_td(uptime_td))
+
+        # initialize heartbeat
+        await instance.write(self.count)
+
+    @heartbeat.scan(period=1.0, stop_on_error=False, use_scan_field=False)
+    async def heartbeat(self, instance, async_lib):
+        # set the time of day
+        now = dt.datetime.now()
+        await self.tod.write(self.parse_dt(now))
+
+        # set the uptime
+        uptime_td = now - self.boot
+        await self.uptime.write(self.parse_td(uptime_td))
+
+        # increment heartbeat
+        self.count += 1
+        await instance.write(self.count)
 
 
 class HMPIOC(PVGroup):
@@ -735,9 +812,16 @@ def main():
         else:
             logger.setLevel(logging.INFO)
 
+    # Make the IOC prefix based on the main prefix
+    admin_ioc_options = ioc_options | {'prefix': 'IOC:'+ioc_options['prefix']}
+    # Create the pvgroups
+    admin_ioc = AdminIOC(**admin_ioc_options)
     ioc = ioccls[args.nchannels](host=args.host, port=args.port, timeout=args.timeout,
                                  interval=args.interval, **ioc_options)
-    run(ioc.pvdb, **run_options, startup_hook=ioc.__ainit__)
+    pvdb = {}
+    pvdb.update(admin_ioc.pvdb)
+    pvdb.update(ioc.pvdb)
+    run(pvdb, **run_options, startup_hook=ioc.__ainit__)
 
 
 if __name__ == '__main__':
