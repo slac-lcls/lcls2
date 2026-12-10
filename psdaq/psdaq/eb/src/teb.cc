@@ -746,6 +746,10 @@ void Teb::_tryPost(const EbDgram* dgram, uint64_t dsts, unsigned eventIdx)
   // On wrapping, post the batch at the end of the region, if any
   if (dgram == _batMan.batchRegion())  flush();
 
+  // A batch must not span an index gap left by a bypassed input, as receivers walk its
+  // Results contiguously; TebContributor::process() flushes its Inputs batch likewise
+  if (_batch.start && ((const char*)dgram != (const char*)_batch.end + _trigger->size()))  flush();
+
   // The batch start is the first dgram seen
   if (!_batch.start)  _batch = {dgram, dsts, eventIdx};
 
