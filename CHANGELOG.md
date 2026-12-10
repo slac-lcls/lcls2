@@ -23,6 +23,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Changed
 
+- @msdubrovin [#403](https://github.com/slac-lcls/lcls2/pull/403) add backward compatability for old style detector short names
 - @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
 - Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the GPU DRP to mark the damage its detector policies and Reader find on each event, and to carry it into the TEB input as the CPU DRP does. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
