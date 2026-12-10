@@ -9,6 +9,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 - Added Jungfrau support to the GPU DRP: calibration constants from calibdb at BeginRun, CALIB recording of one module's raw data as the CPU DRP records it, and per-event packet damage. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Added JungfrauSim, a GPU DRP simulator of one or more Jungfrau modules, verifiable with `sim_l1_verify`, with packet faults on demand (`sim_bad_packet`, `sim_packet_fault`, `sim_fault_first`); both GPU simulators now mark an L1Accept keepRaw every `sim_keep_raw` seconds (default 1, 0 for none) to exercise raw prescaling. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
+- Added QSFP optical power monitoring for the KCU1500-based XPM (xpmkcu): `QSFPSTATUS` now reports per-lane TxPower/RxPower in mW, with NaN for a missing or unreadable QSFP. @CheolhongAn [#392](https://github.com/slac-lcls/lcls2/pull/392)
 - Added the GPU DRP kwargs `readerSMs`, `trgInpGenSMs` and `reducerSMs`, setting the SM counts of the Reader, TrgInpGen and Reducer green contexts. @rclaus2 [#354](https://github.com/slac-lcls/lcls2/pull/354)
 - Added `psdaq/AGENTS.md` and rules in `psdaq/docs/` for AI assistants editing the GPU DRP or reading DAQ measurements. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
 - Added sm_120 (RTX PRO 6000 Blackwell) to the CUDA architectures built. @rclaus2 [#300](https://github.com/slac-lcls/lcls2/pull/300)
@@ -20,6 +21,8 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
 
 ### Changed
+
+- @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
 - Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the GPU DRP to mark the damage its detector policies and Reader find on each event, and to carry it into the TEB input as the CPU DRP does. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Changed the GPU DRP to log a critical and abort when the Reader's `_event` or a reducer's kernels did not run for an event, instead of posting stale data. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
@@ -47,6 +50,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 ### Fixed
 
 - Fixed `Drp::Jungfrau` keeping the first Connect's module IDs after a reconnect, `daqstate` raising TypeError on an unanswered status query, and the GPU DRP's teardown after a Configure that failed part way. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
+- Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
 - Fixed GPU DRP Reader blocks that start after block 0 has finished skipping their pixels with no damage set: each graph's loop kernel now advances its state, and `_event` is capped at 32 registers so its grid runs in one wave on sm_90. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Fixed the PFPL reducer clearing only a quarter of its carry array each event, which could silently corrupt its output offsets and sizes. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Fixed control in common readout group mode (`-c`) to always select the hidden timing DRP in the platform's readout group, and to refuse alloc without it, so a missed rollcall can no longer leave it deselected with no way to re-select it in the GUI. @chrisvam [#371](https://github.com/slac-lcls/lcls2/pull/371)
@@ -77,3 +81,4 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed argument passing in Jungfrau geometry routines which throw hard errors after the move to NumPy v2.
 - Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
 - Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
+- Fixed crash on dealloc/realloc with ePixUHR3x2 if you've already configured once. @gadorlhiac [#400](https://github.com/slac-lcls/lcls2/pull/400)
