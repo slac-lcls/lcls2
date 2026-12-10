@@ -133,7 +133,7 @@ def jungfrau_gain_factors(sernos, segnos, exp, run, calibdet):
         if ctype not in cons:
             continue
         nda, doc = cons[ctype]
-        if nda.ndim == 3:               # Not per stage
+        if nda.ndim == 3:               # [segments][512][1024], merged over stages, as psana reads it
             nda = nda[None]
         if nda.ndim != 4 or nda.shape[-1] * nda.shape[-2] != MODULE_PIXELS \
            or max(_segments(nda, segnos)) >= nda.shape[1]:

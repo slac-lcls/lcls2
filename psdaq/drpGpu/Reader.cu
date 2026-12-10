@@ -488,6 +488,7 @@ void _waitForDMA(unsigned  const                            reader,
     }
     *pebbleIdx = idx;
     hdrBuffers[idx * hdrBufsCnt + eventStatusIndex(hdrBufsCnt)] = EventStatusNoEvent; // _event overwrites it
+    hdrBuffers[idx * hdrBufsCnt + eventDamageIndex(hdrBufsCnt)] = 0;                  // and this
     if (hist) {
       hist->tPop = globalTimer();
       histLog2(hist->pop, hist->sum[3], hist->tPop - hist->tDetect);
