@@ -326,7 +326,6 @@ class HMPIOC(PVGroup):
                                            severity=AlarmSeverity.MAJOR_ALARM)
                 await self.error.write(self.parse_lstr(msg))
                 # Set the device comm alarm if not already done
-                device = self.alarms['device']
                 if (self.alarms['device'].status != AlarmStatus.COMM or
                     self.alarms['device'].severity != AlarmSeverity.INVALID_ALARM):
                     await self.set_alarm('device',
