@@ -7,6 +7,8 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Added
 
+- Added Jungfrau support to the GPU DRP: calibration constants from calibdb at BeginRun, CALIB recording of one module's raw data as the CPU DRP records it, and per-event packet damage. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
+- Added JungfrauSim, a GPU DRP simulator of one or more Jungfrau modules, verifiable with `sim_l1_verify`, with packet faults on demand (`sim_bad_packet`, `sim_packet_fault`, `sim_fault_first`); both GPU simulators now mark an L1Accept keepRaw every `sim_keep_raw` seconds (default 1, 0 for none) to exercise raw prescaling. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Switched to split environments: two different conda environments and checkout for the DAQ and the analysis software (which includes AMI) [#101](https://github.com/slac-lcls/lcls2/pull/101)
 - Added QSFP optical power monitoring for the KCU1500-based XPM (xpmkcu): `QSFPSTATUS` now reports per-lane TxPower/RxPower in mW, with NaN for a missing or unreadable QSFP. @CheolhongAn [#392](https://github.com/slac-lcls/lcls2/pull/392)
 - Added the GPU DRP kwargs `readerSMs`, `trgInpGenSMs` and `reducerSMs`, setting the SM counts of the Reader, TrgInpGen and Reducer green contexts. @rclaus2 [#354](https://github.com/slac-lcls/lcls2/pull/354)
@@ -23,6 +25,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 - @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
 - Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
+- Changed the GPU DRP to mark the damage its detector policies and Reader find on each event, and to carry it into the TEB input as the CPU DRP does. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Changed the GPU DRP to log a critical and abort when the Reader's `_event` or a reducer's kernels did not run for an event, instead of posting stale data. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the DRP executables (drp, drp_gpu, drp_bld, drp_pva, drp_udpencoder, tpr_trigger, epicsArch) to log a fatal exception before tearing down, so a fault in teardown no longer hides it; an unknown `-D` now names the registered types. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Changed the GPU DRP and nearby event builder comments to keep only what the code needs, and shortened its privilege log messages. @rclaus2 [#356](https://github.com/slac-lcls/lcls2/pull/356)
@@ -47,6 +50,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed `Drp::Jungfrau` keeping the first Connect's module IDs after a reconnect, `daqstate` raising TypeError on an unanswered status query, and the GPU DRP's teardown after a Configure that failed part way. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
 - Fixed GPU DRP Reader blocks that start after block 0 has finished skipping their pixels with no damage set: each graph's loop kernel now advances its state, and `_event` is capped at 32 registers so its grid runs in one wave on sm_90. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
 - Fixed the PFPL reducer clearing only a quarter of its carry array each event, which could silently corrupt its output offsets and sizes. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)

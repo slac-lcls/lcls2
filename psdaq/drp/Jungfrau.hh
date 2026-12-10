@@ -30,6 +30,14 @@ public:
     unsigned enable (XtcData::Xtc& xtc, const void* bufEnd, const nlohmann::json& info) override;
     unsigned disable(XtcData::Xtc& xtc, const void* bufEnd, const nlohmann::json& info) override;
     void cleanup();
+    // Per module; serNos() is filled at Connect, and segNos() is empty for one module,
+    // which is the DRP's detSegment
+    const std::vector<std::string>& serNos() const { return m_serNos; }
+    const std::vector<unsigned>&    segNos() const { return m_segNos; }
+    uint16_t hotPixelThreshold()  const { return m_hotPixelThreshold; }
+    uint32_t maxHotPixels()       const { return m_maxHotPixels; }
+    bool     inFixedGain(size_t mod) const { return m_inFixedGain[mod]; }
+    uint16_t moduleId(size_t mod)    const { return m_modIds[mod]; }
 
 private:
     void _connectionInfo(PyObject*) override;

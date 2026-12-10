@@ -58,17 +58,11 @@ TebReceiver::TebReceiver(const Parameters&        para,
 
 TebReceiver::~TebReceiver()
 {
-  printf("*** TebRcvr::dtor: 1\n");
-
   if (m_stream) {
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
-
-  printf("*** TebRcvr::dtor: 2\n");
   teardown();
-
-  printf("*** TebRcvr::dtor: 3\n");
 }
 
 //bool     lDisable{false};
@@ -756,10 +750,8 @@ PGPDrp::PGPDrp(Parameters&    parameters,
 
 PGPDrp::~PGPDrp()
 {
-  printf("*** PGPDrp::dtor: 1\n");
   chkError(cudaFree(m_terminate_d));
   m_terminate_d = nullptr;
-  printf("*** PGPDrp::dtor: 2\n");
 }
 
 void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)
@@ -1040,16 +1032,20 @@ void PGPDrp::freeBuffers(unsigned index)
   m_reader->freeDma(event);
 }
 
-unsigned PGPDrp::rawSlot(unsigned index) const
+// A word of this event's host-visible header buffer, at the slot the index function names
+uint32_t PGPDrp::_hdrWord(unsigned index, size_t (*slot)(size_t)) const
 {
   auto& memPool = *pool.getAs<MemPoolGpu>();
-  if (!memPool.prescaleBufCnt())  return NoRawSlot; // Not prescaling in this mode
-
-  // _claimRawSlot wrote it into this event's host-visible header buffer, where
-  // rawSlotIndex() says it goes
   const auto bufs = memPool.hostWrtBufs();
   const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
-  return bufs[index * cnt + rawSlotIndex(cnt)];
+  return bufs[index * cnt + slot(cnt)];
+}
+
+unsigned PGPDrp::rawSlot(unsigned index) const
+{
+  // Not prescaling in this mode; else _claimRawSlot wrote it
+  if (!pool.getAs<MemPoolGpu>()->prescaleBufCnt())  return NoRawSlot;
+  return _hdrWord(index, rawSlotIndex);
 }
 
 void PGPDrp::_collector()
@@ -1080,6 +1076,8 @@ void PGPDrp::_collector()
   // Run the Collector
   auto trgPrimitive = triggerPrimitive();
   const uint32_t bufferMask = pool.nbuffers() - 1;
+  const auto hdrBufs    = pool.getAs<MemPoolGpu>()->hostWrtBufs();
+  const auto hdrBufsCnt = pool.getAs<MemPoolGpu>()->hostWrtBufsSize() / sizeof(*hdrBufs);
   uint64_t lastPid = 0;
   uint64_t nPidErrors = 0;
   uint64_t l1Count = 0;
@@ -1146,13 +1144,17 @@ void PGPDrp::_collector()
       // It must be an EbDgram in order to be able to send it to the MEB
       auto dgram = new(pool.pebble[pebbleIndex]) EbDgram(*timingHeader, src, m_para.rogMask);
 
-      // Prepare the trigger primitive with whatever input is needed for the TEB to make trigger decisions
-      auto l3InpBuf = tebContributor().fetch(pebbleIndex);
-      auto l3InpDg  = new(l3InpBuf) EbDgram(*dgram);
-
       if (transitionId == TransitionId::L1Accept) {
         const void* bufEnd = (char*)dgram + pool.bufferSize();
         m_det.event(*dgram, bufEnd, event, ++l1Count);
+        // A payload the Reader could not interpret was never calibrated
+        auto const hdr = &hdrBufs[event->buffers[0].index * hdrBufsCnt];
+        if (hdr[eventStatusIndex(hdrBufsCnt)] != EventStatusOk) [[unlikely]]
+          dgram->xtc.damage.increase(Damage::Corrupted);
+        dgram->xtc.damage.increase(uint16_t(hdr[eventDamageIndex(hdrBufsCnt)]));
+
+        // The TEB's input, carrying the damage; the trigger primitive's data is added below
+        auto l3InpDg = new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram);
         //const auto p = (uint32_t*)&timingHeader[1];
         //printf("*** PGPDrp::Collector: trgPrim %p, sz %zu, payload %08x %08x\n",
         //       trgPrimitive, trgPrimitive->size(), p[0], p[1]);
@@ -1164,6 +1166,8 @@ void PGPDrp::_collector()
           memcpy(buf, &timingHeader[1], tpSz);
         }
       } else {  // Transition
+        new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram); // The TEB's input
+
         // Store the empty transition dgram allocated above in the pebble
         pool.transitionDgrams[pebbleIndex] = trDgram;
 

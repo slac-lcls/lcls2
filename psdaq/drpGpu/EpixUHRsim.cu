@@ -81,12 +81,9 @@ public:
     }
     printf("  total %f\n\n", sum);
 
-    // Copy the raw event data to the device
-    chkError(cudaMalloc(&m_raw_d,               m_raw.size() * sizeof(*m_raw_d)));
-    chkError(cudaMemcpy( m_raw_d, m_raw.data(), m_raw.size() * sizeof(*m_raw_d), cudaMemcpyDefault));
-
-    // Create the reference buffers here, but fill them in during BeginRun
-    chkError(cudaMalloc(&m_reference_d, nEvents * EpixUHRsim::NPixels * sizeof(*m_reference_d)));
+    auto const bytes = (uint8_t const*)m_raw.data();
+    _loadEvents(nEvents, std::vector<uint8_t>(bytes, bytes + m_raw.size() * sizeof(m_raw[0])),
+                EpixUHRsim::NPixels);
   }
   void calculateReference(const std::vector<f32vec_t>& pedestals,
                           const std::vector<f32vec_t>& gains)
@@ -108,30 +105,11 @@ public:
       }
     }
 
-    // Copy the reference data for all reference events to the device
-    chkError(cudaMemcpy( m_reference_d, reference.data(), reference.size() * sizeof(*m_reference_d), cudaMemcpyDefault));
-  }
-  float const* referenceBuffers() const
-  {
-    return m_reference_d;
-  }
-  unsigned referenceBufCnt() const
-  {
-    return m_nEvents;
-  }
-protected:
-  size_t _genL1Payload(uint8_t** buffer, size_t index, size_t bufSize) override
-  {
-    auto rawSize = m_raw.size() / m_nEvents;
-    *buffer = (uint8_t*)(m_raw_d + (index % m_nEvents) * rawSize);
-    rawSize *= sizeof(*m_raw_d);
-    return ((bufSize > 0) && (bufSize < rawSize)) ? bufSize : rawSize;
+    _loadReference(reference);
   }
 private:
   unsigned              m_nEvents;
   std::vector<uint16_t> m_raw;
-  uint16_t*             m_raw_d;
-  float*                m_reference_d;
 };
 
 class RawDef : public VarDef
@@ -166,15 +144,9 @@ EpixUHRsim::EpixUHRsim(Drp::Parameters& para, MemPoolGpu& pool) :
   chkError(cudaMalloc(&m_pedsVec_d,  NRanges * NPixels * sizeof(*m_pedsVec_d)));
   chkError(cudaMalloc(&m_gainsVec_d, NRanges * NPixels * sizeof(*m_gainsVec_d)));
 
-  // Generate fake raw event data and load it onto the device.  sim_l1_verify matches by
-  // pebble index modulo nEvents, so nEvents must divide the pebble count.
+  // Generate fake raw event data and load it onto the device
   auto& simDet = *static_cast<SimDet*>(m_det);
   constexpr unsigned nEvents{16};
-  if (pool.nbuffers() % nEvents) {
-    logging::critical("Pebble count %u is not a multiple of the simulator's %u events",
-                      pool.nbuffers(), nEvents);
-    abort();
-  }
   simDet.generateEvents(nEvents);
 }
 

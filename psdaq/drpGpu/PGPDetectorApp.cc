@@ -215,6 +215,7 @@ void PGPDetectorApp::initialize()
     f.register_type("epixuhrsim", "libEpixUHRsim_gpu.so");
     f.register_type("epixuhr3x2", "libEpixUHR3x2_gpu.so");
     f.register_type("jungfrau",   "libJungfrau_gpu.so");
+    f.register_type("jungfrausim", "libJungfrauSim_gpu.so");
 
     m_det = f.create(m_para.detType, m_para, m_pool);
     if (m_det == nullptr) {
@@ -407,7 +408,9 @@ void PGPDetectorApp::handlePhase1(const json& msg)
                     error = m_det->configureScan(scan, xtc, bufEnd);
             }
             if (error) {
-                std::string errorMsg = "Phase 1 error in Detector::configure()";
+                auto const reason = m_det->takeError();
+                std::string errorMsg = reason.empty() ? "Phase 1 error in Detector::configure()"
+                                                      : "Phase 1 error: " + reason;
                 body["err_info"] = errorMsg;
                 logging::error("%s", errorMsg.c_str());
             }
@@ -839,12 +842,19 @@ int main(int argc, char* argv[])
         if (kwargs.first == "trgInpGenSMs")   continue;  // GPU DRP
         if (kwargs.first == "reducerSMs")     continue;  // GPU DRP
         if (kwargs.first == "raw")            continue;  // GPU DRP, raw data format
-        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu and EpixUHRsim
+        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu, EpixUHRsim, JungfrauSim
+        if (kwargs.first == "calibDet")       continue;  // GPU DRP, Jungfrau and JungfrauSim
+        if (kwargs.first == "segNums")        continue;  // Jungfrau, as the CPU DRP
+        if (kwargs.first == "slsHosts")       continue;  // Jungfrau, as the CPU DRP
         if (kwargs.first == "isEmulator")     continue;  // GPU DRP, EpixUHR3x2
         //if (kwargs.first == "useGpu")       continue;  // Not allowed: the DRP type decides it
         if (kwargs.first == "sim_l1_delay")   continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_su_rate")    continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_l1_verify")  continue;  // GPU DRP Simulator
+        if (kwargs.first == "sim_keep_raw")   continue;  // GPU DRP Simulator
+        if (kwargs.first == "sim_bad_packet") continue;  // GPU DRP Simulator, JungfrauSim
+        if (kwargs.first == "sim_packet_fault") continue; // GPU DRP Simulator, JungfrauSim
+        if (kwargs.first == "sim_fault_first")  continue; // GPU DRP Simulator, JungfrauSim
         logging::critical("Unrecognized kwarg '%s=%s'\n",
                           kwargs.first.c_str(), kwargs.second.c_str());
         return 1;

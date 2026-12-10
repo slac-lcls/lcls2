@@ -31,8 +31,8 @@ static int _nsSleep(unsigned ns)
 
 SimDetector::SimDetector(Parameters* para, MemPoolGpu* pool, unsigned len) :
   Detector      (para, pool),
-  m_terminate   (false),
   m_stream      (0),
+  m_terminate   (false),
   m_readoutGroup(para->partition),
   m_evtCounter  (0),
   m_length      (len),
@@ -47,23 +47,21 @@ SimDetector::SimDetector(Parameters* para, MemPoolGpu* pool, unsigned len) :
     auto rate = std::stof(para->kwargs.at("sim_su_rate"));
     m_suPeriod = ms_t{rate ? unsigned(1000./rate) : 0};
   }
-
-  printf("*** SimDetector::ctor: this %p, len %u, l1Delay %u\n", this, m_length, m_l1Delay);
+  if (para->kwargs.find("sim_keep_raw") != para->kwargs.end()) {
+    m_keepRawPeriod = uint64_t(std::stod(para->kwargs.at("sim_keep_raw")) * 1e9);
+  }
 }
 
 SimDetector::~SimDetector()
 {
-  printf("*** SimDetector::dtor: 1\n");
-
   if (m_stream) {
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
-
-  printf("*** SimDetector::dtor: 2\n");
   shutdown();
 
-  printf("*** SimDetector::dtor: 3\n");
+  if (m_reference_d)  chkError(cudaFree(m_reference_d));
+  if (m_events_d)     chkError(cudaFree(m_events_d));
 }
 
 void SimDetector::shutdown()
@@ -134,12 +132,72 @@ size_t SimDetector::_genTimingHeader(uint8_t* buffer, TransitionId::Value tid)
   *(uint64_t*)th = (uint64_t(tid)<<56) | (pid & ((1ul << 56) - 1)); // PulseId
   th->time       = TimeStamp(ts);
   th->env        = 1 << m_readoutGroup;
+  // As the XPM marks a readout group's raw-prescaled L0s (TransitionBase::keepRaw())
+  uint64_t const now{uint64_t(ts.tv_sec) * 1000000000 + ts.tv_nsec};
+  if (tid == TransitionId::L1Accept && m_keepRawPeriod && now >= m_nextKeepRaw) {
+    th->env     |= 1 << 22;
+    m_nextKeepRaw = now + m_keepRawPeriod;
+  }
   th->evtCounter = m_evtCounter;
   th->_opaque[0] = 0;
   th->_opaque[1] = 0;
 
   m_evtCounter = (m_evtCounter + 1) & EvtCtrMask;
   return sizeof(*th);
+}
+
+void SimDetector::_loadEvents(unsigned nEvents, const std::vector<uint8_t>& events, size_t refElems)
+{
+  auto& memPool = *m_pool->getAs<MemPoolGpu>();
+  if (nEvents == 0 || events.size() % nEvents) {
+    logging::critical("Simulator: %zu bytes do not divide into %u events", events.size(), nEvents);
+    abort();
+  }
+  if (memPool.nbuffers() % nEvents) {
+    logging::critical("Pebble count %u is not a multiple of the simulator's %u events",
+                      memPool.nbuffers(), nEvents);
+    abort();
+  }
+  m_nEvents    = nEvents;
+  m_eventBytes = events.size() / nEvents;
+  m_refElems   = refElems;
+  if (m_events_d)     chkError(cudaFree(m_events_d));
+  if (m_reference_d)  chkError(cudaFree(m_reference_d));
+  chkError(cudaMalloc(&m_events_d,                events.size() * sizeof(*m_events_d)));
+  chkError(cudaMemcpy( m_events_d, events.data(), events.size() * sizeof(*m_events_d), cudaMemcpyDefault));
+  chkError(cudaMalloc(&m_reference_d, nEvents * refElems * sizeof(*m_reference_d)));
+}
+
+void SimDetector::_loadReference(const std::vector<float>& reference)
+{
+  if (reference.size() != m_nEvents * m_refElems) {
+    logging::critical("Simulator: reference of %zu elements, expected %u x %zu",
+                      reference.size(), m_nEvents, m_refElems);
+    abort();
+  }
+  chkError(cudaMemcpy(m_reference_d, reference.data(), reference.size() * sizeof(*m_reference_d), cudaMemcpyDefault));
+}
+
+size_t SimDetector::_genL1Payload(uint8_t** buffer, size_t index, size_t bufSize)
+{
+  *buffer = m_events_d + (index % m_nEvents) * m_eventBytes;
+  return ((bufSize > 0) && (bufSize < m_eventBytes)) ? bufSize : m_eventBytes;
+}
+
+size_t SimDetector::_genDma(uint8_t* payload_d, const uint8_t* th, size_t thSize,
+                            TransitionId::Value tid, uint32_t evtIdx, bool verify)
+{
+  size_t dmaSize{thSize};
+  if (tid == TransitionId::L1Accept) {
+    uint8_t* data_d;
+    auto dataSize = _genL1Payload(&data_d, evtIdx, 0); // @todo: Not supporting partial events for now: m_length);
+    if (verify) {  // Avoid overhead by not injecting data if it's not going to be verified
+      chkError(cudaMemcpyAsync(payload_d + thSize, data_d, dataSize, cudaMemcpyDefault, m_stream));
+    }
+    dmaSize += dataSize;
+  }
+  chkError(cudaMemcpyAsync(payload_d, th, thSize, cudaMemcpyDefault, m_stream));
+  return dmaSize;
 }
 
 void SimDetector::_trigger(uint8_t* dmaBuffer, uint32_t dmaSize) const
@@ -187,6 +245,9 @@ void SimDetector::_eventSimulator()
     TransitionId::Value tid;
     if (!m_eventQueue.pop(tid))  continue;
 
+    // An L1Accept queued while a Disable was arriving: the timing system would not send it
+    if (tid == TransitionId::L1Accept && !running)  continue;
+
     // Reset the DMA buffer index to be consistent with Reader::_handleDMA()
     if (tid == TransitionId::Configure) {
       dmaIdx       = 0;
@@ -212,23 +273,8 @@ void SimDetector::_eventSimulator()
 
     auto evtIdx = m_evtCounter;         // Fetch this before it's incremented in _genTimingHeader
     auto thSize = _genTimingHeader(thBuffer.data(), tid);
-    //uint32_t*p = (uint32_t*)thBuffer.data();
-    //printf("*** SimDetector::evtSim: thBuf %08x %08x %08x %08x %08x %08x %08x %08x\n", p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
-    size_t dmaSize{thSize};
-    if (tid == TransitionId::L1Accept) {
-      auto payloadOffset{frameSize + sizeof(TimingHeader)};
-      uint8_t* data_d;
-      auto dataSize = _genL1Payload(&data_d, evtIdx, 0); // @todo: Not supporting partial events for now: m_length);
-      if (verify) {  // Avoid overhead by not injecting data if it's not going to be verified
-        // Copy (DtoD) the reference data to the DMA buffer after the TimingHeader
-        chkError(cudaMemcpyAsync((void*)(dmaBuffer + payloadOffset), data_d, dataSize, cudaMemcpyDefault, m_stream));
-      }
-      dmaSize += dataSize;
-    }
-    //printf("*** SimDetector::evtSim: evtIdx %u, dmaIdx %u, dmaBuf %p + frmSz %u = %p\n",
-    //       evtIdx, dmaIdx, dmaBuffer, frameSize, dmaBuffer + frameSize);
-    // Copy (HtoD) the TimingHeader after the first DMA frame containing the DmaDsc
-    chkError(cudaMemcpyAsync((void*)(dmaBuffer + frameSize), thBuffer.data(), thSize, cudaMemcpyDefault, m_stream));
+    // The payload follows the first DMA frame, which holds the DmaDsc
+    auto dmaSize = _genDma(dmaBuffer + frameSize, thBuffer.data(), thSize, tid, evtIdx, verify);
     // Trigger the DMA completion "doorbell" by writing the total data size into the DmaDsc size word
     _trigger(dmaBuffer, dmaSize);
     dmaIdx = (dmaIdx + 1) & dmaCntMsk;

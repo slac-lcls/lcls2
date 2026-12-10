@@ -82,7 +82,7 @@ private:
   StageTime*                         m_time_d;
   uint64_t                           m_timePrev[2];
   cudaStream_t                       m_stream;
-  cudaGraphExec_t                    m_graphExec;
+  cudaGraphExec_t                    m_graphExec{nullptr}; // Null until setup()
   const std::shared_ptr<Reader>&     m_reader;
   RingIndexDtoD**                    m_readerQueues_d;
   Ptr<RingIndexDtoH>                 m_trgInpGenQueue;

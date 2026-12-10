@@ -112,6 +112,7 @@ private:
   int _setupMetrics(const std::shared_ptr<Pds::MetricExporter>);
   void _setupGreenContexts(MemPoolGpu& memPool);
   void _collector();
+  uint32_t _hdrWord(unsigned index, size_t (*slot)(size_t)) const;
 private:
   const Parameters&            m_para;
   Detector&                    m_det;

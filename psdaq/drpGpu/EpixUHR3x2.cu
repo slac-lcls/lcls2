@@ -172,9 +172,9 @@ void EpixUHR3x2::event(Dgram& dgram, const void* bufEnd, PGPEvent* event, uint64
 // prescaling.  Test pyld.raw, never keepRaw: in pass-through honouring keepRaw would
 // zero every unmarked frame.
 static __device__
-void _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
+uint16_t _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
 {
-  if (!pyld.raw)  return;               // No raw block this event: nothing to fill
+  if (!pyld.raw)  return 0;             // No raw block this event: nothing to fill
 
   // A short image leaves zeros in the fixed [NumRows][NumCols]; MissingData says so
   auto const& sub = (*pyld.subFrames)[EpixUHR3x2::DataTdest];
@@ -185,6 +185,7 @@ void _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
   auto const nElem  = cnt > rawCnt ? rawCnt : cnt;
   for (auto i = tid; i < rawCnt; i += stride)
     dst[i] = i < nElem ? src[i] : 0;
+  return nElem < EpixUHR3x2::NPixels ? damageBit(XtcData::Damage::MissingData) : 0;  // rawCnt may be padded
 }
 
 // BEAM with fp16 firmware: the per-element work is a width conversion.  Named for the
@@ -192,9 +193,9 @@ void _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
 struct EpixUHR3x2Beam
 {
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData)  return;         // A transition, or nothing intelligible
+    if (!pyld.hasData)  return 0;       // A transition, or nothing intelligible
 
     auto const& sub = (*pyld.subFrames)[EpixUHR3x2::DataTdest];
     auto const __restrict__ src = (__half const*)sub.data(pyld.data);
@@ -202,6 +203,7 @@ struct EpixUHR3x2Beam
     auto const nElem = cnt > pyld.outCnt ? pyld.outCnt : cnt;
     for (auto i = tid; i < pyld.outCnt; i += stride)
       pyld.out[i] = i < nElem ? __half2float(src[i]) : 0.f;
+    return nElem < pyld.outCnt ? damageBit(XtcData::Damage::MissingData) : 0;
   }
 };
 
@@ -216,9 +218,9 @@ struct EpixUHR3x2U16
   unsigned     dataBits;
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData)  return;         // A transition, or nothing intelligible
+    if (!pyld.hasData)  return 0;       // A transition, or nothing intelligible
 
     auto const& sub = (*pyld.subFrames)[EpixUHR3x2::DataTdest];
     auto const __restrict__ src = (uint16_t const*)sub.data(pyld.data);
@@ -229,6 +231,7 @@ struct EpixUHR3x2U16
                      peds, gains, pyld.outCnt, 0, nullptr, tid, stride);
     // Clear the tail of a short image, so it does not show a previous event's data
     for (auto i = nElem + tid; i < pyld.outCnt; i += stride)  pyld.out[i] = 0.f;
+    return nElem < pyld.outCnt ? damageBit(XtcData::Damage::MissingData) : 0;
   }
 };
 
@@ -238,10 +241,10 @@ struct EpixUHR3x2U16
 struct EpixUHR3x2Calib
 {
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData)  return;         // A transition, or nothing intelligible
-    _copyRaw(pyld, tid, stride);
+    if (!pyld.hasData)  return 0;       // A transition, or nothing intelligible
+    return _copyRaw(pyld, tid, stride);
   }
 };
 
@@ -252,10 +255,10 @@ struct EpixUHR3x2Prescale
   EpixUHR3x2U16 calib;
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    calib.process(pyld, tid, stride);
-    if (pyld.hasData)  _copyRaw(pyld, tid, stride);
+    auto const damage = calib.process(pyld, tid, stride);
+    return pyld.hasData ? damage | _copyRaw(pyld, tid, stride) : damage;
   }
 };
 
