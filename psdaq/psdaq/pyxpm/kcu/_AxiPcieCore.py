@@ -38,63 +38,72 @@ class QSFPMonitor(pr.Device):
             offset    = (127<<2),
             bitSize   = 8,
             verify    = False,
-            mode      = 'RW'
+            mode      = 'RW',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'TmpVccBlock',
             offset    = (22<<2),
             bitSize   = 32*6,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'RxPwrBlock',
             offset    = (34<<2),
             bitSize   = 32*8,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'TxBiasBlock',
             offset    = (42<<2),
             bitSize   = 32*8,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'TxPwrBlock',
             offset    = (50<<2),
             bitSize   = 32*8,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'BaseIdBlock',
             offset    = (128<<2),
             bitSize   = 32*3,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'DateBlock',
             offset    = (212<<2),
             bitSize   = 32*6,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'DiagnType',
             offset    = (220<<2),
             bitSize   = 32,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
         self.add(pr.RemoteVariable(
             name      = 'VendorName',
             offset    = (148<<2),
             bitSize   = 32*16,
-            mode      = 'RO'
+            mode      = 'RO',
+            bulkOpEn  = False, # exclude from Root.start()'s unconditional initial read -- can be a real, possibly-absent, I2C transaction
         ))
 
     def getDate(self):
@@ -248,35 +257,45 @@ class AxiPcieCore(pr.Device):
 
             qsfpOffset = [0x0F_00_0000, 0x0F_10_0000]
 
-            if False:
-                self.add(xpm.Si5394(
-                    offset  = 0x70000,
-                    memBase = self.AxilBridge.proxy,
+            self.add(xpm.Si5394(
+                offset  = 0x70000,
+                memBase = self.AxilBridge.proxy,
+                enabled = False, # enabled=False because I2C are slow transactions and might "log jam" register transaction pipeline
+            ))
+
+            self.add(pcie.CmsSubsystem(
+                name       = 'CmsBridge',
+                offset     = 0x8000_0000,
+                memBase    = self.AxilBridge.proxy,
+                moduleType = 'QSFP',
+                numCages   = 2,
+            ))
+
+            for i in range(2):
+                present = pr.LocalVariable(name=f'CagePresent[{i}]', value=True,
+                                        mode='RW', hidden=True)
+                self.add(present)
+
+                self.add(QSFPMonitor(
+                    name    = f'Qsfp[{i}]',
+                    offset  = qsfpOffset[i],
+                    memBase = self.CmsBridge.proxy,
                     enabled = False, # enabled=False because I2C are slow transactions and might "log jam" register transaction pipeline
+                    enableDeps = [present],   # gate it on this flag
                 ))
-
-                self.add(pcie.CmsSubsystem(
-                    name       = 'CmsBridge',
-                    offset     = 0x8000_0000,
-                    memBase    = self.AxilBridge.proxy,
-                    moduleType = 'QSFP',
-                    numCages   = 2,
-                ))
-
-                for i in range(2):
-                    self.add(QSFPMonitor(
-                        name    = f'Qsfp[{i}]',
-                        offset  = qsfpOffset[i],
-                        memBase = self.CmsBridge.proxy,
-                        enabled = False, # enabled=False because I2C are slow transactions and might "log jam" register transaction pipeline
-                    ))
 
     def _QSFP(self,index):
         if self.boardType == 'Kcu1500':
             self.I2cMux.set((1<<4) if index==0 else (1<<index))
             return self.QSFP
         if self.boardType == 'C1100':
-            return getattr(self,f'Qsfp[{index}]')
+            # Newer pyrogue exposes bracket-named children ('Qsfp[0]') as a
+            # NodeArray on the plain attribute ('self.Qsfp[0]') instead of a
+            # literal attribute named 'Qsfp[0]'; support both.
+            try:
+                return getattr(self,f'Qsfp[{index}]')
+            except AttributeError:
+                return self.Qsfp[index]
         return None
 
     def _start(self):
@@ -285,3 +304,36 @@ class AxiPcieCore(pr.Device):
         if ( self.numDmaLanes is not DMA_SIZE_G ) and (self.startArmed):
             self.startArmed = False
             click.secho(f'WARNING: {self.path}.numDmaLanes = {self.numDmaLanes} != {self.path}.AxiVersion.DMA_SIZE_G = {DMA_SIZE_G}', bg='cyan')
+
+        # Permanently disable an EMPTY QSFP cage before anything (application
+        # code, GUI click, or pyrogue's own background variable polling) ever
+        # reads it. A register read on an empty cage triggers a real I2C
+        # transaction that the CMS firmware NAKs ('RESP: 10'); worse, a failed
+        # transaction can jam the CMS Mailbox's single worker thread for every
+        # cage, not just this one. QSFP_MODPRS_L is a GPIO status read at the
+        # connector via CMS_OP_READ_MODULE_LOW_SPEED_IO, not an I2C transaction
+        # to the module, so it's safe to read even with nothing plugged in.
+        # 0 = present.
+        if self.boardType == 'C1100' and hasattr(self, 'CmsBridge'):
+            for i in range(2):
+                lowSpeedIo = self.CmsBridge.node(f'QsfpLowSpeedIo[{i}]')
+                if lowSpeedIo is None:
+                    continue
+
+                present = lowSpeedIo.QSFP_MODPRS_L.get(read=True) == 0
+                xcvr = self._QSFP(i)
+                if present:
+                    # Qsfp[i] starts disabled (enabled=False at construction,
+                    # to avoid log-jamming the register pipeline with slow
+                    # I2C transactions at startup); permanently enable it now
+                    # that a module is confirmed present.
+                    xcvr.enable.set(True)
+                else:
+                    # updateGroup() alone is not enough: enableDeps recompute
+                    # happens on pyrogue's asynchronous update-queue worker
+                    # thread, not synchronously inside the 'with' block --
+                    # without the explicit _doUpdate(), a read could slip
+                    # through before the dependency actually takes effect.
+                    with self.root.updateGroup():
+                        self.node(f'CagePresent[{i}]').set(False)
+                    xcvr.enable._doUpdate()
