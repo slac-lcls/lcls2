@@ -395,6 +395,7 @@ MemPoolGpu::MemPoolGpu(Parameters& para) :
   // One per staging buffer, not per f/w DMA buffer.  Must follow _initialize(), which
   // sets m_nbuffers and sizes pgpEvents to the smaller dmaCount.
   pgpEvents.resize(nbuffers());
+  brokenEvents.resize(nbuffers());
 
   chkError(cudaMalloc(&m_reduceBuffers_d,    nbuffers() * sizeof(*m_reduceBuffers_d)));
   chkMemory          ( m_reduceBuffers_d,    nbuffers(),  sizeof(*m_reduceBuffers_d), "reduceBuffers");

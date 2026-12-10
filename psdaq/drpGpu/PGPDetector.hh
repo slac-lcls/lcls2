@@ -63,7 +63,7 @@ protected:
   void complete(unsigned index, const Pds::Eb::ResultDgram&) override;
 private:
   enum class Reduce { None, Data, Vetoed };
-  Reduce _reduce(const Pds::Eb::ResultDgram& result) const;
+  Reduce _reduce(const Pds::Eb::ResultDgram& result, bool broken) const;
   void _recorder(cudaExecutionContext_t green_ctx);
   void _writeDgram(XtcData::Dgram*, void* devPtr);
 private:
@@ -75,6 +75,7 @@ private:
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
   SPSCQueue<ResultTuple>           m_recordQueue;
+  std::vector<uint8_t>             m_bypassResults; // ResultDgram copies, by pebble index
   std::shared_ptr<TrgInpGen>       m_trgInpGen;
   std::thread                      m_recorderThread;
   const Parameters&                m_para;

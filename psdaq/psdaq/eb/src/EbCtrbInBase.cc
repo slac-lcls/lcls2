@@ -363,7 +363,7 @@ int EbCtrbInBase::_process(TebContributor& ctrb)
 
   // Pend for a Results batch (a set of EbDgrams) and process it.
   uint64_t  data;
-  const int msTmo = 100;
+  const int msTmo = 10;                 // Bounds how long bypassed Inputs wait (_matchUp)
   if ( (rc = _transport.pend(&data, msTmo)) < 0)
   {
     if (rc == -FI_EAGAIN)

@@ -52,6 +52,7 @@ TebReceiver::TebReceiver(const Parameters&        para,
   m_stream       (0),
   m_worker       (0),
   m_recordQueue  (drp.pool.nbuffers()),
+  m_bypassResults(drp.pool.nbuffers() * sizeof(ResultDgram)),
   m_para         (para)
 {
 }
@@ -180,8 +181,26 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
     *(uint32_t*)const_cast<ResultDgram&>(result).xtc.payload() = 0;
   }
 
+  // A broken event is freed in order, but not reduced, recorded or monitored.  Its Result
+  // is the bypass path's temporary, so the recorder gets a copy.
+  const ResultDgram* rslt = &result;
+  const bool broken = m_pool.getAs<MemPoolGpu>()->brokenEvents[index]; // Read before the push frees index
+  if (broken != !(result.readoutGroups() & (1 << m_para.partition))) [[unlikely]] {
+    logging::critical("TebRcvr::complete: %s: idx %u, pid %014lx, env %08x",
+                      broken ? "broken event got a TEB Result" : "unbroken event bypassed the TEB",
+                      index, result.pulseId(), result.env);
+    abort();
+  }
+  if (broken) [[unlikely]] {
+    auto copy = new(&m_bypassResults[index * sizeof(ResultDgram)]) ResultDgram(result);
+    copy->persist(false);
+    copy->prescale(false);
+    copy->monitor(0);
+    rslt = copy;
+  }
+
   logging::debug("TebRcvr::complete: Posting  %s, pid %014lx, prescale %d, persist %d, monitor %d to Recorder",
-                 TransitionId::name(result.service()), result.pulseId(), result.prescale(), result.persist(), result.monitor());
+                 TransitionId::name(rslt->service()), rslt->pulseId(), rslt->prescale(), rslt->persist(), rslt->monitor());
 
   //static unsigned traceIndex = 0;
   //static struct Trace_t
@@ -214,12 +233,12 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
   //}
 
   // Pass parameters to the recorder thread
-  m_recordQueue.push({index, &result});
+  m_recordQueue.push({index, rslt});
   ++m_metrics.cmpCtr;
 
   // The complete() and _recorder() must agree on whether the REducer runs --
   // refer to _reduce(). Only the Reduce::Data events build Xtc.
-  const Reduce reduce { _reduce(result) };
+  const Reduce reduce { _reduce(*rslt, broken) };
   if (reduce != Reduce::None) {
     nvtx3::mark("Reducer start", nvtx3::payload{m_worker});
     unsigned item { reduce == Reduce::Vetoed ? (index | ReducerVetoBit) : index };
@@ -241,9 +260,9 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
 // Whether, and how, the Reducer runs for this result.  complete() starts a Reducer
 // exactly when this is not None, and _recorder() receives one under the same test,
 // or the results go out of step with the events.
-TebReceiver::Reduce TebReceiver::_reduce(const ResultDgram& result) const
+TebReceiver::Reduce TebReceiver::_reduce(const ResultDgram& result, bool broken) const
 {
-  if (!result.isEvent())
+  if (!result.isEvent() || broken)
     return Reduce::None;
   // prescale() must be included: it records an event the trigger rejected, so the
   // reduced data is still wanted
@@ -306,6 +325,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     ++m_metrics.recCtr;
     const auto index  = std::get<0>(items);
     const auto result = std::get<1>(items);
+    // The Result's flags keep a broken L1Accept out; a broken transition is gated here
+    const bool broken = memPool.brokenEvents[index];
     nvtx3::mark("Recorder", nvtx3::payload{index});
 //    if (lDisable) {
 //      printf("*** TebRcvr::recorder: Disable T, idx %u, result->svc %u\n", index, result->service());
@@ -332,7 +353,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     // Await the next Reducer in sequence.  The condition must match the one that
     // started it, or results go out of step with events.
     size_t dataSize{0};
-    const Reduce reduce { _reduce(*result) };
+    const Reduce reduce { _reduce(*result, broken) };
     if (reduce != Reduce::None) {
       nvtx3::mark("Recorder reducerReceive", nvtx3::payload{worker});
       lStateMon = 3;
@@ -594,7 +615,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         //printf("\n");
         _writeDgram(dgram, buffer);     // Only (some) L1Accepts written here
       }
-      else if (transitionId != TransitionId::L1Accept) {
+      else if (transitionId != TransitionId::L1Accept && !broken) {
         //printf("*** TebRcvr::recorder: transitionId %u\n", transitionId);
         if (transitionId == TransitionId::BeginRun) {
           offsetReset(); // reset offset when writing out a new file
@@ -666,7 +687,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         } else {
           m_mon.progress();             // Unfinished writes would hold the MEB's buffers
         }
-      } else {                          // Other Transition already on the CPU
+      } else if (!broken) {             // Other Transition already on the CPU
         m_mon.post(dgram);
       }
     }
@@ -1078,6 +1099,7 @@ void PGPDrp::_collector()
   m_trgInpGen->start(collectorQueue);
 
   // Run the Collector
+  auto& memPool = *pool.getAs<MemPoolGpu>();
   auto trgPrimitive = triggerPrimitive();
   const uint32_t bufferMask = pool.nbuffers() - 1;
   uint64_t lastPid = 0;
@@ -1109,9 +1131,9 @@ void PGPDrp::_collector()
       auto pgpIndex = timingHeader->evtCounter & bufferMask;
       //printf("*** PGPDrp::collector: pgpIndex %u\n", pgpIndex);
       auto event = &pool.pgpEvents[pgpIndex];
-      if (event->mask == 0) {
-        printf("*** PGPDrp::collector: Broken event %p skipped, pgpIdx %u, bufIdx %u\n", event, pgpIndex, bufIndex);
-        continue;                       // Skip broken event
+      if (event->mask == 0) [[unlikely]] {
+        logging::critical("PGPDrp::collector: no DMA for pgpIdx %u, bufIdx %u", pgpIndex, bufIndex);
+        abort();
       }
       //printf("*** PGPDrp::collector: event %p\n", event);
 
@@ -1127,11 +1149,12 @@ void PGPDrp::_collector()
       EbDgram* trDgram{nullptr};
       if (transitionId != TransitionId::L1Accept) {
         // Allocate a transition datagram from the pool
-        trDgram = pool.allocateTr();
-        if (!trDgram) [[unlikely]] {
-          m_reader->freeDma(event);       // Leaves event mask = 0
+        // Wait as pool.allocate() does: dropping the event would put the indices out of step
+        if (!(trDgram = pool.allocateTr())) [[unlikely]] {
           ++m_nNoTrDgrams;
-          continue;                       // Can happen during shutdown
+          while (!(trDgram = pool.allocateTr()) && !m_terminate.load(std::memory_order_relaxed))
+            std::this_thread::yield();
+          if (!trDgram)  break;           // Shutting down
         }
       }
 
@@ -1149,6 +1172,12 @@ void PGPDrp::_collector()
       // Prepare the trigger primitive with whatever input is needed for the TEB to make trigger decisions
       auto l3InpBuf = tebContributor().fetch(pebbleIndex);
       auto l3InpDg  = new(l3InpBuf) EbDgram(*dgram);
+
+      // Clearing the common readout group sends a broken event around the TEB
+      // (TebContributor::process())
+      if (memPool.brokenEvents[pebbleIndex]) [[unlikely]] {
+        l3InpDg->env &= ~(1u << m_para.partition);
+      }
 
       if (transitionId == TransitionId::L1Accept) {
         const void* bufEnd = (char*)dgram + pool.bufferSize();

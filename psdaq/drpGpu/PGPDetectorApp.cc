@@ -835,6 +835,7 @@ int main(int argc, char* argv[])
         if (kwargs.first == "pinThreads")     continue;  // GPU DRP
         if (kwargs.first == "reducer")        continue;  // GPU DRP
         if (kwargs.first == "readerHist")     continue;  // GPU DRP
+        if (kwargs.first == "breakEvery")     continue;  // GPU DRP, broken-event test hook
         if (kwargs.first == "readerSMs")      continue;  // GPU DRP, green context SM counts
         if (kwargs.first == "trgInpGenSMs")   continue;  // GPU DRP
         if (kwargs.first == "reducerSMs")     continue;  // GPU DRP

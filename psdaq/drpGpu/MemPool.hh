@@ -157,6 +157,9 @@ public:
   unsigned*                    rawTicket_d() const { return m_rawTicket_d; }
   cuda::std::atomic<unsigned>* rawOverflow() const { return m_rawOverflow; }
   cuda::std::atomic<unsigned>* rawReleased() const { return m_rawReleased; }
+  // TrgInpGen's verdict per pebble (== staging buffer) index.  A broken event keeps its
+  // index and is freed in order, but bypasses the TEB and is neither recorded nor monitored.
+  std::vector<uint8_t> brokenEvents;
 public:
   int64_t nPgpInUser () const { return dmaGetRxBuffinUserCount  (fd()); }
   int64_t nPgpInHw   () const { return dmaGetRxBuffinHwCount    (fd()); }
