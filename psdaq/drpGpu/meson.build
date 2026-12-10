@@ -1,5 +1,4 @@
-
-if cuda_compiler.found()
+if cuda_dep.found()
   cuda_args = [
     '-gencode=arch=compute_86,code=sm_86',
     '-gencode=arch=compute_90,code=sm_90',
@@ -11,44 +10,8 @@ if cuda_compiler.found()
     #'--verbose',
   ]
 
-  # If we ever add cuda back to conda we can use this check, but for now just hardcoded
-  #if cuda_base != ''
-  #  # using CUDA_ROOT
-  #  cuda_path = cuda_base
-  #else
-  #  # use cuda in conda
-  #  cuda_path = conda_base
-  #endif
-  cuda_path = '/usr/local/cuda'
-
-cuda_inc_dir = include_directories([
-      join_paths(cuda_path, 'targets/x86_64-linux/include'),
-      join_paths(cuda_path, 'targets/x86_64-linux/include/cccl/')
-    ]
-  )
-
-  cuda_lib_dirs = [
-    join_paths(cuda_path, 'targets/x86_64-linux/lib'),
-    #join_paths(cuda_path, 'lib64/stubs'), # Using stubs from toolkit
-    join_paths(cuda_path, 'lib/'),
-    join_paths(cuda_path, 'lib64/'),
-  ]
-
-  cudart_dep = cc.find_library('cudart', dirs: cuda_lib_dirs)
-  cuda_main_dep = cc.find_library('cuda',
-    dirs: [
-      cuda_lib_dirs,
-      join_paths(cuda_path, 'lib64/stubs'), # Only needed in Python 3.9
-    ]
-  )
-  cufile_dep = cc.find_library('cufile', dirs: cuda_lib_dirs)
-  # Patched cufile lib with no glibc restriction for log2f
-  #cufile_dep = cc.find_library('cufile', dirs: '/cds/home/k/kmecseki/cuda2/')
-
-  cuda_dep = declare_dependency(
-    include_directories: cuda_inc_dir,
-    dependencies: [cudart_dep, cuda_main_dep],
-  )
+  # Cuda comes from custom path set by setenv or from conda, for lc/pfpl/sleek
+  cuda_path = cuda_base != '' ? cuda_base : conda_base
 
   subproj_options = ['conda_prefix=' + cuda_path]
   lc_proj = subproject('lc', default_options: subproj_options)
@@ -62,7 +25,10 @@ cuda_inc_dir = include_directories([
   #cusz_dep  = cusz_proj.dependency('psz_cu_compile_settings')
   #cuszp_dep = cuszp_proj.dependency('cuSZp_shared')
 
-  drpgpu_inc_dir = include_directories('..')
+  drpgpu_inc_dir = include_directories(
+    '..',
+    cuda_path / 'targets/x86_64-linux/include/cccl',
+  )
 
   drpbase_gpu_lib = shared_library('drpbase_gpu',
     [
@@ -113,7 +79,6 @@ cuda_inc_dir = include_directories([
       epics_dep,
       zmq_dep,
       prometheus_pull_dep,
-      cufile_dep,
       nlohmann_json_dep,
       #threads_dep,
       libfabric_dep,
@@ -132,7 +97,6 @@ cuda_inc_dir = include_directories([
     ],
     cuda_args: cuda_args,
     link_args: [
-      '/lib64/libcuda.so.1',
       '/lib64/librt.so.1',
       '/lib64/libpthread.so.0',
       '/lib64/libdl.so.2',
@@ -242,6 +206,26 @@ cuda_inc_dir = include_directories([
       'SimDetector.cc',
       'EpixUHRsim.cu',
       '../drp/AreaDetector.cc',
+    ],
+    include_directories: [drpgpu_inc_dir],
+    install: true,
+    install_rpath: libdir_install_rpath,
+    link_with: [],
+    cuda_args: cuda_args,
+    dependencies: [
+      xtcdata_dep,
+      psalg_utils_dep,
+      cuda_dep,
+      python_dep,
+      nlohmann_json_dep,
+    ],
+  )
+
+  JungfrauSim_gpu_lib = shared_library('JungfrauSim_gpu',
+    [
+      'Detector.cc',
+      'SimDetector.cc',
+      'JungfrauSim.cu',
     ],
     include_directories: [drpgpu_inc_dir],
     install: true,
@@ -430,6 +414,7 @@ cuda_inc_dir = include_directories([
     install_rpath: libdir_install_rpath,
     link_with: [],
     cuda_args: cuda_args,
+    link_args: ['-Xlinker=--allow-shlib-undefined'],
   )
 
   executable('fileWriteTest_gpu',
@@ -443,7 +428,6 @@ cuda_inc_dir = include_directories([
       xtcdata_dep,
       psalg_utils_dep,
       cuda_dep,
-      cufile_dep,
       threads_dep,
     ],
     #install: true,
