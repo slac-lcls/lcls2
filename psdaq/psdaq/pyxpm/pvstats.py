@@ -87,7 +87,6 @@ class QSFPStatus(object):
         isxpmKcu = 'Kcu1500' in ImageName
 
         j = self._link % 2
-        QSFP = self._xpm.AxiPcieCore._QSFP(j)
 
         try:
             # Presence (for C1100) is checked once in AxiPcieCore._start(),
@@ -96,6 +95,7 @@ class QSFPStatus(object):
             # so no transaction is attempted here on an empty cage, no matter
             # what calls in (this update(), a GUI click, or pyrogue's own
             # background variable polling).
+            QSFP = self._xpm.AxiPcieCore._QSFP(j)
             rxp = QSFP.getRxPwr()
             txp = QSFP.getTxPwr()
         except Exception as e:
