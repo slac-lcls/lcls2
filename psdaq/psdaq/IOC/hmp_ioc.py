@@ -17,7 +17,7 @@ import asyncio
 import logging
 import datetime as dt
 
-from caproto import ChannelType, LogFormatter, SkipWrite
+from caproto import ChannelType, LogFormatter, SkipWrite, AlarmStatus, AlarmSeverity
 from caproto.server import PVGroup, SubGroup, pvproperty, run, template_arg_parser
 
 logger = logging.getLogger('hmp_ioc')
@@ -113,6 +113,7 @@ class HMPIOC(PVGroup):
         dtype=ChannelType.CHAR,
         max_length=LONG_STR_LEN,
         read_only=True,
+        alarm_group='device',
         doc='Device identification string (*IDN? response)',
     )
     version = pvproperty(
@@ -120,6 +121,7 @@ class HMPIOC(PVGroup):
         name='VERSION',
         dtype=ChannelType.STRING,
         read_only=True,
+        alarm_group='device',
         doc='Device version string (SYST:VERS? reponse)',
     )
     mode = pvproperty(
@@ -157,6 +159,7 @@ class HMPIOC(PVGroup):
         enum_strings=['OFF', 'ON'],
         dtype=ChannelType.ENUM,
         read_only=True,
+        alarm_group='device',
         doc='General output state (OUTP:GEN? response, 0 or 1)',
     )
     connected = pvproperty(
@@ -165,6 +168,7 @@ class HMPIOC(PVGroup):
         enum_strings=['Disconnected', 'Connected'],
         dtype=ChannelType.ENUM,
         read_only=True,
+        alarm_group='status',
         doc='State of the last query attempt',
     )
     error = pvproperty(
@@ -294,6 +298,16 @@ class HMPIOC(PVGroup):
     async def update_calc(self):
         pass
 
+    async def set_channel_alarm(self, name, status, severity, publish=True):
+        pass
+
+    async def set_alarm(self, name, status, severity, publish=True):
+        if name in self.alarms:
+            await self.alarms[name].write(status=status,
+                                          severity=severity,
+                                          publish=publish)
+        await self.set_channel_alarm(name, status, severity, publish)
+
     async def update(self):
         """Query the device and push the results into the PVs."""
         async with self.devlock:
@@ -307,13 +321,29 @@ class HMPIOC(PVGroup):
                 msg = f'{type(ex).__name__}: {ex}'
                 logger.warning('Query of %s:%d failed -- %s',
                                self.host, self.port, msg)
-                await self.connected.write('Disconnected')
+                await self.connected.write('Disconnected',
+                                           status=AlarmStatus.STATE,
+                                           severity=AlarmSeverity.MAJOR_ALARM)
                 await self.error.write(self.parse_lstr(msg))
+                # Set the device comm alarm if not already done
+                device = self.alarms['device']
+                if (self.alarms['device'].status != AlarmStatus.COMM or
+                    self.alarms['device'].severity != AlarmSeverity.INVALID_ALARM):
+                    await self.set_alarm('device',
+                                         status=AlarmStatus.COMM,
+                                         severity=AlarmSeverity.INVALID_ALARM)
                 return False
 
         status = True
         # If the query didn't throw an exception then we are connected 
-        await self.connected.write('Connected')
+        await self.connected.write('Connected',
+                                   status=AlarmStatus.NO_ALARM,
+                                   severity=AlarmSeverity.NO_ALARM)
+        # Clear alarm values but don't publish since all the pvs will also be updated
+        await self.set_alarm('device',
+                             status=AlarmStatus.NO_ALARM,
+                             severity=AlarmSeverity.NO_ALARM,
+                             publish=False)
 
         for value, query, (dest, parse, args) in zip(reply, self.update_queries, self.update_dests):
             # Strip trailing newlines + '?' from the query string for printing
@@ -385,6 +415,7 @@ class HMPCHAN(PVGroup):
         enum_strings=['OFF', 'ON'],
         dtype=ChannelType.ENUM,
         read_only=True,
+        alarm_group='device',
         doc='Channel output select (OUTP:SEL? response, 0 or 1)',
     )
     output = pvproperty(
@@ -400,6 +431,7 @@ class HMPCHAN(PVGroup):
         enum_strings=['OFF', 'ON'],
         dtype=ChannelType.ENUM,
         read_only=True,
+        alarm_group='device',
         doc='Channel output state (OUTP:STAT? response, 0 or 1)',
     )
     status = pvproperty(
@@ -408,6 +440,7 @@ class HMPCHAN(PVGroup):
         enum_strings=['OFF', 'SEL', 'INVALID', 'ON'],
         dtype=ChannelType.ENUM,
         read_only=True,
+        alarm_group='device',
         doc='Channel output status (calculated value)',
     )
     volt = pvproperty(
@@ -418,6 +451,7 @@ class HMPCHAN(PVGroup):
         units='V',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Measured voltage of chan (MEAS:VOLT? response)',
     )
     set_volt = pvproperty(
@@ -437,6 +471,7 @@ class HMPCHAN(PVGroup):
         units='V',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Setpoint voltage of chan (VOLT? response)',
     )
     volt_min = pvproperty(
@@ -447,6 +482,7 @@ class HMPCHAN(PVGroup):
         units='V',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Minimum voltage of chan (VOLT? MIN response)',
     )
     volt_max = pvproperty(
@@ -457,6 +493,7 @@ class HMPCHAN(PVGroup):
         units='V',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Maximum voltage of chan (VOLT? MAX response)',
     )
     volt_twk = pvproperty(
@@ -474,6 +511,7 @@ class HMPCHAN(PVGroup):
         units='V',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Step voltage of chan (VOLT:STEP? response)',
     )
     volt_step = pvproperty(
@@ -493,6 +531,7 @@ class HMPCHAN(PVGroup):
         units='A',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Measured curr of chan (MEAS:CURR? response)',
     )
     set_curr = pvproperty(
@@ -512,6 +551,7 @@ class HMPCHAN(PVGroup):
         units='A',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Setpoint current of chan (CURR? response)',
     )
     curr_min = pvproperty(
@@ -522,6 +562,7 @@ class HMPCHAN(PVGroup):
         units='A',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Minimum current of chan (CURR? MIN response)',
     )
     curr_max = pvproperty(
@@ -532,6 +573,7 @@ class HMPCHAN(PVGroup):
         units='A',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Maximum current of chan (CURR? MAX response)',
     )
     curr_twk = pvproperty(
@@ -558,6 +600,7 @@ class HMPCHAN(PVGroup):
         units='A',
         dtype=ChannelType.DOUBLE,
         read_only=True,
+        alarm_group='device',
         doc='Step current of chan (CURR:STEP? response)',
     )
 
@@ -604,6 +647,12 @@ class HMPCHAN(PVGroup):
             elif self.output_rbv.value =='OFF':
                 status = 'SEL'
         await self.status.write(status)
+
+    async def set_alarm(self, name, status, severity, publish=True):
+        if name in self.alarms:
+            await self.alarms[name].write(status=status,
+                                          severity=severity,
+                                          publish=publish)
 
     @select.putter
     async def select(self, instance, value):
@@ -697,6 +746,9 @@ class HMPN1IOC(HMPIOC):
     async def update_calc(self):
         await self.chan1.update_calc()
 
+    async def set_channel_alarm(self, name, status, severity, publish=True):
+        await self.chan1.set_alarm(name, status, severity, publish)
+
 
 class HMPN2IOC(HMPIOC):
     chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
@@ -716,6 +768,10 @@ class HMPN2IOC(HMPIOC):
     async def update_calc(self):
         await self.chan1.update_calc()
         await self.chan2.update_calc()
+
+    async def set_channel_alarm(self, name, status, severity, publish=True):
+        await self.chan1.set_alarm(name, status, severity, publish)
+        await self.chan2.set_alarm(name, status, severity, publish)
 
 
 class HMPN3IOC(HMPIOC):
@@ -740,6 +796,11 @@ class HMPN3IOC(HMPIOC):
         await self.chan1.update_calc()
         await self.chan2.update_calc()
         await self.chan3.update_calc()
+
+    async def set_channel_alarm(self, name, status, severity, publish=True):
+        await self.chan1.set_alarm(name, status, severity, publish)
+        await self.chan2.set_alarm(name, status, severity, publish)
+        await self.chan3.set_alarm(name, status, severity, publish)
 
         
 class HMPN4IOC(HMPIOC):
@@ -768,6 +829,12 @@ class HMPN4IOC(HMPIOC):
         await self.chan2.update_calc()
         await self.chan3.update_calc()
         await self.chan4.update_calc()
+
+    async def set_channel_alarm(self, name, status, severity, publish=True):
+        await self.chan1.set_alarm(name, status, severity, publish)
+        await self.chan2.set_alarm(name, status, severity, publish)
+        await self.chan3.set_alarm(name, status, severity, publish)
+        await self.chan4.set_alarm(name, status, severity, publish)
 
 
 def main():
