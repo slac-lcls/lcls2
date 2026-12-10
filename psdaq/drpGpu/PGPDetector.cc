@@ -485,7 +485,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     auto rawSlot  = dgram->isEvent() ? drp.rawSlot(index) : NoRawSlot;
     auto rawBytes = rawSlot != NoRawSlot ? memPool.prescaleBufsRaw() : 0;
     // Must match the write condition below, or an event is written with an unbuilt Xtc
-    if (dgram->isEvent() && (result->persist() || result->monitor() || result->prescale())) {
+    const bool built = dgram->isEvent() && (result->persist() || result->monitor() || result->prescale());
+    if (built) {
       // Bound by the GPU buffer dgram will occupy, _not_ pebble bufferSize()
       void* bufEnd = (char*)((Dgram*)dgram) + bufBound;
       //printf("*** TebRcvr::recorder: 3 dg %p + %zu = bufEnd %p\n", (Dgram*)dgram, bufBound, bufEnd);
@@ -573,7 +574,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
     //printf("\n");
 
-    if (writing() || transitionId == TransitionId::Configure) {
+    // An unbuilt L1Accept's buffer isn't stepped back: in CALIB its copy would overrun the slot
+    if ((built || (!dgram->isEvent() && !broken)) && (writing() || transitionId == TransitionId::Configure)) {
       // Copy the dgram header to the GPU if it's an L1Accept or the whole datagram when it's a transition
       if (hdrSplit) {
         // The pebble holds [Dgram][raw descr][raw-sized hole][reduced descr] at the
