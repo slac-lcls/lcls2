@@ -395,11 +395,8 @@ int Teb::configure(Trigger* trigger)
     std::string names;
     for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
       names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
-    if (names.empty())
-      logging::error("No DRP is in the common readout group (%u)", _prms.partition);
-    else
-      logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
-                     names.c_str());
+    logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
+                   names.c_str());
     return 1;
   }
   setContract(_prms.contractors, idxSrcs);

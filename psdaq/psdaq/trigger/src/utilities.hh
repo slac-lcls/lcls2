@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include "psalg/utils/SysLog.hh"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <sstream>
@@ -22,7 +23,7 @@ namespace Pds {
                       rapidjson::Document& top);
 
     // The TEB and the DRPs must agree on this: buildAll, or the alias minus its _<N>
-    // segment suffix is one of buildDets' comma-separated names
+    // segment suffix is one of buildDets' names, separated by commas and/or whitespace
     inline bool contributes(const nlohmann::json& top, const std::string& alias)
     {
       using logging = psalg::SysLog;
@@ -39,14 +40,12 @@ namespace Pds {
       if (!top.contains("buildDets"))  return false;
 
       const auto detName{alias.substr(0, found)};
-      std::istringstream dets{top["buildDets"].get<std::string>()};
+      auto list{top["buildDets"].get<std::string>()};
+      std::replace(list.begin(), list.end(), ',', ' ');
+      std::istringstream dets{list};
       std::string name;
-      while (std::getline(dets, name, ','))
-      {
-        name.erase(0, name.find_first_not_of(' '));
-        name.erase(name.find_last_not_of(' ') + 1);
+      while (dets >> name)
         if (name == detName)  return true;
-      }
       return false;
     }
 
