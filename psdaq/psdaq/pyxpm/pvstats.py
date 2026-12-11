@@ -85,16 +85,23 @@ class QSFPStatus(object):
     def update(self):
         ImageName = self._xpm.AxiPcieCore.AxiVersion.ImageName.get()
         isxpmKcu = 'Kcu1500' in ImageName
-        if not isxpmKcu:
-            return ##  Until C1100 QSFP readout works
 
         j = self._link % 2
+
         try:
+            # Presence (for C1100) is checked once in AxiPcieCore._start(),
+            # which permanently enables the cage if a module is present, or
+            # permanently disables it (via CagePresent/enableDeps) if not --
+            # so no transaction is attempted here on an empty cage, no matter
+            # what calls in (this update(), a GUI click, or pyrogue's own
+            # background variable polling).
             QSFP = self._xpm.AxiPcieCore._QSFP(j)
             rxp = QSFP.getRxPwr()
             txp = QSFP.getTxPwr()
         except Exception as e:
-            # Missing or unreadable QSFP: report NaN rather than stall the cycle
+            # Missing or unreadable QSFP: report NaN rather than stall the cycle.
+            # This must never propagate -- update() runs in the main server
+            # loop, which only catches KeyboardInterrupt.
             logging.debug(f'QSFP{j} read failed: {e}')
             rxp = txp = (float('nan'),)*4
 
