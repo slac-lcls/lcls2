@@ -567,7 +567,7 @@ void EbAppBase::trim(unsigned dst)
 {
   for (unsigned group = 0; group < _contract.size(); ++group)
   {
-    _contract[group]  &= ~(1 << dst);
+    _contract[group]  &= ~(1ull << dst);
     //_receivers[group] &= ~(1 << dst);
   }
 }

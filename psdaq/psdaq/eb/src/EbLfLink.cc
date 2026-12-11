@@ -531,7 +531,7 @@ int EbLfCltLink::post(const void* buf,
   bool          warned{false};
   ssize_t       rc;
 
-  _posting |= 1 << _id;
+  _posting |= 1ull << _id;
 
   while (true)
   {
@@ -569,7 +569,7 @@ int EbLfCltLink::post(const void* buf,
     }
   }
 
-  _posting &= ~(1 << _id);
+  _posting &= ~(1ull << _id);
 
   if (!rc)  ++_posted;                  // Queued only; _reapTx() reports delivery
 
@@ -629,7 +629,7 @@ int EbLfLink::post(const void* buf,
   bool    warned{false};
   ssize_t rc;
 
-  _posting |= 1 << _id;
+  _posting |= 1ull << _id;
 
   while (true)
   {
@@ -664,7 +664,7 @@ int EbLfLink::post(const void* buf,
     }
   }
 
-  _posting &= ~(1 << _id);
+  _posting &= ~(1ull << _id);
 
   _reapTx();                            // No-op without a Tx CQ
 

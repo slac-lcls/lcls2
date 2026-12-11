@@ -362,6 +362,19 @@ int Teb::configure(Trigger* trigger)
 
   _trigger = trigger;                   // The trigger object
 
+  // The contract was rebuilt from the trigger config; index sources must be in it
+  uint64_t idxSrcs = _prms.indexSources & _prms.contractors[_prms.partition];
+  if (!idxSrcs)
+  {
+    std::string names;
+    for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
+      names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
+    logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
+                   names.c_str());
+    return 1;
+  }
+  setContract(_prms.contractors, idxSrcs);
+
   // MRQ links need no configuration
 
   int rc = EbAppBase::configure();
