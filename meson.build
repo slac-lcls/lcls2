@@ -87,7 +87,9 @@ add_project_arguments(
 
 subdir('xtcdata')
 subdir('psalg')
-subdir('psana')
+if get_option('build_ana')
+  subdir('psana')
+endif
 
 if add_languages('cuda', native: false, required: false)
   cuda_dep = dependency(

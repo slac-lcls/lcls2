@@ -1,7 +1,13 @@
 option('build_daq',
   type: 'boolean',
   value: false,
-  description: 'Build DAQ too',
+  description: 'Build DAQ',
+)
+
+option('build_ana',
+  type: 'boolean',
+  value: true,
+  description: 'Build psana',
 )
 
 option('conda_prefix',

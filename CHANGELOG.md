@@ -21,6 +21,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Added the event builder metrics `TCtbO_TxOut<i>`, `MCtbO_TxOut<i>` and `TEB_TxOut<i>`, the writes outstanding on each DRP-to-TEB, DRP-to-MEB and TEB-to-DRP link, and `*_TxErCt`, their failed writes and timeouts. @rclaus2 [#313](https://github.com/slac-lcls/lcls2/pull/313)
 - Add the `parkOnJump` kwarg to help with debugging jumping L1s when you need to keep the devGui running.
 - Added initial support for DRP algorithm configuration via `configDB` management. [#113](https://github.com/slac-lcls/lcls2/pull/113)
+- Added `build_daq.sh` and the `build_ana` meson option, for a DAQ only build. Added a `-r` flag to build_all.sh and build_daq.sh that runs `meson setup --reconfigure`, so running it with `-f` isn't needed for just options change. @kmecseki [#376](https://github.com/slac-lcls/lcls2/pull/376)
 
 ### Changed
 
