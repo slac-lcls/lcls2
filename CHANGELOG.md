@@ -7,6 +7,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Added
 
+- Added QSFP Tx/Rx optical power readout for the C1100-based XPM in pyxpm; empty cages are detected at startup and never read. @CheolhongAn [#406](https://github.com/slac-lcls/lcls2/pull/406)
 - Switched to split environments: two different conda environments and checkout for the DAQ and the analysis software (which includes AMI) [#101](https://github.com/slac-lcls/lcls2/pull/101)
 - Added QSFP optical power monitoring for the KCU1500-based XPM (xpmkcu): `QSFPSTATUS` now reports per-lane TxPower/RxPower in mW, with NaN for a missing or unreadable QSFP. @CheolhongAn [#392](https://github.com/slac-lcls/lcls2/pull/392)
 - Added the GPU DRP kwargs `readerSMs`, `trgInpGenSMs` and `reducerSMs`, setting the SM counts of the Reader, TrgInpGen and Reducer green contexts. @rclaus2 [#354](https://github.com/slac-lcls/lcls2/pull/354)
