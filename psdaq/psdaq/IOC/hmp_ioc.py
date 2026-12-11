@@ -56,7 +56,9 @@ class AdminIOC(PVGroup):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.boot = None
+        # The scan hook runs as its own task, so the boot time has to be set
+        # here rather than in a startup hook that would race against it.
+        self.boot = dt.datetime.now()
         self.count = 0
 
     @classmethod
@@ -70,22 +72,12 @@ class AdminIOC(PVGroup):
         minutes, seconds = divmod(remainder, 60)
         return cls.td_fmt.format(days=days, hours=hours, minutes=minutes, seconds=seconds)
 
-    @heartbeat.startup
-    async def heartbeat(self, instance, async_lib):
-        # set the boot time
-        self.boot = dt.datetime.now()
-        await self.starttod.write(self.parse_dt(self.boot))
-        await self.tod.write(self.parse_dt(self.boot))
-
-        # set the boot uptime
-        uptime_td = dt.timedelta()
-        await self.uptime.write(self.parse_td(uptime_td))
-
-        # initialize heartbeat
-        await instance.write(self.count)
-
     @heartbeat.scan(period=1.0, stop_on_error=False, use_scan_field=False)
     async def heartbeat(self, instance, async_lib):
+        # set the boot time of day, which only has to be published once
+        if self.count == 0:
+            await self.starttod.write(self.parse_dt(self.boot))
+
         # set the time of day
         now = dt.datetime.now()
         await self.tod.write(self.parse_dt(now))
@@ -99,11 +91,30 @@ class AdminIOC(PVGroup):
         await instance.write(self.count)
 
 
-class HMPIOC(PVGroup):
+class AlarmGroup(PVGroup):
+    """A PVGroup whose alarm groups are only rewritten when they change."""
+
+    async def set_alarm(self, name, status, severity, publish=True):
+        # Use get() so a missing group isn't created by the defaultdict
+        alarm = self.alarms.get(name)
+        if alarm is None:
+            return
+        if alarm.status == status and alarm.severity == severity:
+            return
+        await alarm.write(status=status, severity=severity, publish=publish)
+
+
+class HMPIOC(AlarmGroup):
     """Publishes the ``*IDN?`` and ``OUTP:GEN?`` state of a SCPI device."""
 
     LONG_STR_LEN = 128
     SHORT_STR_LEN = 39
+    # A batch of commands ends with *OPC?, whose reply proves the replies to
+    # everything before it arrived in step with the commands that asked for them
+    OPC_QUERY = '*OPC?\n'
+    OPC_REPLY = '1'
+    # Set by hmp_ioc_class() to the channel subgroup attributes of the device
+    channel_names = ()
     # A DBR_STRING is capped at 40 characters, which is usually too short for
     # an *IDN? response, so serve it as a long string (char waveform) instead.
     # Read it with `caget -S` / `caproto-get -S`.
@@ -186,36 +197,50 @@ class HMPIOC(PVGroup):
         doc='Write any value to re-query the device now',
     )
 
-    def __init__(self, *args, host, port=5025, timeout=0.5, interval=1.0, **kwargs):
+    def __init__(self, *args, host, port=5025, timeout=0.5, batch_timeout=5.0,
+                 interval=1.0, **kwargs):
         super().__init__(*args, **kwargs)
         self.host = host
         self.port = port
         self.timeout = timeout
+        self.batch_timeout = batch_timeout
         self.interval = interval
-        self.devlock = None
+        # The server starts listening before the startup hook runs, so the lock
+        # has to exist before any client can reach a putter.
+        self.devlock = asyncio.Lock()
         self.enabled = True
-        self.update_queries = [
+        self.reader = None
+        self.writer = None
+        self.initialized = False
+        # Values that cannot change while the device is connected, so they only
+        # need to be read once per connection rather than every cycle.
+        self.static_queries = [
             '*IDN?\n',
             'SYST:VERS?\n',
-            'OUTP:GEN?\n'
         ]
-        self.update_dests = [
+        self.static_dests = [
             (self.idn, self.parse_lstr, ()),
             (self.version, self.parse_str, ()),
+        ]
+        self.update_queries = [
+            'OUTP:GEN?\n',
+        ]
+        self.update_dests = [
             (self.output_rbv, self.parse_intenum, ('0', '1')),
         ]
 
-        channel_info = self.channel_info()
-        logger.debug('%s:%d -- device has %d output channels', self.host, self.port, len(channel_info))
-        for num, (channel_queries, channel_dests) in enumerate(channel_info):
-            self.update_queries += [
-                f'INST OUTP{num+1}\n',
-            ]
-            self.update_queries += channel_queries
-            self.update_dests += [
-                (None, None, ()),
-            ]
-            self.update_dests += channel_dests
+        # The subgroups already exist by now, since PVGroup.__init__ creates
+        # them before we get here.
+        self.channels = [getattr(self, name) for name in self.channel_names]
+        logger.debug('%s:%d -- device has %d output channels',
+                     self.host, self.port, len(self.channels))
+        for chan in self.channels:
+            # Every channel query has to be preceded by selecting the channel
+            select = [f'INST OUTP{chan.channel}\n']
+            self.static_queries += select + chan.static_queries
+            self.static_dests += [(None, None, ())] + chan.static_dests
+            self.update_queries += select + chan.update_queries
+            self.update_dests += [(None, None, ())] + chan.update_dests
 
     @classmethod
     def parse_lstr(cls, value):
@@ -230,51 +255,88 @@ class HMPIOC(PVGroup):
         return float(value)
 
     @classmethod
+    def parse_exc(cls, ex):
+        """Describe an exception, some of which (eg TimeoutError) are blank."""
+        return f'{type(ex).__name__}: {ex}' if str(ex) else type(ex).__name__
+
+    @classmethod
     def parse_intenum(cls, value, *choices):
         if value in choices:
             return int(value)
         else:
             raise ValueError(f'Unexpected enum value: {value}')
 
-    def channel_info(self):
-        return []
-
     async def __ainit__(self, async_lib):
         """Query at startup, then keep re-querying so the IOC self-heals."""
-        self.devlock = async_lib.library.Lock()
         while True:
             try:
                 await self.update()
             except Exception as ex:
-                msg = f'{type(ex).__name__}: {ex}'
+                msg = self.parse_exc(ex)
                 logger.error('Update call of %s:%d failed -- %s',
                              self.host, self.port, msg)
             if self.interval <= 0:
                 return
             await async_lib.library.sleep(self.interval)
 
-    async def query(self, *commands):
-        """Send each command over one connection, returning one line each."""
-        reader, writer = await asyncio.wait_for(
+    def reset(self):
+        """Drop the device connection, without blocking, so it is reopened."""
+        if self.writer is not None:
+            self.writer.close()
+        self.reader = None
+        self.writer = None
+        self.initialized = False
+
+    async def connect(self):
+        """Open the device connection if needed, True if it had to be opened."""
+        if self.writer is not None and not self.writer.is_closing():
+            return False
+        self.reset()
+        self.reader, self.writer = await asyncio.wait_for(
             asyncio.open_connection(self.host, self.port), self.timeout
         )
+        logger.info('%s:%d -- connection opened', self.host, self.port)
+        return True
+
+    async def query(self, *commands):
+        """Send each command to the device, returning one line per query."""
         try:
             replies = []
             for command in commands:
-                writer.write(command.encode('ascii'))
-                await writer.drain()
+                self.writer.write(command.encode('ascii'))
+                await self.writer.drain()
                 if '?' in command:
-                    reply = await asyncio.wait_for(reader.readline(), self.timeout)
+                    reply = await asyncio.wait_for(self.reader.readline(), self.timeout)
+                    if not reply:
+                        raise ConnectionError('device closed the connection')
                     replies.append(reply.decode('ascii', errors='replace').strip())
                 else:
                     replies.append('')
-        finally:
-            writer.close()
-            try:
-                await writer.wait_closed()
-            except Exception:
-                pass
-        return replies
+            return replies
+        except BaseException:
+            # Any failure part way through leaves the replies out of step with
+            # the commands, so the connection has to be thrown away.  This also
+            # covers the CancelledError from a batch_timeout expiring.
+            self.reset()
+            raise
+
+    async def query_batch(self, *commands):
+        """Query the device, checking the replies came back in step.
+
+        The batch timeout bounds the whole exchange, since the per-command
+        timeout alone would let a sick device hold the lock for ages.
+        """
+        replies = await asyncio.wait_for(
+            self.query(*commands, self.OPC_QUERY), self.batch_timeout
+        )
+        if replies[-1] != self.OPC_REPLY:
+            # The device said something we never asked for, so every reply
+            # after it belongs to the wrong command.  Nothing in this batch can
+            # be trusted, and the connection has to be resynchronized.
+            self.reset()
+            raise ConnectionError(f'Reply out of step with commands, '
+                                  f'{self.OPC_QUERY.strip()} gave {replies[-1]!r}')
+        return replies[:-1]
 
     async def push(self, command, param=None, force=False, channel=None):
         async with self.devlock:
@@ -293,64 +355,29 @@ class HMPIOC(PVGroup):
                 cmd = f'{prefix}{command}\n'
 
             try:
-                return await self.query(cmd)
+                await self.connect()
+                return await self.query_batch(cmd)
             except Exception as ex:
-                msg = f'{type(ex).__name__}: {ex}'
+                msg = self.parse_exc(ex)
                 logger.error('Query of %s:%d failed -- %s',
                                self.host, self.port, msg)
                 await self.error.write(self.parse_lstr(msg))
                 raise SkipWrite
 
     async def update_calc(self):
-        pass
-
-    async def set_channel_alarm(self, name, status, severity, publish=True):
-        pass
+        for chan in self.channels:
+            await chan.update_calc()
 
     async def set_alarm(self, name, status, severity, publish=True):
-        if name in self.alarms:
-            await self.alarms[name].write(status=status,
-                                          severity=severity,
-                                          publish=publish)
-        await self.set_channel_alarm(name, status, severity, publish)
+        # Each channel keeps its own alarm groups, so they need setting too
+        await super().set_alarm(name, status, severity, publish)
+        for chan in self.channels:
+            await chan.set_alarm(name, status, severity, publish)
 
-    async def update(self):
-        """Query the device and push the results into the PVs."""
-        async with self.devlock:
-            if not self.enabled:
-                logger.debug('%s:%d -- query disabled in local mode')
-                return False
-
-            try:
-                reply = await self.query(*self.update_queries)
-            except Exception as ex:
-                msg = f'{type(ex).__name__}: {ex}'
-                logger.error('Query of %s:%d failed -- %s',
-                             self.host, self.port, msg)
-                await self.connected.write('Disconnected',
-                                           status=AlarmStatus.STATE,
-                                           severity=AlarmSeverity.MAJOR_ALARM)
-                await self.error.write(self.parse_lstr(msg))
-                # Set the device comm alarm if not already done
-                if (self.alarms['device'].status != AlarmStatus.COMM or
-                    self.alarms['device'].severity != AlarmSeverity.INVALID_ALARM):
-                    await self.set_alarm('device',
-                                         status=AlarmStatus.COMM,
-                                         severity=AlarmSeverity.INVALID_ALARM)
-                return False
-
+    async def write_replies(self, replies, queries, dests):
+        """Push a batch of replies into their PVs, False on a parse failure."""
         status = True
-        # If the query didn't throw an exception then we are connected
-        await self.connected.write('Connected',
-                                   status=AlarmStatus.NO_ALARM,
-                                   severity=AlarmSeverity.NO_ALARM)
-        # Clear alarm values but don't publish since all the pvs will also be updated
-        await self.set_alarm('device',
-                             status=AlarmStatus.NO_ALARM,
-                             severity=AlarmSeverity.NO_ALARM,
-                             publish=False)
-
-        for value, query, (dest, parse, args) in zip(reply, self.update_queries, self.update_dests):
+        for value, query, (dest, parse, args) in zip(replies, queries, dests):
             # Strip trailing newlines + '?' from the query string for printing
             query = query.rstrip('?\n')
             if dest is None:
@@ -365,6 +392,55 @@ class HMPIOC(PVGroup):
                 logger.warning('%s:%d -- %s', self.host, self.port, msg)
                 await self.error.write(self.parse_lstr(msg))
                 status = False
+        return status
+
+    async def update(self):
+        """Query the device and push the results into the PVs."""
+        static = None
+        async with self.devlock:
+            if not self.enabled:
+                logger.debug('%s:%d -- query disabled in local mode', self.host, self.port)
+                return False
+
+            try:
+                await self.connect()
+                # A fresh connection has to re-read the unchanging values
+                if not self.initialized:
+                    static = await self.query_batch(*self.static_queries)
+                    self.initialized = True
+                reply = await self.query_batch(*self.update_queries)
+            except Exception as ex:
+                msg = self.parse_exc(ex)
+                logger.error('Query of %s:%d failed -- %s',
+                             self.host, self.port, msg)
+                await self.connected.write('Disconnected',
+                                           status=AlarmStatus.STATE,
+                                           severity=AlarmSeverity.MAJOR_ALARM)
+                await self.error.write(self.parse_lstr(msg))
+                # set_alarm is a no-op per group once the comm alarm is set
+                await self.set_alarm('device',
+                                     status=AlarmStatus.COMM,
+                                     severity=AlarmSeverity.INVALID_ALARM)
+                return False
+
+        status = True
+        # If the query didn't throw an exception then we are connected
+        await self.connected.write('Connected',
+                                   status=AlarmStatus.NO_ALARM,
+                                   severity=AlarmSeverity.NO_ALARM)
+        # Clear alarm values but don't publish since all the pvs will also be updated
+        await self.set_alarm('device',
+                             status=AlarmStatus.NO_ALARM,
+                             severity=AlarmSeverity.NO_ALARM,
+                             publish=False)
+
+        if static is not None:
+            if not await self.write_replies(static, self.static_queries,
+                                            self.static_dests):
+                status = False
+        if not await self.write_replies(reply, self.update_queries,
+                                        self.update_dests):
+            status = False
 
         await self.update_calc()
 
@@ -424,7 +500,7 @@ class HMPIOC(PVGroup):
             raise
 
 
-class HMPCHAN(PVGroup):
+class HMPCHAN(AlarmGroup):
 
     select = pvproperty(
         value='OFF',
@@ -629,21 +705,30 @@ class HMPCHAN(PVGroup):
     )
 
     def __init__(self, *args, channel=None, **kwargs):
+        # PVGroup.__init__ sets self.parent to the HMPIOC that owns us
         super().__init__(*args, **kwargs)
-        self.parent = None
         self.channel = channel
+        # The channel limits are fixed, so they are only read on connection
+        self.static_queries = [
+            'VOLT? MIN\n',
+            'VOLT? MAX\n',
+            'CURR? MIN\n',
+            'CURR? MAX\n',
+        ]
+        self.static_dests = [
+            (self.volt_min, HMPIOC.parse_flt, ()),
+            (self.volt_max, HMPIOC.parse_flt, ()),
+            (self.curr_min, HMPIOC.parse_flt, ()),
+            (self.curr_max, HMPIOC.parse_flt, ()),
+        ]
         self.update_queries = [
             'OUTP:SEL?\n',
             'OUTP:STAT?\n',
             'MEAS:VOLT?\n',
             'VOLT?\n',
-            'VOLT? MIN\n',
-            'VOLT? MAX\n',
             'VOLT:STEP?\n',
             'MEAS:CURR?\n',
             'CURR?\n',
-            'CURR? MIN\n',
-            'CURR? MAX\n',
             'CURR:STEP?\n',
         ]
         self.update_dests = [
@@ -651,13 +736,9 @@ class HMPCHAN(PVGroup):
             (self.output_rbv, HMPIOC.parse_intenum, ('0', '1')),
             (self.volt, HMPIOC.parse_flt, ()),
             (self.set_volt_rbv, HMPIOC.parse_flt, ()),
-            (self.volt_min, HMPIOC.parse_flt, ()),
-            (self.volt_max, HMPIOC.parse_flt, ()),
             (self.volt_step_rbv, HMPIOC.parse_flt, ()),
             (self.curr, HMPIOC.parse_flt, ()),
             (self.set_curr_rbv, HMPIOC.parse_flt, ()),
-            (self.curr_min, HMPIOC.parse_flt, ()),
-            (self.curr_max, HMPIOC.parse_flt, ()),
             (self.curr_step_rbv, HMPIOC.parse_flt, ()),
         ]
 
@@ -672,193 +753,81 @@ class HMPCHAN(PVGroup):
                 status = 'SEL'
         await self.status.write(status)
 
-    async def set_alarm(self, name, status, severity, publish=True):
-        if name in self.alarms:
-            await self.alarms[name].write(status=status,
-                                          severity=severity,
-                                          publish=publish)
-
     @select.putter
     async def select(self, instance, value):
-        if self.parent is not None:
-            await self.parent.push('OUTP:SEL', param=value, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> OUTP:SEL %s',
-                         self.parent.host, self.parent.port, self.channel, value)
-            await self.parent.update()
+        await self.parent.push('OUTP:SEL', param=value, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> OUTP:SEL %s',
+                     self.parent.host, self.parent.port, self.channel, value)
+        await self.parent.update()
         return value
 
     @output.putter
     async def output(self, instance, value):
-        if self.parent is not None:
-            await self.parent.push('OUTP:STAT', param=value, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> OUTP:STAT %s',
-                         self.parent.host, self.parent.port, self.channel, value)
-            await self.parent.update()
+        await self.parent.push('OUTP:STAT', param=value, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> OUTP:STAT %s',
+                     self.parent.host, self.parent.port, self.channel, value)
+        await self.parent.update()
         return value
 
     @set_volt.putter
     async def set_volt(self, instance, value):
-        if self.parent is not None:
-            voltage = f'{value:.3f}'
-            await self.parent.push('VOLT', param=voltage, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> VOLT %s',
-                         self.parent.host, self.parent.port, self.channel, voltage)
-            await self.parent.update()
+        voltage = f'{value:.3f}'
+        await self.parent.push('VOLT', param=voltage, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> VOLT %s',
+                     self.parent.host, self.parent.port, self.channel, voltage)
+        await self.parent.update()
         return value
 
     @volt_twk.putter
     async def volt_twk(self, instance, value):
-        if self.parent is not None:
-            await self.parent.push('VOLT', param=value, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> VOLT %s',
-                         self.parent.host, self.parent.port, self.channel, value)
-            await self.parent.update()
+        await self.parent.push('VOLT', param=value, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> VOLT %s',
+                     self.parent.host, self.parent.port, self.channel, value)
+        await self.parent.update()
         return value
 
     @volt_step.putter
     async def volt_step(self, instance, value):
-        if self.parent is not None:
-            voltage = f'{value:.3f}'
-            await self.parent.push('VOLT:STEP', param=voltage, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> VOLT:STEP %s',
-                         self.parent.host, self.parent.port, self.channel, voltage)
-            await self.parent.update()
+        voltage = f'{value:.3f}'
+        await self.parent.push('VOLT:STEP', param=voltage, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> VOLT:STEP %s',
+                     self.parent.host, self.parent.port, self.channel, voltage)
+        await self.parent.update()
         return value
 
     @set_curr.putter
     async def set_curr(self, instance, value):
-        if self.parent is not None:
-            current = f'{value:.3f}'
-            await self.parent.push('CURR', param=current, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> CURR %s',
-                         self.parent.host, self.parent.port, self.channel, current)
-            await self.parent.update()
+        current = f'{value:.3f}'
+        await self.parent.push('CURR', param=current, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> CURR %s',
+                     self.parent.host, self.parent.port, self.channel, current)
+        await self.parent.update()
         return value
 
     @curr_twk.putter
     async def curr_twk(self, instance, value):
-        if self.parent is not None:
-            await self.parent.push('CURR', param=value, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> CURR %s',
-                         self.parent.host, self.parent.port, self.channel, value)
-            await self.parent.update()
+        await self.parent.push('CURR', param=value, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> CURR %s',
+                     self.parent.host, self.parent.port, self.channel, value)
+        await self.parent.update()
         return value
 
     @curr_step.putter
     async def curr_step(self, instance, value):
-        if self.parent is not None:
-            current = f'{value:.3f}'
-            await self.parent.push('CURR:STEP', param=current, channel=self.channel)
-            logger.debug('%s:%d (chan %d) -> CURR:STEP %s',
-                         self.parent.host, self.parent.port, self.channel, current)
-            await self.parent.update()
+        current = f'{value:.3f}'
+        await self.parent.push('CURR:STEP', param=current, channel=self.channel)
+        logger.debug('%s:%d (chan %d) -> CURR:STEP %s',
+                     self.parent.host, self.parent.port, self.channel, current)
+        await self.parent.update()
         return value
 
 
-class HMPN1IOC(HMPIOC):
-    chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.chan1.parent = self
-
-    def channel_info(self):
-        return [
-            (self.chan1.update_queries, self.chan1.update_dests),
-        ]
-
-    async def update_calc(self):
-        await self.chan1.update_calc()
-
-    async def set_channel_alarm(self, name, status, severity, publish=True):
-        await self.chan1.set_alarm(name, status, severity, publish)
-
-
-class HMPN2IOC(HMPIOC):
-    chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
-    chan2 = SubGroup(HMPCHAN, prefix="2:", channel=2)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.chan1.parent = self
-        self.chan2.parent = self
-
-    def channel_info(self):
-        return [
-            (self.chan1.update_queries, self.chan1.update_dests),
-            (self.chan2.update_queries, self.chan2.update_dests),
-        ]
-
-    async def update_calc(self):
-        await self.chan1.update_calc()
-        await self.chan2.update_calc()
-
-    async def set_channel_alarm(self, name, status, severity, publish=True):
-        await self.chan1.set_alarm(name, status, severity, publish)
-        await self.chan2.set_alarm(name, status, severity, publish)
-
-
-class HMPN3IOC(HMPIOC):
-    chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
-    chan2 = SubGroup(HMPCHAN, prefix="2:", channel=2)
-    chan3 = SubGroup(HMPCHAN, prefix="3:", channel=3)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.chan1.parent = self
-        self.chan2.parent = self
-        self.chan3.parent = self
-
-    def channel_info(self):
-        return [
-            (self.chan1.update_queries, self.chan1.update_dests),
-            (self.chan2.update_queries, self.chan2.update_dests),
-            (self.chan3.update_queries, self.chan3.update_dests),
-        ]
-
-    async def update_calc(self):
-        await self.chan1.update_calc()
-        await self.chan2.update_calc()
-        await self.chan3.update_calc()
-
-    async def set_channel_alarm(self, name, status, severity, publish=True):
-        await self.chan1.set_alarm(name, status, severity, publish)
-        await self.chan2.set_alarm(name, status, severity, publish)
-        await self.chan3.set_alarm(name, status, severity, publish)
-
-
-class HMPN4IOC(HMPIOC):
-    chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
-    chan2 = SubGroup(HMPCHAN, prefix="2:", channel=2)
-    chan3 = SubGroup(HMPCHAN, prefix="3:", channel=3)
-    chan4 = SubGroup(HMPCHAN, prefix="4:", channel=4)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.chan1.parent = self
-        self.chan2.parent = self
-        self.chan3.parent = self
-        self.chan4.parent = self
-
-    def channel_info(self):
-        return [
-            (self.chan1.update_queries, self.chan1.update_dests),
-            (self.chan2.update_queries, self.chan2.update_dests),
-            (self.chan3.update_queries, self.chan3.update_dests),
-            (self.chan4.update_queries, self.chan4.update_dests),
-        ]
-
-    async def update_calc(self):
-        await self.chan1.update_calc()
-        await self.chan2.update_calc()
-        await self.chan3.update_calc()
-        await self.chan4.update_calc()
-
-    async def set_channel_alarm(self, name, status, severity, publish=True):
-        await self.chan1.set_alarm(name, status, severity, publish)
-        await self.chan2.set_alarm(name, status, severity, publish)
-        await self.chan3.set_alarm(name, status, severity, publish)
-        await self.chan4.set_alarm(name, status, severity, publish)
+def hmp_ioc_class(nchannels):
+    """Build an HMPIOC subclass for a device with ``nchannels`` outputs."""
+    attrs = {f'chan{num}': SubGroup(HMPCHAN, prefix=f'{num}:', channel=num)
+             for num in range(1, nchannels + 1)}
+    attrs['channel_names'] = tuple(attrs)
+    return type(f'HMPN{nchannels}IOC', (HMPIOC,), attrs)
 
 
 def main():
@@ -875,18 +844,15 @@ def main():
                         help='Number of output channels of the device (default: 3)')
     parser.add_argument('--timeout', type=float, default=0.5,
                         help='Connect/read timeout in seconds (default: 0.5)')
+    parser.add_argument('--batch-timeout', type=float, default=5.0,
+                        help='Timeout in seconds for a complete query cycle, '
+                             'which bounds how long a sick device can block '
+                             'writes to the device (default: 5.0)')
     parser.add_argument('--interval', type=float, default=1.0,
                         help='Re-query period in seconds, <=0 to query only '
                              'at startup and on demand (default: 1.0)')
     args = parser.parse_args()
     ioc_options, run_options = split_args(args)
-
-    ioccls = {
-        1: HMPN1IOC,
-        2: HMPN2IOC,
-        3: HMPN3IOC,
-        4: HMPN4IOC,
-    }
 
     # caproto installs its own handler on the 'caproto' logger; give ours one
     # too so the device chatter shows up without duplicating caproto's lines.
@@ -907,8 +873,10 @@ def main():
     admin_ioc_options = ioc_options | {'prefix': 'IOC:'+ioc_options['prefix']}
     # Create the pvgroups
     admin_ioc = AdminIOC(**admin_ioc_options)
-    ioc = ioccls[args.nchannels](host=args.host, port=args.port, timeout=args.timeout,
-                                 interval=args.interval, **ioc_options)
+    ioccls = hmp_ioc_class(args.nchannels)
+    ioc = ioccls(host=args.host, port=args.port, timeout=args.timeout,
+                 batch_timeout=args.batch_timeout,
+                 interval=args.interval, **ioc_options)
     pvdb = {}
     pvdb.update(admin_ioc.pvdb)
     pvdb.update(ioc.pvdb)
