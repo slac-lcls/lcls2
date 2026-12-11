@@ -38,13 +38,23 @@ NoOpReducer::NoOpReducer(const Parameters& para, const MemPoolGpu& pool, Detecto
   m_refBufs_d(nullptr),
   m_refBufCnt(0)
 {
-  if (para.detType == "epixuhrsim") {
-    if (para.kwargs.find("sim_l1_verify") != para.kwargs.end()) {
-      if (std::stoul(para.kwargs.at("sim_l1_verify"))) {
-        m_refBufs_d = det.gpuDetector()->referenceBuffers();
-        m_refBufCnt = det.gpuDetector()->referenceBufCnt();
-      }
+  auto const verify = para.kwargs.find("sim_l1_verify");
+  unsigned long doVerify{0};
+  if (verify != para.kwargs.end()) {
+    size_t pos{0};
+    try { doVerify = std::stoul(verify->second, &pos); } catch (const std::logic_error&) {}
+    if (pos == 0 || pos != verify->second.size()) {
+      logging::critical("-k sim_l1_verify=%s: must be 0 or 1", verify->second.c_str());
+      abort();
     }
+  }
+  if (doVerify) {
+    m_refBufs_d = det.gpuDetector()->referenceBuffers();
+    m_refBufCnt = det.gpuDetector()->referenceBufCnt();
+    if (!m_refBufs_d)
+      logging::warning("NoOpReducer: sim_l1_verify ignored: %s has no reference", para.detType.c_str());
+    else
+      logging::info("NoOpReducer: verifying against %u reference events", m_refBufCnt);
   }
 
   // Workers' graphs run concurrently, so each needs its own counters.  Allocated here

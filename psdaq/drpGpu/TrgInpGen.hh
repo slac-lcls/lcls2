@@ -42,7 +42,6 @@ struct TrgInpGenMetrics
   uint64_t  dmaSize         {0};
   uint64_t  dmaBytes        {0};
   uint64_t  latency         {0};
-  uint64_t  nDmaErrors      {0};
   uint64_t  nNoComRoG       {0};
   uint64_t  nMissingRoGs    {0};
   uint64_t  nTmgHdrError    {0};
@@ -64,7 +63,6 @@ public:
   void start(SPSCQueue<unsigned>& collectorQueue);
   void shutdown();
   void reportHistograms() const { reportStageHist("TrgInpGen", m_hist_d); }
-  void handleBrokenEvent(const PGPEvent&) {}
   void resetEventCounter() { m_lastComplete = 0; } // EvtCounter reset
 private:
   int _setupGraph();
@@ -82,7 +80,7 @@ private:
   StageTime*                         m_time_d;
   uint64_t                           m_timePrev[2];
   cudaStream_t                       m_stream;
-  cudaGraphExec_t                    m_graphExec;
+  cudaGraphExec_t                    m_graphExec{nullptr}; // Null until setup()
   const std::shared_ptr<Reader>&     m_reader;
   RingIndexDtoD**                    m_readerQueues_d;
   Ptr<RingIndexDtoH>                 m_trgInpGenQueue;
@@ -92,6 +90,8 @@ private:
   uint32_t                           m_lastComplete;
   XtcData::TransitionId::Value       m_lastTid;
   uint32_t                           m_lastData[6];
+  unsigned                           m_breakEvery;  // -k breakEvery=N, 0 = off
+  uint64_t                           m_nBreakable;
   const Parameters&                  m_para;
   TrgInpGenMetrics                   m_metrics;
 };

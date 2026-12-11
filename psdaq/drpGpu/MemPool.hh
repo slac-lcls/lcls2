@@ -32,6 +32,25 @@ hostFunc deviceFunc
 inline size_t      rawSlotIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 2; }
 constexpr unsigned NoRawSlot{0xffffffff};
 
+// Per-event status in the last word of the event's host-visible buffer, which
+// TrgInpGen::_receiver() reports and the Collector marks as damage, since a kernel
+// can't log.
+enum EventStatus : uint32_t {
+  EventStatusOk = 0,
+  EventStatusDmaSizeTooSmall,           // DMA shorter than a TimingHeader
+  EventStatusBatchUnintelligible,       // Sub-frame scan failed; the reason is in
+                                        // Reader::batcherStatus()
+  EventStatusNoEvent,                   // _event did not run: its header is stale
+};
+
+// Where that code sits within one event's host-visible buffer
+hostFunc deviceFunc
+inline size_t eventStatusIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 1; }
+
+// Where the policy's Damage bits for the event sit, which the Collector applies
+hostFunc deviceFunc
+inline size_t eventDamageIndex(size_t hdrBufsCnt) { return hdrBufsCnt - 3; }
+
 // @todo: Move to a common header file or use std::pair/std::tuple
 template <class T>
 struct Ptr
@@ -157,6 +176,9 @@ public:
   unsigned*                    rawTicket_d() const { return m_rawTicket_d; }
   cuda::std::atomic<unsigned>* rawOverflow() const { return m_rawOverflow; }
   cuda::std::atomic<unsigned>* rawReleased() const { return m_rawReleased; }
+  // TrgInpGen's verdict per pebble (== staging buffer) index.  A broken event keeps its
+  // index and is freed in order, but bypasses the TEB and is neither recorded nor monitored.
+  std::vector<uint8_t> brokenEvents;
 public:
   int64_t nPgpInUser () const { return dmaGetRxBuffinUserCount  (fd()); }
   int64_t nPgpInHw   () const { return dmaGetRxBuffinHwCount    (fd()); }

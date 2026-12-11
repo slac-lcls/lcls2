@@ -188,29 +188,30 @@ void EpixUHRemu::event(Dgram& dgram, const void* bufEnd, PGPEvent* event, uint64
 // CALIB and for prescaling.  Test pyld.raw, never keepRaw: in pass-through honouring
 // keepRaw would zero every unmarked frame.
 static __device__
-void _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
+uint16_t _copyRaw(const EventPayload& pyld, unsigned tid, unsigned stride)
 {
-  if (!pyld.raw)  return;               // No raw block this event: nothing to fill
+  if (!pyld.raw)  return 0;             // No raw block this event: nothing to fill
 
   auto const __restrict__ src = (uint16_t const*)(pyld.data + sizeof(Pds::TimingHeader));
   auto const __restrict__ dst = (uint16_t*)pyld.raw;
   auto const payloadCnt = (pyld.size - sizeof(Pds::TimingHeader))/sizeof(*src);
   auto const rawCnt     = pyld.rawCnt / sizeof(*dst);
   // The array offline sees is a fixed NPixels, so a short payload leaves zeros
-  // rather than shrinking it.  Damage::MissingData in event() carries the fact.
+  // rather than shrinking it
   auto const nElem = payloadCnt > rawCnt ? rawCnt : payloadCnt;
   for (auto i = tid; i < rawCnt; i += stride)
     dst[i] = i < nElem ? src[i] : 0;
+  return nElem < EpixUHRemu::NPixels ? damageBit(XtcData::Damage::MissingData) : 0;  // rawCnt may be padded
 }
 
 // CALIB mode: raw instead of calibrated, so nothing writes the calibrated buffer.
 struct EpixUHRemuCalib
 {
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    if (!pyld.hasData)  return;         // A transition, or nothing intelligible
-    _copyRaw(pyld, tid, stride);
+    if (!pyld.hasData)  return 0;       // A transition, or nothing intelligible
+    return _copyRaw(pyld, tid, stride);
   }
 };
 
@@ -221,10 +222,10 @@ struct EpixUHRemuPrescale
   PedGainCalib calib;
 
   __device__
-  void process(const EventPayload& pyld, unsigned tid, unsigned stride) const
+  uint16_t process(const EventPayload& pyld, unsigned tid, unsigned stride) const
   {
-    calib.process(pyld, tid, stride);
-    if (pyld.hasData)  _copyRaw(pyld, tid, stride);
+    auto const damage = calib.process(pyld, tid, stride);
+    return pyld.hasData ? damage | _copyRaw(pyld, tid, stride) : damage;
   }
 };
 
