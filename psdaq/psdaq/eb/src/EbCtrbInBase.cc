@@ -843,10 +843,8 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
       {
         if (!(result->readoutGroups() & _prms.contractor)) [[unlikely]] // Are we Receiver-only?
         {
-          // In this case, the Result could have appeared before the Input was
-          // prepared, so the Result should be deferred and timed out
-          // For now, continue on
-          // ToDo: Implement timing/sweeping out missing Input
+          // Inputs are pending in pulse ID order, so a Result ahead of its Input
+          // waits in _deferred; here the Input never existed (e.g., it was bypassed)
 
           ++_missing;
 

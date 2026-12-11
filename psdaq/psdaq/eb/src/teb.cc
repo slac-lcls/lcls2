@@ -362,19 +362,6 @@ int Teb::configure(Trigger* trigger)
 
   _trigger = trigger;                   // The trigger object
 
-  // The contract was rebuilt from the trigger config; index sources must be in it
-  uint64_t idxSrcs = _prms.indexSources & _prms.contractors[_prms.partition];
-  if (!idxSrcs)
-  {
-    std::string names;
-    for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
-      names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
-    logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
-                   names.c_str());
-    return 1;
-  }
-  setContract(_prms.contractors, idxSrcs);
-
   // MRQ links need no configuration
 
   int rc = EbAppBase::configure();
@@ -400,6 +387,23 @@ int Teb::configure(Trigger* trigger)
   if (rc)  return rc;
 
   // Code added here involving the links must be coordinated with the other side
+
+  // The contract was rebuilt from the trigger config; index sources must be in it
+  uint64_t idxSrcs = _prms.indexSources & _prms.contractors[_prms.partition];
+  if (!idxSrcs)
+  {
+    std::string names;
+    for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
+      names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
+    if (names.empty())
+      logging::error("No DRP is in the common readout group (%u)", _prms.partition);
+    else
+      logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
+                     names.c_str());
+    return 1;
+  }
+  setContract(_prms.contractors, idxSrcs);
+  logging::info("Index sources: 0x%016lx", idxSrcs);
 
   // Each rogReserved entry holds the number of buffers to be reserved for
   // events that include contributions from (a) "slow" readout group(s) in order
@@ -1085,21 +1089,14 @@ void TebApp::_buildContract(const json& top)
 {
   const json& body = _connectMsg["body"];
 
-  bool buildAll = (top.find("buildAll") != top.end()) && (top["buildAll"] == 1);
   _prms.contractors.fill(0);
-
-  std::string buildDets("---");
-  if (top.find("buildDets") != top.end())
-    buildDets = top["buildDets"];
 
   for (auto it : body["drp"].items())
   {
-    unsigned    drpId   = it.value()["drp_id"];
-    std::string alias   = it.value()["proc_info"]["alias"];
-    size_t      found   = alias.rfind('_');
-    std::string detName = alias.substr(0, found);
+    unsigned    drpId = it.value()["drp_id"];
+    std::string alias = it.value()["proc_info"]["alias"];
 
-    if (buildAll || buildDets.find(detName) != std::string::npos)
+    if (Pds::Trg::contributes(top, alias))
     {
       unsigned group(it.value()["det_info"]["readout"]);
       _prms.contractors[group] |= 1ull << drpId;
@@ -1114,7 +1111,7 @@ int TebApp::_setupTrigger(const json& body, Trigger*& trigger)
   const std::string triggerConfig{body["trigger_config"]};
   const json&       top          {body["trigger_body"]};
 
-  if (!triggerConfig.empty())  _buildContract(top);
+  _buildContract(top);                  // As DrpBase::setupTriggerPrimitives() does
 
   if (top.find("soname") == top.end()) {
     logging::error("Key 'soname' was not found in configDb %s/%s/%s_0",
