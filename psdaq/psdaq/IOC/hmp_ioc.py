@@ -209,7 +209,7 @@ class HMPIOC(PVGroup):
         logger.debug('%s:%d -- device has %d output channels', self.host, self.port, len(channel_info))
         for num, (channel_queries, channel_dests) in enumerate(channel_info):
             self.update_queries += [
-                f'INST OUT{num+1}\n',
+                f'INST OUTP{num+1}\n',
             ]
             self.update_queries += channel_queries
             self.update_dests += [
@@ -243,7 +243,12 @@ class HMPIOC(PVGroup):
         """Query at startup, then keep re-querying so the IOC self-heals."""
         self.devlock = async_lib.library.Lock()
         while True:
-            await self.update()
+            try:
+                await self.update()
+            except Exception as ex:
+                msg = f'{type(ex).__name__}: {ex}'
+                logger.error('Update call of %s:%d failed -- %s',
+                             self.host, self.port, msg)
             if self.interval <= 0:
                 return
             await async_lib.library.sleep(self.interval)
@@ -274,7 +279,7 @@ class HMPIOC(PVGroup):
     async def push(self, command, param=None, force=False, channel=None):
         async with self.devlock:
             if not self.enabled and not force:
-                logger.debug('%s:%d -- push disabled in local mode')
+                logger.debug('%s:%d -- push disabled in local mode', self.host, self.port)
                 raise SkipWrite
 
             if channel is not None:
@@ -291,9 +296,10 @@ class HMPIOC(PVGroup):
                 return await self.query(cmd)
             except Exception as ex:
                 msg = f'{type(ex).__name__}: {ex}'
-                logger.warning('Query of %s:%d failed -- %s',
+                logger.error('Query of %s:%d failed -- %s',
                                self.host, self.port, msg)
                 await self.error.write(self.parse_lstr(msg))
+                raise SkipWrite
 
     async def update_calc(self):
         pass
@@ -319,8 +325,8 @@ class HMPIOC(PVGroup):
                 reply = await self.query(*self.update_queries)
             except Exception as ex:
                 msg = f'{type(ex).__name__}: {ex}'
-                logger.warning('Query of %s:%d failed -- %s',
-                               self.host, self.port, msg)
+                logger.error('Query of %s:%d failed -- %s',
+                             self.host, self.port, msg)
                 await self.connected.write('Disconnected',
                                            status=AlarmStatus.STATE,
                                            severity=AlarmSeverity.MAJOR_ALARM)
@@ -376,27 +382,46 @@ class HMPIOC(PVGroup):
 
     @send.putter
     async def send(self, instance, value):
-        reply = await self.push(value)
-        msg = reply[0]
-        logger.debug('%s:%d -> %s=%r', self.host, self.port, value, msg)
-        # write the reponse in the recv pv
-        await self.recv.write(self.parse_lstr(msg))
+        try:
+            reply = await self.push(value)
+            msg = reply[0]
+            logger.debug('%s:%d -> %s=%s', self.host, self.port, value, msg)
+            # write the reponse in the recv pv
+            await self.recv.write(self.parse_lstr(msg),
+                                  status=AlarmStatus.NO_ALARM,
+                                  severity=AlarmSeverity.NO_ALARM)
+        except SkipWrite:
+            logger.error('%s:%d -> %s failed', self.host, self.port, value)
+            await self.recv.write('Bad Command',
+                                  status=AlarmStatus.COMM,
+                                  severity=AlarmSeverity.MAJOR_ALARM)
         return value
+
 
     @mode.putter
     async def mode(self, instance, value):
+        backup = self.enabled
         self.enabled = (value != 'LOCAL')
         cmd = 'SYST:' + value[:3]
-        await self.push(cmd, force=True)
-        logger.info('%s:%d -> %s, scanning=%s', self.host, self.port, cmd, self.enabled)
-        return value
+        try:
+            await self.push(cmd, force=True)
+            logger.info('%s:%d -> %s, enabled=%s', self.host, self.port, cmd, self.enabled)
+            return value
+        except SkipWrite:
+            self.enabled = backup
+            logger.error('%s:%d -> %s failed, enabled=%s', self.host, self.port, cmd, self.enabled)
+            raise
 
     @output.putter
     async def output(self, instance, value):
-        await self.push('OUTP:GEN', param=value)
-        logger.debug('%s:%d -> OUTP:GEN %s', self.host, self.port, value)
-        await self.update()
-        return value
+        try:
+            await self.push('OUTP:GEN', param=value)
+            logger.debug('%s:%d -> OUTP:GEN %s', self.host, self.port, value)
+            await self.update()
+            return value
+        except SkipWrite:
+            logger.error('%s:%d -> OUTP:GEN %s failed', self.host, self.port, value)
+            raise
 
 
 class HMPCHAN(PVGroup):
@@ -723,9 +748,9 @@ class HMPCHAN(PVGroup):
     async def curr_step(self, instance, value):
         if self.parent is not None:
             current = f'{value:.3f}'
-            await self.parent.push('CURR:STEP', param=value, channel=self.channel)
+            await self.parent.push('CURR:STEP', param=current, channel=self.channel)
             logger.debug('%s:%d (chan %d) -> CURR:STEP %s',
-                         self.parent.host, self.parent.port, self.channel, value)
+                         self.parent.host, self.parent.port, self.channel, current)
             await self.parent.update()
         return value
 
@@ -849,10 +874,10 @@ def main():
     parser.add_argument('--nchannels', type=int, default=3, choices=range(1, 5), metavar="[1-4]",
                         help='Number of output channels of the device (default: 3)')
     parser.add_argument('--timeout', type=float, default=0.5,
-                        help='Connect/read timeout in seconds (default: 5)')
+                        help='Connect/read timeout in seconds (default: 0.5)')
     parser.add_argument('--interval', type=float, default=1.0,
                         help='Re-query period in seconds, <=0 to query only '
-                             'at startup and on demand (default: 10)')
+                             'at startup and on demand (default: 1.0)')
     args = parser.parse_args()
     ioc_options, run_options = split_args(args)
 
