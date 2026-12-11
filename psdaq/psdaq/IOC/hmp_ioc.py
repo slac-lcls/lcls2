@@ -450,6 +450,12 @@ class HMPIOC(AlarmGroup):
                 msg = f'Unexpected {query} response: {ex}'
                 logger.warning('%s:%d -- %s', self.host, self.port, msg)
                 await self.error.write(self.parse_lstr(msg))
+                # Keep the old value but mark it invalid, so it isn't read as fresh
+                if (dest.alarm.status != AlarmStatus.READ or
+                    dest.alarm.severity != AlarmSeverity.INVALID_ALARM):
+                    await dest.write(dest.value,
+                                     status=AlarmStatus.READ,
+                                     severity=AlarmSeverity.INVALID_ALARM)
                 status = False
                 continue
             # caproto publishes on every write, so only write on a change to
