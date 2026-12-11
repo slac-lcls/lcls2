@@ -102,8 +102,8 @@ class AdminIOC(PVGroup):
 class HMPIOC(PVGroup):
     """Publishes the ``*IDN?`` and ``OUTP:GEN?`` state of a SCPI device."""
 
-    LONG_STR_LEN=128
-    SHORT_STR_LEN=40
+    LONG_STR_LEN = 128
+    SHORT_STR_LEN = 39
     # A DBR_STRING is capped at 40 characters, which is usually too short for
     # an *IDN? response, so serve it as a long string (char waveform) instead.
     # Read it with `caget -S` / `caproto-get -S`.
@@ -122,7 +122,7 @@ class HMPIOC(PVGroup):
         dtype=ChannelType.STRING,
         read_only=True,
         alarm_group='device',
-        doc='Device version string (SYST:VERS? reponse)',
+        doc='Device version string (SYST:VERS? response)',
     )
     mode = pvproperty(
         value='REMOTE',
@@ -144,14 +144,14 @@ class HMPIOC(PVGroup):
         dtype=ChannelType.CHAR,
         max_length=LONG_STR_LEN,
         read_only=True,
-        doc='Recv raw command from device',
+        doc='Recv raw response from device',
     )
     output = pvproperty(
         value='OFF',
         name='OUTPUT',
         enum_strings=['OFF', 'ON'],
         dtype=ChannelType.ENUM,
-        doc='General output state (OUTP:GEN? response, 0 or 1)',
+        doc='Set general output state (OUTP:GEN)',
     )
     output_rbv = pvproperty(
         value='OFF',
@@ -179,7 +179,7 @@ class HMPIOC(PVGroup):
         read_only=True,
         doc='Last connection/query error, empty if none',
     )
-    read = pvproperty(
+    reconnect = pvproperty(
         value=0,
         name='RECONNECT',
         dtype=int,
@@ -204,7 +204,7 @@ class HMPIOC(PVGroup):
             (self.version, self.parse_str, ()),
             (self.output_rbv, self.parse_intenum, ('0', '1')),
         ]
-        
+
         channel_info = self.channel_info()
         logger.debug('%s:%d -- device has %d output channels', self.host, self.port, len(channel_info))
         for num, (channel_queries, channel_dests) in enumerate(channel_info):
@@ -340,7 +340,7 @@ class HMPIOC(PVGroup):
                 return False
 
         status = True
-        # If the query didn't throw an exception then we are connected 
+        # If the query didn't throw an exception then we are connected
         await self.connected.write('Connected',
                                    status=AlarmStatus.NO_ALARM,
                                    severity=AlarmSeverity.NO_ALARM)
@@ -373,9 +373,9 @@ class HMPIOC(PVGroup):
             await self.error.write('')
 
         return status
-            
-    @read.putter
-    async def read(self, instance, value):
+
+    @reconnect.putter
+    async def reconnect(self, instance, value):
         await self.mode.write('REMOTE')
         await self.update()
         return value
@@ -386,7 +386,7 @@ class HMPIOC(PVGroup):
             reply = await self.push(value)
             msg = reply[0]
             logger.debug('%s:%d -> %s=%s', self.host, self.port, value, msg)
-            # write the reponse in the recv pv
+            # write the response in the recv pv
             await self.recv.write(self.parse_lstr(msg),
                                   status=AlarmStatus.NO_ALARM,
                                   severity=AlarmSeverity.NO_ALARM)
@@ -485,7 +485,7 @@ class HMPCHAN(PVGroup):
         precision=3,
         units='V',
         dtype=ChannelType.DOUBLE,
-        doc='Modify setpoint voltage of chan (VOLT)', 
+        doc='Modify setpoint voltage of chan (VOLT)',
     )
     set_volt_rbv = pvproperty(
         value=0.0,
@@ -525,7 +525,7 @@ class HMPCHAN(PVGroup):
         name='VOLT_TWK',
         enum_strings=['DOWN', 'UP'],
         dtype=ChannelType.ENUM,
-        doc='Voltage tweak of chan (CURR DOWN|UP)',
+        doc='Voltage tweak of chan (VOLT DOWN|UP)',
     )
     volt_step_rbv = pvproperty(
         value=0.0,
@@ -826,7 +826,7 @@ class HMPN3IOC(HMPIOC):
         await self.chan2.set_alarm(name, status, severity, publish)
         await self.chan3.set_alarm(name, status, severity, publish)
 
-        
+
 class HMPN4IOC(HMPIOC):
     chan1 = SubGroup(HMPCHAN, prefix="1:", channel=1)
     chan2 = SubGroup(HMPCHAN, prefix="2:", channel=2)
