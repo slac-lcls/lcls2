@@ -1682,17 +1682,11 @@ int DrpBase::setupTriggerPrimitives(const json& body)
     const std::string triggerConfig = body["trigger_config"];
     const json&       top           = body["trigger_body"];
 
-    bool buildAll = (top.find("buildAll") != top.end()) && (top["buildAll"] == 1);
-
-    std::string buildDets("---");
-    if (top.find("buildDets") != top.end())
-        buildDets = top["buildDets"];
-
     // In the following, _0 is added in prints to show the required segment number
-    if (!(buildAll || buildDets.find(m_para.detName) != std::string::npos)) {
+    if (!Pds::Trg::contributes(top, m_para.alias)) {
         logging::info("This DRP is not contributing trigger input data: "
-                      "buildAll is False and '%s' was not found in ConfigDb %s/%s/%s_0",
-                      m_para.detName.c_str(), m_para.instrument.c_str(), configAlias.c_str(), triggerConfig.c_str());
+                      "buildAll is False and %s's detector is not in buildDets of ConfigDb %s/%s/%s_0",
+                      m_para.alias.c_str(), m_para.instrument.c_str(), configAlias.c_str(), triggerConfig.c_str());
         m_tPrms.contractor = 0;    // This DRP won't provide trigger input data
         m_triggerPrimitive = nullptr;
         m_tPrms.maxInputSize = sizeof(Pds::EbDgram); // Revisit: 0 is bad
