@@ -8,6 +8,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 ### Added
 
 - Added QSFP Tx/Rx optical power readout for the C1100-based XPM in pyxpm; empty cages are detected at startup and never read. @CheolhongAn [#406](https://github.com/slac-lcls/lcls2/pull/406)
+- Added a simple self-contained python script for controlling the small Jungfrau power supply @ddamiani [#405](https://github.com/slac-lcls/lcls2/pull/405)
 - Added Jungfrau support to the GPU DRP: calibration constants from calibdb at BeginRun, CALIB recording of one module's raw data as the CPU DRP records it, and per-event packet damage. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Added JungfrauSim, a GPU DRP simulator of one or more Jungfrau modules, verifiable with `sim_l1_verify`, with packet faults on demand (`sim_bad_packet`, `sim_packet_fault`, `sim_fault_first`); both GPU simulators now mark an L1Accept keepRaw every `sim_keep_raw` seconds (default 1, 0 for none) to exercise raw prescaling. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Switched to split environments: two different conda environments and checkout for the DAQ and the analysis software (which includes AMI) [#101](https://github.com/slac-lcls/lcls2/pull/101)
@@ -24,6 +25,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Changed
 
+- Changed `buildDets` matching: the TEB and the DRPs both take a DRP's alias minus its `_<N>` segment suffix and match it exactly against the names, separated by commas and/or whitespace, instead of by substring. @rclaus2 [#411](https://github.com/slac-lcls/lcls2/pull/411)
 - @msdubrovin [#403](https://github.com/slac-lcls/lcls2/pull/403) add backward compatability for old style detector short names
 - @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
 - Changed the GPU `TriggerPrimitive::event()` to take `state` as `unsigned const*`: primitives no longer advance it, TrgInpGen does. @rclaus2 [#378](https://github.com/slac-lcls/lcls2/pull/378)
@@ -52,6 +54,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed `buildAll: 0`: Configure timed out on every DRP left out of `buildDets`, because the TEB took its contract from Connect, not from the trigger config; Configure now fails if no index source DRP is in `buildDets`. @rclaus2 [#411](https://github.com/slac-lcls/lcls2/pull/411)
 - Fixed `Drp::Jungfrau` keeping the first Connect's module IDs after a reconnect, `daqstate` raising TypeError on an unanswered status query, and the GPU DRP's teardown after a Configure that failed part way. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
 - Fixed the GPU DRP's handling of broken events (an L1Accept or SlowUpdate without the common readout group, or a SlowUpdate missing another readout group), which aborted the run: they now take the TEB bypass and are freed in order without being reduced, recorded or monitored (`TCtbI_BypCt` counts them), and the TEB no longer posts a Result batch across an index gap, which made DRPs read a stale Result.  A DRP's idle TEB receiver now releases bypassed events after 10 ms rather than 100 ms, which capped a DRP seeing few common-readout-group events near its pebble count per 100 ms.  A DMA error now aborts at once with its own message, rather than one event later on a misleading evtCounter jump; a jump, or any other transition without the common readout group, also aborts.  `-k breakEvery=N` breaks every Nth L1Accept or SlowUpdate, for testing. @rclaus2 [#404](https://github.com/slac-lcls/lcls2/pull/404), fixes [#399](https://github.com/slac-lcls/lcls2/issues/399)
@@ -86,3 +89,4 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Fixed psana silently truncating XTC paths longer than 200 characters by storing filenames as Python lists instead of fixed-width NumPy arrays, and fixed its Logger wrapper's missing `exception()` method masking setup errors in `files=` mode. @monarin [#345](https://github.com/slac-lcls/lcls2/pull/345)
 - Fixed calib debug string being calculated at full size when only 100 bytes are printed. @kmecseki [#359](https://github.com/slac-lcls/lcls2/pull/359)
 - Fixed crash on dealloc/realloc with ePixUHR3x2 if you've already configured once. @gadorlhiac [#400](https://github.com/slac-lcls/lcls2/pull/400)
+- Fixed missing openmp support from parallelreader, smdreader psana extensions and adding missing parallel_pread. @kmecseki [#401] (https://github.com/slac-lcls/lcls2/pull/401)

@@ -768,9 +768,9 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
   unsigned   missing = _missing;
 
   // This code expects to handle events in pulse ID order
+  uint64_t rPidPrv = 0;
   while (rPid <= iPid)
   {
-    uint64_t rPidPrv = 0;
     if (!(rPid > rPidPrv)) [[unlikely]]
     {
       logging::critical("%s:\n  rPid %014lx <= rPidPrv %014lx",
@@ -843,10 +843,8 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
       {
         if (!(result->readoutGroups() & _prms.contractor)) [[unlikely]] // Are we Receiver-only?
         {
-          // In this case, the Result could have appeared before the Input was
-          // prepared, so the Result should be deferred and timed out
-          // For now, continue on
-          // ToDo: Implement timing/sweeping out missing Input
+          // Inputs are pending in pulse ID order, so a Result ahead of its Input
+          // waits in _deferred; here this DRP dropped or bypassed the Input
 
           ++_missing;
 
