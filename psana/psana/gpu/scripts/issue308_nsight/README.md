@@ -41,16 +41,27 @@ python psana/psana/gpu/scripts/issue308_nsight/compare.py \
 
 iris user "$USER" --json  # Check allocation balance before submitting.
 export ISSUE308_OUTPUT="$PWD/../nsight-builds/profile-user-01"
-sbatch psana/psana/gpu/scripts/issue308_nsight/run.sbatch
+sbatch --output="${ISSUE308_OUTPUT}.slurm-%j.out" \
+  psana/psana/gpu/scripts/issue308_nsight/run.sbatch
 ```
 
 The wrapper requests one GPU, one process, eight CPUs, five minutes, `lcls_g`
 premium, using CUDA 12.9 and the existing psana-build environment. It runs A then B
 and saves `A.nsys-rep`, `B.nsys-rep`, per-arm logs/JSON, build manifests,
 `commands.json` and `summary.json`. Existing output directories are rejected.
+The Slurm log is `${ISSUE308_OUTPUT}.slurm-JOBID.out`, beside the report directory.
+Nsight IPC, CuPy cache, and report conversion use a private `mktemp` directory
+under node-local `/tmp`: compute-node `/global` failed shared mmap during startup
+and report conversion. On exit, the wrapper copies all collected artifacts
+(including partial-run logs) into `ISSUE308_OUTPUT`, then removes its private
+temporary directory. Reports appear there when the job exits; watch the Slurm
+log while it runs. A failed copy makes the job fail and retains the local files
+for recovery while the node remains accessible. Commands recorded in JSON retain
+the original, temporary output paths. Forced termination can bypass this cleanup.
 For a reversed-order run, choose a new output and append `--order BA` to `sbatch`.
 Within an existing GPU allocation with the same environment configured, run
-`compare.py --builds "$ISSUE308_BUILDS" --output NEW_DIRECTORY` directly.
+`bash psana/psana/gpu/scripts/issue308_nsight/run.sbatch` with the same exported
+variables to retain local staging and artifact copying.
 
 ## Build a new pair if needed
 

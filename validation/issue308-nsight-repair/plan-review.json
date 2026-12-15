@@ -1,0 +1,74 @@
+{
+  "reviewed_commit": "262c77e383ffec30577e1a92a6eb4049452ef01e",
+  "verdict": "pass",
+  "summary": "The plan is safe, narrow and workable. run.sbatch:21 sets TMPDIR=\"${ISSUE308_OUTPUT}.tmp\", a path under /global, and compare.py:77 passes os.environ (including TMPDIR and CUPY_CACHE_DIR) through to both nsys arms. So moving the job to a private mktemp directory on node-local storage is a contained change. It leaves untouched the pinned revisions (compare.py:10-13), build-parity checks, identical-probe verification and the persistent output directory, which is never overwritten (compare.py:72). The plan correctly makes the fix conditional on diagnostic job 63259245 and says to investigate rather than claim a fix if that job contradicts the hypothesis. It also correctly avoids claiming GPU overlap before the timeline is inspected. I found no blocking problems. The remaining gaps are about how precise the acceptance evidence is: the gate on the diagnostic result, how cleanup is guarded, a provenance record for the temp directory, where the Slurm log goes, and the conditions for the sdfiana handoff.",
+  "checks": [
+    "Read run.sbatch: TMPDIR is derived from ISSUE308_OUTPUT (a /global path), CUPY_CACHE_DIR is under it, nothing cleans up afterward, and no #SBATCH -o/-e is set, so the Slurm log goes to slurm-%j.out in the submission directory",
+    "Read compare.py: environment=dict(os.environ, ...) passes TMPDIR to every arm's bash/nsys subprocess; output.mkdir(exist_ok=False) forces a fresh output directory; it checks both reports (A/B .nsys-rep), correctness_passed, revision pins and verify_cases arm isolation",
+    "Read README.md: it has no documentation of temp-directory behavior or Slurm log location; timeline_verdict stays 'uninspected', which matches the plan's rule of no overlap claims",
+    "Searched the worktree for 63258886, 63259245 and 'interprocess': no matches, so the failure and diagnostic evidence exist only in the supplied context, not in the repository",
+    "Checked plan scope against the constraints: no rebuild, no production algorithm change, pinned A/B builds preserved, 5-minute 1-GPU premium lcls_g job, no GPU work on login nodes"
+  ],
+  "limitations": [
+    "This reviews the plan only; no implementation diff exists yet",
+    "No commands were run; I could not see the results or strace output of diagnostic job 63259245, or the logs of failed job 63258886, and the root cause is unconfirmed",
+    "I could not check Perlmutter's compute-node /tmp properties (tmpfs size, whether it is per-job) or whether Slurm overrides TMPDIR; these were not visible from the repository",
+    "probe.py, build_manifest.py and build_pair.sh were not re-reviewed because the plan does not change them"
+  ],
+  "findings": [
+    {
+      "id": "NSR-1",
+      "severity": "medium",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 21,
+      "evidence": "The plan applies the fix only if job 63259245 confirms that a local TMPDIR fixes the problem. The repository has no record of either job (grep for 63258886/63259245/interprocess found nothing), and the supplied context says the root cause is not yet proven. Logins succeeding with the same /global TMPDIR suggests that compute-node filesystem semantics (e.g. DVS-mounted /global lacking locking or mmap support) are the cause, but strace still has to confirm that.",
+      "requested_change": "Before editing run.sbatch, record the 63259245 outcome: per-variant return codes, whether the interprocess_exception reproduces with the /global TMPDIR, and the failing syscall/path from strace (e.g. flock/fcntl/mmap on the TMPDIR path returning ENOSYS). Go ahead only if the home variant fails and the mktemp /tmp variant gets past nsys startup. Otherwise stop and report, without changing the launcher."
+    },
+    {
+      "id": "NSR-2",
+      "severity": "medium",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 23,
+      "evidence": "The plan says to 'clean only that directory on exit'. The script runs under set -euo pipefail, and a trap that is careless about an empty or unset variable could delete the wrong path. nsys also stages intermediate files in TMPDIR before finalizing -o reports into the output directory.",
+      "requested_change": "Create the directory with something like tmp=$(mktemp -d \"/tmp/gpu308-nsys.${SLURM_JOB_ID:-x}.XXXXXX\"). Register the trap only after it succeeds, and in the trap check that the path is non-empty and has the expected prefix before rm -rf. Never derive the temp path from ISSUE308_OUTPUT. Make sure cleanup happens only after srun/compare.py returns, so nsys finalization finishes first. Keep the output directory and the old ${ISSUE308_OUTPUT}.tmp directories from earlier runs untouched."
+    },
+    {
+      "id": "NSR-3",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/compare.py",
+      "line": 121,
+      "evidence": "summary.json records nsys_version and installs but not TMPDIR/CUPY_CACHE_DIR or the node hostname. Once the temp directory is deleted, the only evidence that the arms ran with a node-local TMPDIR would be stdout in the Slurm log.",
+      "requested_change": "Print TMPDIR, CUPY_CACHE_DIR, ISSUE308_OUTPUT, hostname and SLURM_JOB_ID in run.sbatch before srun, as planned. Optionally write the same values into a small file in the persistent output directory, so job acceptance can cite them without the Slurm log. Do not change probe or measurement logic."
+    },
+    {
+      "id": "NSR-4",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/README.md",
+      "line": 44,
+      "evidence": "The README's sbatch example has no -o/-e, and run.sbatch has no #SBATCH -o, so the Slurm log goes to slurm-%j.out in whatever directory sbatch was run from. The README also does not describe how TMPDIR is handled.",
+      "requested_change": "Document the private node-local TMPDIR and CuPy cache: created with mktemp, deleted on exit, and holding no persistent artifacts. Also give an explicit log location, e.g. sbatch -o \"$ISSUE308_OUTPUT.slurm-%j.out\" (outside the not-yet-created output directory, since compare.py requires it not to exist). Explain how to find the log."
+    },
+    {
+      "id": "NSR-5",
+      "severity": "medium",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/README.md",
+      "line": 28,
+      "evidence": "The plan allows handing off to sdfiana if Nsight cannot run here, but it gives no trigger or content for the handoff. The pinned builds (../nsight-builds/pair-02), the conda env and the paths in run.sbatch:16,19 are specific to NERSC /global, and the scope forbids rebuilding. Running at S3DF would therefore require new builds there, which can't be done under this plan.",
+      "requested_change": "Define the handoff trigger: for example, the diagnostic shows a local TMPDIR does not fix nsys startup, or the repaired job fails for an environmental reason that can't be fixed here. The handoff should contain the failure evidence, the exact job IDs, the pinned revisions, and a note that the S3DF side would have to rebuild both arms with build_pair.sh, which needs its own scope approval. Do not present it as a drop-in rerun."
+    },
+    {
+      "id": "NSR-6",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/compare.py",
+      "line": 119,
+      "evidence": "Automated acceptance in compare.py already covers correctness_passed, existence of A/B .nsys-rep files, revision pins and verify_cases. It does not check that each report is non-trivial, or that the arm logs are free of the interprocess_exception.",
+      "requested_change": "In acceptance for the repaired job, record: sacct state/ExitCode 0:0 for the new job ID; both .nsys-rep files with non-zero size; summary.json with profiled=true and the expected nsys_version; no 'interprocess_exception' in A.log/B.log or the Slurm log; and timeline_verdict still 'uninspected' unless the reports are actually opened and checked against README criteria 1-5."
+    }
+  ]
+}

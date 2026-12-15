@@ -1,0 +1,5 @@
+1531540 chmod("/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-home-tmp/nvidia/nsight_systems", 0777) = 0
+1531540 openat(AT_FDCWD, "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-home-tmp/nvidia/nsight_systems/NSys-create-agent-f268037e-aadb-4b33-be7f-12738be42ffc-4026531836-2025.3.1", O_RDWR|O_CREAT|O_EXCL, 0600) = 20
+1531540 ftruncate(20, 4096)             = 0
+1531540 mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_SHARED, 20, 0) = -1 ENOSYS (Function not implemented)
+1531540 ftruncate(20, 1)                = 0

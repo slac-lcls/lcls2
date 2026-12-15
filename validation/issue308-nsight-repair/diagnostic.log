@@ -1,0 +1,27 @@
+
+The following have been reloaded with a version change:
+  1) cudatoolkit/13.2 => cudatoolkit/12.9
+
+nid001041
+NVIDIA Nsight Systems version 2025.3.1.90-253135822126v0
+Testing home TMPDIR=/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-home-tmp
+result=1
+Dynamic exception type: boost::interprocess::interprocess_exception
+std::exception::what: Function not implemented
+
+srun: error: nid001041: task 0: Exited with exit code 1
+srun: Terminating StepId=63259245.0
+Testing local TMPDIR=/tmp/issue308-nsys.nRBk2O
+result=0
+Collecting data...
+Generating '/tmp/issue308-nsys.nRBk2O/nsys-report-b948.qdstrm'
+[1/1] [0%                          ] compute-local.nsys-rep[1/1] [0%                          ] compute-local.nsys-rep[1/1] [7%                          ] compute-local.nsys-rep[1/1] [====26%                     ] compute-local.nsys-rep[1/1] [=========44%                ] compute-local.nsys-rep[1/1] [================71%         ] compute-local.nsys-rep[1/1] [========================98% ] compute-local.nsys-rep[1/1] [========================100%] compute-local.nsys-rep
+Importer error status: Importation failed.
+Import Failed with unexpected exception: /dvs/p4/build/sw/devtools/Agora/Rel/QuadD_Main/QuadD/Common/StreamSections/FileStream.cpp(294): Throw in function void QuadDCommon::FileStream::openFile(bool, bool, bool)
+Dynamic exception type: boost::wrapexcept<QuadDCommon::CreateFileException>
+std::exception::what: CreateFileException
+[QuadDCommon::tag_report_file_name*] = "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-local.nsys-rep"
+[boost::errinfo_errno_*] = 524, "Unknown error 524"
+[boost::errinfo_file_name_*] = /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-local.nsys-rep
+Generated:
+	/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-repair/compute-local.qdstrm
