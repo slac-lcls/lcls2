@@ -1,9 +1,16 @@
 {
-  "phase": "implementation-review-pending",
+  "phase": "preparation-complete",
   "plan_verdict": "pass",
   "plan_review_sha": "32e0865775c4efe0c3db59557575d64bf0874f2f",
   "round_limit": 3,
   "build_pair": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02",
   "gpu_profile": "not run",
-  "unresolved_blocking": []
+  "unresolved_blocking": [],
+  "implementation_verdict": "pass",
+  "implementation_review_sha": "c0110085835861be540454143cf4974682ef100b",
+  "implementation_round": 1,
+  "deferred_nonblocking": [
+    "NSIGHT-BUILD-09",
+    "NSIGHT-BUILD-10"
+  ]
 }

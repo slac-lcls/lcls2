@@ -1,0 +1,62 @@
+{
+  "reviewed_commit": "c0110085835861be540454143cf4974682ef100b",
+  "verdict": "pass",
+  "summary": "Verdict: pass. Nothing blocks. The implementation does what the corrected scope asks: one probe script run against two separately built installations, sourced one at a time.\n\n- **Builds.** build_pair.sh refuses to reuse a pair directory. For each arm it creates a fresh detached worktree, checks that the source is clean, and runs that checkout's own build_psana.sh with `-j 8 -t debugoptimized`. It then checks the source is still clean and writes the manifest outside the worktree.\n- **Manifests.** build_manifest.py requires HEAD to be the pinned revision with a clean status. Every installed `psana/**/*.py` must be tracked and byte-identical to the source. It records hashes for `.py`/`.so` files and `install/lib`, the Meson options with only the checkout path normalized, the compiler/Python/Conda details, and the fixture's origin blob.\n- **Runner.** compare.py checks the pinned arm and barrier expectation, the activation script's hash, that the two install roots differ, and build parity (Meson option lists are sorted before comparing). For each arm it starts a fresh `bash --noprofile --norc`, empties PYTHONPATH, removes `install_psana/bin` from PATH, and rebuilds LD_LIBRARY_PATH from the Conda lib plus CUDA_HOME library directories. It then sources that arm's own activate.sh and runs the same probe.py.\n- **Probe.** probe.py imports psana normally. It checks the loaded `EventPool.submit` barrier AST and every imported `psana.*` module (path relative to this arm's site-packages, with hash from the manifest). It scans `/proc/self/maps` after imports, before capture and after capture. Any mapped psana-owned object outside this arm's install, or with a hash the manifest doesn't have, is rejected.\n- **Cross-arm check.** verify_cases requires the same harness and fixture hashes, the same imported module set, equal Python hashes except gpu_stream, and the same native object names.\n\nPrior findings NSIGHT-BUILD-07 and NSIGHT-BUILD-08 are resolved. Porcelain status is checked to be empty before and after each build, and `set -e` makes a build failure stop the script. Site-packages is derived from the build interpreter's major.minor, and the Python version and realpath must match across arms.\n\nThe committed evidence matches the claims: 719 files per arm, 129 modules, 12 mapped native objects including libxtc/libshmemcli, matching options hash and build-script blob, empty status, CUDA 12.9 library paths, null_barrier A=true and B=false, and seven negative checks passing.\n\nThe GPU profile was deliberately not run. Device correctness, capture behaviour and timeline overlap are still unverified, and the docs say so accurately.\n\nTwo low-severity gaps remain:\n- **NSIGHT-BUILD-09.** Nothing in the code ties probe_fixture.py to the recorded origin blob.\n- **NSIGHT-BUILD-10.** No negative test exercises build_manifest.py's check that installed Python matches the pinned source.",
+  "checks": [
+    "Read scope.md (all 61 lines), plan-review-02.json and plan-response-02.md. Checked how NSIGHT-BUILD-07 and NSIGHT-BUILD-08 were resolved against build_pair.sh:17-26 and build_manifest.py:24-28.",
+    "build_pair.sh: `mkdir` refuses an existing directory (line 7). Each arm gets a detached worktree at its pinned SHA (lines 16-18), a fresh build with PYTHONPATH unset (lines 21-22), a check that post-build status is empty (lines 23-24), and a manifest written to the pair directory outside the worktrees (build_manifest.py:61).",
+    "build_manifest.py: HEAD and clean status are checked (line 24). Installed .py files must be tracked and byte-identical to source, and untracked generated .py files are rejected (lines 31-40). Shared-library hashes are taken after resolving symlinks (lines 44-45). Meson options have only the checkout path normalized (lines 46-48). The fixture blob is read at HEAD (line 49).",
+    "compare.py: load_builds checks revision, arm and barrier expectation, activation hash, distinct installs, and parity on options (sorted), compilers, Conda, Python, build command and fixture blob, plus clean status (lines 16-41). Per-arm environment: empty PYTHONPATH, PYTHONNOUSERSITE, install_psana/bin removed from PATH, LD_LIBRARY_PATH = Conda lib plus existing CUDA_HOME library directories (lines 77-92). Each arm runs in a fresh `bash --noprofile --norc` that sources its own activate.sh and passes arguments positionally (lines 106-108). Output directory uses exist_ok=False (line 72).",
+    "build_psana.sh:424-429 at this checkout: activate.sh prepends PATH, PYTHONPATH and LD_LIBRARY_PATH using `${VAR:+:$VAR}`, so an empty PYTHONPATH gives a single site-packages entry. This matches the recorded preflight environment.",
+    "probe.py: normal `import psana` (line 113). Submit-barrier AST check (lines 120-126). The fixture is imported before the provenance checks (lines 127-140). imported_sources rejects paths outside this arm's site-packages and hashes not in the manifest (lines 56-71). loaded_native_objects checks /proc/self/maps by basename or install_psana path and rejects other trees (lines 74-98). It runs again before capture (line 227) and after capture (line 245). mpi4py import state is recorded (line 141). Warmup and kernel compilation happen before profiler.start. The try/finally drains, closes and stops the profiler.",
+    "probe_fixture.py lines 5-89 match test_batched_gather.py lines 2-100 at this checkout, minus pytest, `parser as p` and the _gpu_available/pytestmark helpers. The extraction is faithful to the HEAD copy.",
+    "check_host.py: seven negatives covering the verify_cases module mismatch, wrong activation hash, option mismatch, wrong barrier, wrong prefix (A activation with B manifest and A's barrier expectation, so the prefix guard rather than the AST guard must reject), installed-Python manifest mismatch, and a foreign A libxtc preloaded into the B process. All of them change only copied manifests. negative-checks.txt lists all seven as PASS.",
+    "Evidence: installed-preflight.json shows per arm 719 files, 129 modules and 12 native objects all inside that arm's install, null_barrier A=true and B=false, identical options hash 03ae35\u2026 and build-script blob b94eba\u2026, empty status, CUDA 12.9 paths, and identical harness and fixture hashes. summary-BA-contaminated.json shows profiled=false, order BA and nsys_version null, which is consistent with no GPU run.",
+    "run.sbatch and README: one GPU, one task, lcls_g premium for 5 minutes, CUDA 12.9, required ISSUE308_* environment variables, `--order BA` passed through `$@`, and existing outputs rejected. The README separates host preflight from the unrun GPU measurement and makes no throughput or overlap claim."
+  ],
+  "limitations": [
+    "Only file-read tools were available, and I ran nothing: no builds, preflights, negative checks, syntax checks or git commands. Results from those come from committed compact evidence and the supplied context.",
+    "I could not read pair-02, preflight-AB-final, preflight-BA-final, negative-01, the full manifests or the build logs. Their hashes appear in evidence but I could not recompute them.",
+    "I could not read files at revisions A (0db67084) or B (0df637d1): build_psana.sh, test_batched_gather.py (blob ea569526\u2026) and gpu_stream.py. The fixture-extraction comparison and the activate.sh semantics were checked against the HEAD copies only.",
+    "I did not inspect the RPATH/RUNPATH of installed binaries, the contents of the psana-build Conda environment, or the CUDA 12.9 module's nsys availability.",
+    "No GPU job exists. Device correctness, Nsight capture and timeline criteria are unverified, as intended by scope."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-BUILD-07",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/build_pair.sh",
+      "line": 17,
+      "evidence": "Resolved. Under `set -euo pipefail`, a build failure or a missing activate.sh aborts the script (activation hash read at build_manifest.py:52, line 22 build). Default `git status --porcelain` excludes ignored build/install/pycache files and is required to be empty before (line 18), after (line 24) and in build_manifest.py:24. Evidence shows empty status for both arms.",
+      "requested_change": "None."
+    },
+    {
+      "id": "NSIGHT-BUILD-08",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/build_manifest.py",
+      "line": 26,
+      "evidence": "Resolved. site-packages comes from the build interpreter's sys.version_info, and compare.py:30-37 requires python_version and python_realpath to match across arms.",
+      "requested_change": "None."
+    },
+    {
+      "id": "NSIGHT-BUILD-09",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/compare.py",
+      "line": 46,
+      "evidence": "Fixture provenance is recorded but not checked by the code. fixture_origin_blob is only compared between A and B (compare.py:31). fixture_sha256 is always equal because both arms import the same probe_fixture.py from the harness directory. Nothing ties probe_fixture.py to blob ea569526\u2026 or to lines 2-100. I confirmed by hand that it matches the HEAD test_batched_gather.py:2-100, minus the pytest helpers, but not at the pinned SHAs.",
+      "requested_change": "Optional: record the expected origin blob and the probe_fixture.py sha256 in the harness (or README). Have load_builds assert the blob equals that constant, so a future edit to either file is caught."
+    },
+    {
+      "id": "NSIGHT-BUILD-10",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/check_host.py",
+      "line": 78,
+      "evidence": "The 'installed-Python-mismatch' negative changes the manifest hash, so it tests the runtime check of installed files against the manifest (probe.py:68). build_manifest.py:38 compares installed files with tracked source at the pinned HEAD, and no negative test exercises that. The code is simple and the positive build passed with 719 verified files, so the risk is low.",
+      "requested_change": "Optional: add a host negative that runs build_manifest's source/install comparison against a temporary copy with one installed .py changed, or note that this guard is covered only by inspection."
+    }
+  ]
+}

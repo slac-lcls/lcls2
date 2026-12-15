@@ -1,0 +1,23 @@
+{
+  "A": {
+    "revision": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "function_bodies_match": true,
+    "functions": [
+      "_input",
+      "_setup",
+      "_xtc"
+    ],
+    "origin_blob": "ea569526ef65116cc83ad4092aae1dda8402414c"
+  },
+  "B": {
+    "revision": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+    "function_bodies_match": true,
+    "functions": [
+      "_input",
+      "_setup",
+      "_xtc"
+    ],
+    "origin_blob": "ea569526ef65116cc83ad4092aae1dda8402414c"
+  },
+  "fixture_sha256": "53876e8e0bcef56f40db5f99a8dbc46af708dda6b3fed09740753921f75a9a97"
+}

@@ -24,7 +24,7 @@ B=0df637d1cfd24fdd40307394b27ca716c6bf548c.
   installed-Python manifest mismatch, and a foreign A libxtc.so explicitly loaded
   inside the B process. These only mutate copied manifests, not either install.
 - Python syntax, both shell syntax checks, and git diff --check passed.
-- Independent plan review PASS. Final implementation review pending.
+- Independent plan review PASS. Final implementation review PASS at c0110085835861be540454143cf4974682ef100b; no blockers.
 
 No GPU job submitted; this turn prepares the two installed builds and runner.
 Kernel correctness, pending queries, hidden submission stalls, capture behavior,
@@ -34,3 +34,5 @@ is unchanged; installed initialization/provenance run outside the capture range.
 Artifacts: ../nsight-builds/pair-02, preflight-AB-final,
 preflight-BA-final (contaminated parent environment), negative-01. Compact evidence is committed here.
 The earlier source-shim validation is historical and is superseded by this runner.
+
+Post-review evidence: shared fixture function ASTs (_setup/_xtc/_input) match both pinned Git revisions exactly; see fixture-origin-check.json.
