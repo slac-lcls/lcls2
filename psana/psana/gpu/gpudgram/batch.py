@@ -168,6 +168,11 @@ class _ParsedGroupSet:
         return not self.windows
 
 
+@dataclass(frozen=True, eq=False)
+class _ParserReservation:
+    slot_id: int
+
+
 class GpuXtcBatchPool:
     """Run-scoped Configure tables and reusable per-slot parser storage."""
 
@@ -213,12 +218,51 @@ class GpuXtcBatchPool:
         self._config_ready.record(cp.cuda.get_current_stream())
 
         self._owners = [None] * self.n_slots
+        self._reservations = {}
         self._next_window_id = 0
         self._failed_inputs = []
         self._slots = [
             _GpuXtcSlotBuffers(cp=cp, budget=budget)
             for _ in range(self.n_slots)
         ]
+
+    def reserve_slot(self):
+        """Bind admission estimates to a free parser buffer without waiting."""
+        if not hasattr(self, '_reservations'):
+            self._reservations = {}
+        reserved = set(self._reservations.values())
+        for index, owner in enumerate(self._owners):
+            if owner is None and index not in reserved:
+                token = _ParserReservation(index)
+                self._reservations[token] = index
+                return token
+        return None
+
+    def reservation_active(self, token):
+        return (isinstance(token, _ParserReservation)
+                and token in getattr(self, '_reservations', {}))
+
+    def cancel_reservation(self, token):
+        if not self.reservation_active(token):
+            raise RuntimeError('stale or foreign parser reservation')
+        del self._reservations[token]
+
+    def _parser_index(self, reservation=None):
+        if reservation is not None:
+            if not self.reservation_active(reservation):
+                raise RuntimeError('stale or foreign parser reservation')
+            return reservation.slot_id
+        reserved = set(getattr(self, '_reservations', {}).values())
+        for index, owner in enumerate(self._owners):
+            if owner is None and index not in reserved:
+                return index
+        raise RuntimeError('no free GPU input parser storage')
+
+    def _take_slot(self, reservation):
+        index = self._parser_index(reservation)
+        if reservation is not None:
+            self.cancel_reservation(reservation)
+        return index
 
     def parse(self, slot_id, data_gpu, desc_table, stream, *, input_bases_gpu=None):
         """Walk one completed read and locate configured fields on ``stream``."""
@@ -227,6 +271,8 @@ class GpuXtcBatchPool:
         slot_id = int(slot_id)
         if slot_id < 0 or slot_id >= self.n_slots:
             raise IndexError(slot_id)
+        if slot_id in getattr(self, '_reservations', {}).values():
+            raise RuntimeError('parser storage is reserved')
         if self._owners[slot_id] is not None:
             raise RuntimeError("parser storage is owned by an input window")
         slot = self._slots[slot_id]
@@ -259,14 +305,12 @@ class GpuXtcBatchPool:
                 )
         return batch
 
-    def parse_window(self, gpu_read, stream, *, batch_id, defer_retirement=False):
+    def parse_window(self, gpu_read, stream, *, batch_id, defer_retirement=False,
+                     reservation=None):
         """Lease a free input parser buffer independently of execution IDs."""
         from psana.gpu.gpu_input_window import InputWindow
 
-        try:
-            index = self._owners.index(None)
-        except ValueError:
-            raise RuntimeError("no free GPU input parser storage") from None
+        index = self._take_slot(reservation)
         release_raw = gpu_read.retain_input()
         try:
             batch = self.parse(index, gpu_read.data_gpu, gpu_read.desc_table, stream)
@@ -294,7 +338,7 @@ class GpuXtcBatchPool:
         self._next_window_id += 1
         return window
 
-    def parse_groups(self, reads, stream, *, batch_id):
+    def parse_groups(self, reads, stream, *, batch_id, reservation=None):
         """Three parser launches for many raw groups, with separate raw leases.
 
         Group views share parser rows until the last group retires. Their raw
@@ -306,10 +350,7 @@ class GpuXtcBatchPool:
         reads = tuple(reads)
         if not reads:
             return ()
-        try:
-            index = self._owners.index(None)
-        except ValueError:
-            raise RuntimeError('no free GPU input parser storage') from None
+        index = self._take_slot(reservation)
         releases = []
         batch = None
         windows = []
@@ -393,6 +434,8 @@ class GpuXtcBatchPool:
 
     def close(self):
         """Drain inputs after execution/event references have been released."""
+        if getattr(self, '_reservations', {}):
+            raise RuntimeError('GPU parser has outstanding reservations')
         for index, stream, release_raw in tuple(self._failed_inputs):
             stream.synchronize()
             release_raw()
@@ -413,12 +456,9 @@ class GpuXtcBatchPool:
         )
         return n_dgrams * per_dgram
 
-    def allocation_requirements(self, n_dgrams, *, groups=False):
-        """Growth requests for the free parser slot parse_window will choose."""
-        try:
-            index = self._owners.index(None)
-        except ValueError:
-            raise RuntimeError("no free GPU input parser storage") from None
+    def allocation_requirements(self, n_dgrams, *, groups=False, reservation=None):
+        """Growth for the claimed buffer, or the next unreserved legacy buffer."""
+        index = self._parser_index(reservation)
         slot = self._slots[index]
         rows = [(DGRAM_NCOLS * 8, slot.dgram_records), (8, slot.shape_counts),
                 (self.max_shapes_per_dgram * REF_NCOLS * 8, slot.shape_refs)]
@@ -430,8 +470,9 @@ class GpuXtcBatchPool:
                 for size, a in rows]
 
     def trim_free_buffers(self):
+        reserved = set(getattr(self, '_reservations', {}).values())
         for index, slot in enumerate(self._slots):
-            if self._owners[index] is not None:
+            if self._owners[index] is not None or index in reserved:
                 continue
             self._slots[index] = _GpuXtcSlotBuffers(self.cp, self._budget)
             del slot

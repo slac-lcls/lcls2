@@ -145,7 +145,8 @@ def test_ready_read_retains_its_token_hold_and_captured_context_until_submit(poo
     assert pool.reservation_active(owner.slot)
     with pytest.raises(RuntimeError, match='not ready'):
         manager._submit_gpu(subbatch, owner, [])
-    with pytest.raises(RuntimeError, match='outstanding'):
+    from psana.gpu.gpu_budget import GpuMemoryPressureError
+    with pytest.raises(GpuMemoryPressureError):
         manager._issue_gpu_read(NS(), 1)
     assert manager._wait_gpu_read(owner) is owner
     assert manager._wait_gpu_read(owner) is owner  # no second read collection

@@ -115,6 +115,17 @@ class EventPool:
         """Producer stream for parsing the next execution's transient inputs."""
         return self._streams[self.next_slot_id]
 
+    @property
+    def next_admission_slot_id(self):
+        """First unreserved ring slot, if empty; never retire or wait here."""
+        for offset in range(self._n):
+            slot = (self._write_idx + offset) % self._n
+            if self._slots[slot] is not None:
+                return None
+            if self._reservations[slot] is None:
+                return slot
+        return None
+
     def reserve_slot(self, slot_id=None):
         """Claim an empty slot without waiting or advancing submission order.
 
@@ -215,7 +226,7 @@ class EventPool:
         xtc_parser=None, *, input_windows=None, input_uses=None, batch_id=0,
         task=None, detector_bindings=None, task_constants=None, run=None,
         step_generation=0, step_scope=None, run_instance=None, task_workers=None,
-        reservation=None,
+        reservation=None, parser_reservation=None,
     ):
         """Queue execution using owned inputs, independently of its slot ID.
 
@@ -247,7 +258,10 @@ class EventPool:
         owned_window = None
         if input_windows is None:
             if xtc_parser is not None:
-                owned_window = xtc_parser.parse_window(gpu_read, stream, batch_id=batch_id)
+                parser_args = ({} if parser_reservation is None else
+                               dict(reservation=parser_reservation))
+                owned_window = xtc_parser.parse_window(gpu_read, stream, batch_id=batch_id,
+                                                       **parser_args)
             input_windows = () if owned_window is None else (owned_window,)
         windows = tuple(input_windows)
         all_leases = []

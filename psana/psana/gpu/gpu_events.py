@@ -1,6 +1,7 @@
 import logging
 import math
 import sys
+from collections import deque
 from contextlib import closing, nullcontext
 from dataclasses import dataclass, field
 
@@ -31,6 +32,7 @@ class _GpuSubmission:
     scope: object
     group_inputs: object = None
     group_schedule: object = None
+    parser_slot: object = None
     hold: object = None
     pending: object = None
     read: object = None
@@ -297,8 +299,8 @@ class GpuEventManager:
         self.gpu_reader = None
         self.gpu_xtc_configs = None
         self.gpu_xtc_parser = None
-        # Stage one still issues one subbatch at a time. Records retain their
-        # own slot, context and hold through read completion and submission.
+        # Bounded read owners retain both slot reservations, context and hold
+        # through read completion and FIFO execution submission.
         self._gpu_submissions = {}
 
         self._setup_gpu_pipeline()
@@ -758,13 +760,24 @@ class GpuEventManager:
         return [GpuSubbatchView(gpu_view, start, end, scope=scope)
                 for start, end in plan.execution_ranges]
 
+    def _parser_requirements(self, submission, n_dgrams, *, groups=False):
+        parser = self.gpu_xtc_parser
+        if parser is None:
+            return []
+        submission.parser_slot = parser.reserve_slot()
+        if submission.parser_slot is None:
+            raise GpuMemoryPressureError('GPU input parser slots are occupied or reserved')
+        return parser.allocation_requirements(
+            n_dgrams, groups=groups, reservation=submission.parser_slot)
+
     def _input_allocation_requirements(self, read_view, slot):
         n_dgrams = sum(1 for _ in read_view.iter_read_descs(self.dm))
-        if not n_dgrams:
-            return []
         requirements = self.gpu_reader.allocation_requirements(read_view.total_read_bytes, slot)
         if self.gpu_xtc_parser is not None:
-            requirements += self.gpu_xtc_parser.allocation_requirements(n_dgrams)
+            submission = getattr(self, '_gpu_submissions', {}).get(slot)
+            requirements += (self._parser_requirements(submission, n_dgrams)
+                             if submission is not None else
+                             self.gpu_xtc_parser.allocation_requirements(n_dgrams))
         return requirements
 
     def _reserve_gpu_subbatch(self, subbatch, slot):
@@ -810,6 +823,9 @@ class GpuEventManager:
         cancel or free that execution here. The caller proves read completion.
         """
         self._owned_submission(submission)
+        if (submission.parser_slot is not None
+                and self.gpu_xtc_parser.reservation_active(submission.parser_slot)):
+            self.gpu_xtc_parser.cancel_reservation(submission.parser_slot)
         if self.event_pool.reservation_active(submission.slot):
             self.event_pool.cancel_reservation(submission.slot)
         if submission.hold is not None:
@@ -1217,6 +1233,7 @@ class GpuEventManager:
         return self.event_pool.submit(
             subbatch, submission.read, event_envelopes, getattr(self, "input_preparers", {}),
             xtc_parser=self.gpu_xtc_parser, reservation=submission.slot,
+            parser_reservation=submission.parser_slot,
             batch_id=submission.batch_id,
             **self._task_submission(submission.scope))
 
@@ -1248,7 +1265,8 @@ class GpuEventManager:
     def _submit_group_gpu(self, subbatch, submission, event_envelopes):
         inputs = submission.group_inputs
         inputs.parse_groups(submission.pending, self.gpu_xtc_parser,
-                            self.event_pool.reserved_stream(submission.slot))
+                            self.event_pool.reserved_stream(submission.slot),
+                            parser_reservation=submission.parser_slot)
         groups = submission.group_schedule.groups_for(subbatch._start, subbatch._end)
         windows, uses, transferred = [], {}, []
         try:
@@ -1289,7 +1307,7 @@ class GpuEventManager:
             requirements += self.gpu_reader.allocation_requirements(group.size, slot)
         n_dgrams = sum(len(group.dgrams) for group in groups)
         if n_dgrams:
-            requirements += self.gpu_xtc_parser.allocation_requirements(n_dgrams, groups=True)
+            requirements += self._parser_requirements(submission, n_dgrams, groups=True)
         events = self._event_memory(subbatch)
         requirements += self._task_input_requirements(events, submission.slot.slot_id)
         submission.hold = self._gpu_budget.hold(allocation_growth_bytes(requirements),
@@ -1349,16 +1367,12 @@ class GpuEventManager:
         yield from self._release_transitions(max_seq=retired_before)
 
     def _issue_gpu_read(self, subbatch, slot_id):
-        """Reserve a slot and register its owner before issuing any reads.
-
-        Stage one intentionally retains serial admission. Removing this guard
-        requires the stage-two progress scheduler and readiness dependencies.
-        """
+        """Reserve ordered execution/parser storage and budget before reads."""
         if not hasattr(self, '_gpu_submissions'):
             self._gpu_submissions = {}
-        if self._gpu_submissions:
-            raise RuntimeError('a pre-issued GPU submission is already outstanding')
-        if slot_id != self.event_pool.next_slot_id:
+        if any(owner.failed for owner in self._gpu_submissions.values()):
+            raise RuntimeError('a failed GPU submission is outstanding')
+        if slot_id != self.event_pool.next_admission_slot_id:
             raise RuntimeError('GPU read admission must follow ring order')
         token = self.event_pool.reserve_slot(slot_id)
         submission = _GpuSubmission(
@@ -1387,6 +1401,28 @@ class GpuEventManager:
                 self._release_submission(submission)
             raise
         return submission
+
+    def _fill_gpu_reads(self, subbatches, next_index, pending):
+        """Use free capacity only; ordered retirement remains outside this fill."""
+        while next_index < len(subbatches):
+            slot = self.event_pool.next_admission_slot_id
+            if slot is None:
+                _log.debug('GPU admission batch=%s subbatch=%s blocked: execution slots',
+                           self._input_batch_id, next_index)
+                break
+            try:
+                owner = self._issue_gpu_read(subbatches[next_index], slot)
+            except GpuMemoryPressureError as exc:
+                # Earlier owners must submit before recovery can trim caches.
+                # Post-I/O pressure is terminal, converted by _issue_gpu_read.
+                _log.debug('GPU admission batch=%s subbatch=%s slot=%s blocked: %s',
+                           self._input_batch_id, next_index, slot, exc)
+                break
+            pending.append(owner)
+            _log.debug('GPU read issued batch=%s subbatch=%s slot=%s',
+                       owner.batch_id, next_index, slot)
+            next_index += 1
+        return next_index
 
     def _reads_complete(self, submission):
         if submission.group_inputs is not None:
@@ -1505,6 +1541,8 @@ class GpuEventManager:
                 max_seq=max(entry[0] for entry in queued))
 
     def _process_batch(self, batch_dict, gpu_batch_dict, step_dict):
+        if getattr(self, '_gpu_submissions', {}):
+            raise RuntimeError('cannot start a packet with outstanding GPU submissions')
         n_events = self._n_events
         try:
             while True:
@@ -1545,11 +1583,11 @@ class GpuEventManager:
 
                 # ── Phase 3: GPU path — split batch into subbatches ──────────
                 # Parse every GPU batch from this EB communication and split
-                # each into byte-bounded GpuSubbatchViews.  Issue the FIRST
-                # subbatch's reads now (before the CPU EventManager loop) so
-                # GDS/PCIe I/O overlaps with CPU SMD deserialization.
+                # each into byte-bounded GpuSubbatchViews. Fill free slots
+                # before CPU deserialization and before collecting any reads.
                 all_subbatches = []
-                first_pending  = None   # (subbatch_0, PendingBatch)
+                pending_submissions = deque()
+                next_to_issue = 0
 
                 for gpu_view in gpu_views:
                     if not gpu_view.has_work:
@@ -1584,15 +1622,13 @@ class GpuEventManager:
                              if sb._parent is gpu_view])
 
                 if all_subbatches:
-                    first_pending = (
-                        all_subbatches[0],
-                        (yield from self._retire_issue_and_yield(
-                            all_subbatches[0]
-                        )),
-                    )
+                    pending_submissions.append(
+                        (yield from self._retire_issue_and_yield(all_subbatches[0])))
+                    next_to_issue = self._fill_gpu_reads(
+                        all_subbatches, 1, pending_submissions)
 
                 # ── CPU path ─────────────────────────────────────────────────
-                # EventManager loop runs while subbatch 0 reads are in-flight.
+                # EventManager runs while admitted subbatch reads are in flight.
                 stop_after = False
                 event_envelopes = []
                 for smd_batch, _ in batch_dict.values():
@@ -1662,20 +1698,16 @@ class GpuEventManager:
                             if ts in ts_to_envelope
                         ]
 
-                        if i == 0 and first_pending is not None:
-                            # Subbatch 0: reads were already issued before the
-                            # CPU loop.  Just wait for them to complete.
-                            _, pending_0 = first_pending
-                            gpu_read = self._wait_gpu_read(pending_0)
-                            self._submit_gpu(subbatch, gpu_read, sb_envelopes)
-                            first_pending = pending_0 = gpu_read = None
-                        else:
-                            pending = yield from self._retire_issue_and_yield(
-                                subbatch
-                            )
-                            gpu_read = self._wait_gpu_read(pending)
-                            self._submit_gpu(subbatch, gpu_read, sb_envelopes)
-                            pending = gpu_read = None
+                        if not pending_submissions:
+                            pending_submissions.append(
+                                (yield from self._retire_issue_and_yield(subbatch)))
+                            next_to_issue = i + 1
+                        next_to_issue = self._fill_gpu_reads(
+                            all_subbatches, next_to_issue, pending_submissions)
+                        submission = pending_submissions.popleft()
+                        gpu_read = self._wait_gpu_read(submission)
+                        self._submit_gpu(subbatch, gpu_read, sb_envelopes)
+                        submission = gpu_read = None
                 else:
                     # No GPU batch — yield CPU-only events directly.
                     #
@@ -1713,6 +1745,8 @@ class GpuEventManager:
                             before_ts=utils.first_timestamp(envelope.dgrams))
                         yield self._attach_gpu(envelope, {})
 
+                if getattr(self, '_gpu_submissions', {}):
+                    raise RuntimeError('packet completed with outstanding GPU submissions')
                 if stop_after or end_run_seen:
                     # Recorded BEFORE the drain below yields EndRun: Run.events()
                     # and _steps_impl return on that envelope, leaving this

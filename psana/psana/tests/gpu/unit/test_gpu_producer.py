@@ -126,7 +126,7 @@ def test_manager_supplies_task_and_transition_generation():
     manager.gpu_xtc_parser = object()
     calls = []
     manager.event_pool = NS(submit=lambda *a, **kw: calls.append((a,kw)))
-    submission = NS(read='read', slot=object(), batch_id=5, scope=None)
+    submission = NS(read='read', slot=object(), parser_slot=None, batch_id=5, scope=None)
     manager._submit_per_dgram_gpu('subbatch', submission, ['selected'])
     args, kw = calls[0]
     assert args[:3] == ('subbatch','read',['selected'])

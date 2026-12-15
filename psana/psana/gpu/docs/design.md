@@ -246,11 +246,12 @@ hardware scope are recorded separately in the two performance reports.
 | Completion/allocations | [context.py](../context.py), [gpu_input_window.py](../gpu_input_window.py), [gpu_allocation.py](../gpu_allocation.py), [gpu_budget.py](../gpu_budget.py) |
 | Output delivery | [gpu_d2h.py](../gpu_d2h.py) |
 
-## Submission ownership groundwork (issue #308, stage one)
+## Submission ownership and concurrent read admission (issue #308)
 
 The controller now represents an admitted subbatch with a `_GpuSubmission` owner.
 It captures the subbatch and its `StepScope`, batch identity, grouped-input context,
-execution-slot reservation, admission hold, pending reads and completed read result.
+execution-slot and parser-buffer reservations, admission hold, pending reads and
+completed read result.
 The owner is registered before I/O and remains live after read completion until
 execution submission transfers the inputs into the existing execution leases.
 
@@ -276,8 +277,32 @@ before raising; unknown completion retains both the reservation and hold for a
 retry. Cache trimming requires no occupied executions, reserved slots or read
 records, so it cannot invalidate an outstanding growth estimate.
 
-This is ownership groundwork, not the concurrency scheduler. The manager still
-allows only one unsubmitted subbatch: issue, wait, submit, then advance. Submission,
-public event/transition delivery and retirement remain ordered, and the existing
-CUDA submission barriers remain. Filling multiple slots with pending reads,
-readiness-driven submission and removing avoidable barriers are stage-two work.
+Stage two fills empty execution slots with pending reads before CPU envelope
+preparation and before collecting the next read. For an empty two-slot pool and
+subbatches A/B/C, it issues A and B, waits/submits A then B, and admits C after
+ordered retirement releases slot 0. Each pending record reserves the exact parser
+buffer used for its growth estimate and eventual parse; unequal caches cannot make
+two records count the same reusable storage. Shared input groups are issued once;
+FIFO submission parses an earlier shared group before a later subbatch uses it.
+
+Admission is bounded by execution slots, parser storage, input-group credits and
+complete byte-budget holds. Filling never retires work or yields results. On
+pre-I/O pressure, it stops filling, submits the earlier pending owners, then retries
+through the existing ordered retirement and flush/trim recovery path once no
+unsubmitted owners remain. Persistent pressure is an error, not a spin loop.
+Parser reservations also prevent direct parser calls or cache trimming from
+invalidating admitted work. Parsing transfers the reservation into the window or
+the existing failure quarantine; cancellation cannot release a quarantined owner.
+
+No record crosses a normal packet boundary. Interrupted packets with outstanding
+owners cannot be reentered; later records after a failed head are drained only by
+cleanup. Public delivery, submission and retirement remain ordered. max_events
+still controls selected envelopes while every planned subbatch is submitted.
+
+This stage establishes multiple outstanding subbatch reads when multiple slots
+are free, notably at startup or after a flush. With a full ring, existing ordered
+retirement normally still allows one pending read plus depth-1 executions.
+CUDA submission barriers and ordered read waits remain. Replacing avoidable
+barriers with explicit dependencies, further controller progress and physical
+overlap/performance evidence remain subsequent work; no speedup is claimed here.
+Debug logs identify admitted batch/subbatch/slot and blocked admission reasons.

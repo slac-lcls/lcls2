@@ -45,6 +45,8 @@ class _Dgram:
 class _Pool:
     """A pool whose flush() yields whatever submissions are in flight."""
 
+    next_admission_slot_id = None  # this fixture models sequential GPU submission
+
     def __init__(self, harness):
         self._h = harness
 

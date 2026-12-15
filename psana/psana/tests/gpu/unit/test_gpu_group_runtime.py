@@ -11,18 +11,23 @@ from psana.gpu.gpu_input_window import InputWindow
 from psana.gpu.gpu_kvikio_read import KvikioGpuReader
 
 
-class Parser:
+from psana.gpu.gpudgram.batch import GpuXtcBatchPool
+
+
+class Parser(GpuXtcBatchPool):
     def __init__(self):
+        self._owners, self._reservations = [None] * 30, {}
         self.windows = []
         self.launch_batches = []
 
     def estimate_batch_bytes(self, n):
         return n
 
-    def allocation_requirements(self, n, *, groups=False):
+    def allocation_requirements(self, n, *, groups=False, reservation=None):
         return []
 
-    def parse_groups(self, reads, stream, *, batch_id):
+    def parse_groups(self, reads, stream, *, batch_id, reservation=None):
+        self._take_slot(reservation)
         self.launch_batches.append(len(reads))
         windows = []
         for read in reads:
@@ -535,11 +540,12 @@ def test_failed_first_group_wait_still_collects_second_before_reader_close(io, m
     io.fail_get = 0
     with pytest.raises(RuntimeError, match='completion'):
         list(m._process_batch({}, {0: (packet, [])}, {}))
-    assert len(io.futures) == 2 and [f.gets for f in io.futures] == [1, 1]
-    assert not m._gpu_submissions and not m.event_pool.reserved_count
+    assert len(io.futures) == 3 and [f.gets for f in io.futures] == [1, 1, 0]
+    assert len(m._gpu_submissions) == m.event_pool.reserved_count == 1
     assert m._gpu_budget._held == 0
     m.close()
     assert_closed(m, io)
+    assert not m._gpu_submissions and not m.event_pool.reserved_count
 
 
 def test_close_drains_every_group_key_even_when_first_fails(io, monkeypatch, mixed_packet):
@@ -555,7 +561,7 @@ def test_close_drains_every_group_key_even_when_first_fails(io, monkeypatch, mix
     io.fail_get = 0
     with pytest.raises(RuntimeError, match='completion'):
         m.close()
-    assert len(io.futures) == 2 and [f.gets for f in io.futures] == [1, 1]
+    assert len(io.futures) == 3 and [f.gets for f in io.futures] == [1, 1, 1]
     assert not m._closed
     assert not m._gpu_submissions and not m.event_pool.reserved_count
     assert m._gpu_budget._held == 0

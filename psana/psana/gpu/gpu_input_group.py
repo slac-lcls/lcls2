@@ -243,14 +243,16 @@ class InputGroupPool:
             raise RuntimeError('input group is not parsed')
         return window
 
-    def parse_groups(self, keys, parser, stream):
+    def parse_groups(self, keys, parser, stream, *, parser_reservation=None):
         keys = tuple(keys)
         if not keys:
             return ()
         if len({key[0] for key in keys}) != 1:
             raise ValueError('cannot parse groups from different EB batches together')
+        parser_args = ({} if parser_reservation is None else
+                       dict(reservation=parser_reservation))
         windows = parser.parse_groups([self.read(key) for key in keys], stream,
-                                      batch_id=keys[0][0])
+                                      batch_id=keys[0][0], **parser_args)
         try:
             for key, window in zip(keys, windows):
                 self.bind(key, window)
