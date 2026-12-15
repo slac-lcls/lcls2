@@ -1,0 +1,76 @@
+{
+  "reviewed_commit": "0f9ea30f3f6e8eca7b571315b4cfd31fc601f735",
+  "verdict": "changes_requested",
+  "summary": "Plan review only (not runtime acceptance) of validation/issue308-stage3/scope.md against source at 0f9ea30f3. Most of the plan's dependency inventory holds up in the source. (1) The parser waits on _config_ready, which is recorded after the config/handle uploads (batch.py:217-218, 279). (2) The lazy-locate path waits on walk_done (parser.py:405-406). (3) The gather plan records a ready event and each new consumer stream waits on it (gpu_detector.py:117-128). (4) InputWindow.wait_ready enqueues walk_done/configured/locator events (gpu_input_window.py:51-54, 87-92). (5) Dense prep and task metadata upload on the assigned stream (gpu_detector.py:268-272, gpu_task_batch.py:153-163). (6) dispatch_task enters the stream (gpu_producer.py:254-258). (7) Budgeted constants synchronize before publication (gpu_allocation.py:124). (8) Shared-constant owners do a device synchronize before export (gpu_shared_constants.py:524-527). (9) Public GPU views register consumer-done events, so slot reuse does not depend on the barrier. (10) Retirement still synchronizes before reuse (gpu_stream.py:192, 209-210). Removing the per-submission null.synchronize is therefore sound for framework-produced data. One edge is missing, though: device work that user code queues on the legacy default stream outside the provided callback streams. The clearest case is GpuTask.factory(), which TaskWorkers.build calls before entering the slot stream (gpu_task_worker.py:304 versus 313). The other case is arrays that a stateless function captures from setup code. EventPool streams are created non_blocking=True (gpu_stream.py:88), so the old submit barrier is the only thing ordering that work before first use. The plan should close this edge with a setup-time measure, not a per-submission or global event dependency, and add a focused test. Other gaps are in acceptance-test coverage and documentation precision. Ordered retirement and the pinned-fallback behaviour stay unchanged, which matches the user's scope.",
+  "checks": [
+    "Read validation/issue308-stage3/scope.md (plan + acceptance)",
+    "EventPool.submit: null.synchronize at gpu_stream.py:254-256 precedes parse_window/wait_ready; streams created non_blocking=True (line 88); success path otherwise only records result_ready; failure path drains own stream (420); retirement syncs slot stream (192) and leases (209-210)",
+    "GpuXtcBatchPool: _config_ready recorded on setup current stream after to_device/upload_owned (batch.py:210-218) and waited in parse (279); parse_groups (bulk) runs on reserved_stream before submit (gpu_events.py:1267-1268)",
+    "GpuEventBatch: walk_done recorded after walk (parser.py:305-306); configured locator ready (342-346); lazy locate on other stream waits walk_done (405-406)",
+    "InputWindow.wait_ready enqueues all producer/locator events (gpu_input_window.py:87-92)",
+    "Raw input readiness: wait_batch joins all KvikIO futures on host before returning a read (gpu_kvikio_read.py:401-413)",
+    "Gather plan ready event + per-stream first wait (gpu_detector.py:117-128); prepare_batch enters stream; lazy configure_gather also protected by ready event (262-272)",
+    "Task metadata: owned_empty + target.set(stream=stream) and locator waits (gpu_task_batch.py:121-163)",
+    "dispatch_task enters stream for function/worker.process (gpu_producer.py:254-258)",
+    "Constants: RequestedConstants.refresh at setup via upload_owned (gpu_task.py:241-242); budgeted path synchronizes current stream (gpu_allocation.py:112-124); unbudgeted path is bare cp.asarray (109); production always passes _gpu_budget (gpu_events.py:583-621)",
+    "Shared constants: owner set + Device().synchronize before IPC handle export (gpu_shared_constants.py:524-528); private fallback uses budgeted upload_owned (647-649)",
+    "TaskWorkers.build: factory() called outside `with _entered(stream)`; only begin_run is entered (gpu_task_worker.py:303-318)",
+    "Consumer views: _GpuViewContext/_GpuFieldViewContext wait result_ready and register done events (context.py:104-138, gpu_input.py:629-676)",
+    "PublicationD2H: dedicated non-blocking stream waits producer_done; blocking ordinary-host fallback when cap exhausted/oversized; first-fit, no eviction (gpu_d2h.py:136-209); enqueue after submit (gpu_events.py:1219-1222)",
+    "docs: design.md:117 states current null-stream sync; user_kernels.md:212-232 factory/hook stream statements",
+    "Examples: jungfrau_azimuthal_integration builds tables on the callback stream with explicit ready events (lines 87-100)"
+  ],
+  "limitations": [
+    "Plan review only: there is no stage-three implementation, so no runtime acceptance was assessed. Prior stage results (1487 host unit, 67 serial, 33 A100) do not validate this change.",
+    "No commands or tests were run. All conclusions come from static reading of the source at the reviewed commit.",
+    "Not read in full: README, CHANGELOG, config.py's to_device body (only its upload_owned call site was located), gpu_task_worker hook-servicing internals (enter_scope/service_idle), and the existing focused integration tests the plan relies on. Claims that existing tests cover setup/config/gather/constants were not verified.",
+    "KvikIO-internal stream behaviour, and CuPy legacy versus per-thread default-stream semantics, are inferred from library semantics, not checked in this repository."
+  ],
+  "findings": [
+    {
+      "id": "I308-S3-PLAN-01",
+      "severity": "high",
+      "blocking": true,
+      "file": "psana/psana/gpu/gpu_task_worker.py",
+      "line": 304,
+      "evidence": "TaskWorkers.build calls `instance = task.factory()` at line 304, before `with _entered(stream):` at line 313, which wraps only begin_run. Any device work a factory does (cp.asarray of a lookup table, cp.zeros, a RawKernel launch) is therefore queued on the setup thread's current stream, normally the legacy default stream. A stateless GpuTask.function that captures arrays the user built at script or setup time has the same exposure. The EventPool streams are cp.cuda.Stream(non_blocking=True) (gpu_stream.py:88), so they do not implicitly order against the legacy default stream. A pageable H2D cudaMemcpyAsync, or a fill kernel on the null stream, may still be pending when process()/function runs. Today the only edge ordering this work before first use is the per-submission Stream.null.synchronize() (gpu_stream.py:254-256) that the plan removes. The plan's audit lists constants, config, gather, windows, dense prep and dispatch, and says 'Callbacks must use the assigned stream', but it does not mention factory() or user setup-time device data. user_kernels.md:212 does not say which stream factory runs on.",
+      "requested_change": "Add this edge to the plan and close it without a per-submission or global default-stream event dependency. Options: (a) call task.factory() under `_entered(stream)` for the instance's own stream, so its work is stream-ordered before begin_run/process on that stream; and/or (b) do one setup-time join (for example, synchronize the setup current stream or the device once at the end of _setup_gpu_pipeline, after TaskWorkers.build and before the first admission). Option (b) costs nothing per submission and does not affect A/B overlap. Document in user_kernels.md and the README that device data created outside callbacks after setup must be ordered by the user with an explicit event, or created on the callback stream as the azimuthal example does. Add a focused test. Host: with a fake cupy, assert that factory runs with the slot stream entered and/or that the setup join happens. Device: a factory or closure fills a table on a busy default stream, and process output is exact. The host test must fail against the pre-change implementation once the barrier is removed."
+    },
+    {
+      "id": "I308-S3-PLAN-02",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-stage3/scope.md",
+      "line": 37,
+      "evidence": "Acceptance item 1 describes a single 'two EventPool submissions' regression. EventPool.submit has two input paths with different explicit dependencies. The owned-window path (parse_window under submit) waits on _config_ready (batch.py:279) and records walk_done/configured ready. The pre-parsed input_windows path (bulk parse_groups on reserved_stream, gpu_events.py:1267-1285) relies only on InputWindow.wait_ready. Separately, prepare_batch can lazily build the gather plan inside submit (gpu_detector.py:262-267), and the gather waits on plan.ready only on a stream's first use (126-128).",
+      "requested_change": "Make the deterministic host regression cover both submit input paths and the task path. For each one, assert three things: no Stream.null.synchronize call or execution-stream synchronize on the success path; the expected wait_event calls are made (_config_ready on the parse path, every window ready event, gather plan.ready on each stream's first use); and retirement/flush still synchronizes and drains leases before reuse. Keep the requirement that the test fails against the pre-change implementation. For the separate failure-path test, check that partial-submission cleanup (gpu_stream.py:411-433) still synchronizes its own stream and retains owners on an unproven drain."
+    },
+    {
+      "id": "I308-S3-PLAN-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/gpu_allocation.py",
+      "line": 109,
+      "evidence": "With budget=None, upload_owned returns bare cp.asarray results and records no readiness event. RequestedConstants.refresh publishes them directly (gpu_task.py:241-243). Production always passes self._gpu_budget (gpu_events.py:583-621), so the plan's 'budgeted setup uploads' wording is accurate for production. Unbudgeted standalone or test users of RequestedConstants are currently ordered only by the barrier being removed.",
+      "requested_change": "In the audit and docs, state that constant readiness depends on the budgeted path. Alternatively, either synchronize the current stream in the unbudgeted branch or require a budget for RequestedConstants, so the claim does not quietly depend on production wiring."
+    },
+    {
+      "id": "I308-S3-PLAN-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/gpu_kvikio_read.py",
+      "line": 403,
+      "evidence": "The plan's list of explicit producer dependencies leaves out raw input bytes. Their readiness comes from wait_batch joining every KvikIO future on the host (lines 401-413) before a KvikioBatchRead is returned to submit/parse. It does not come from a CUDA event, and it does not come from the null barrier.",
+      "requested_change": "Add raw-read completion (a host join in wait_batch before parse) to the audited dependency list and to the design.md update, so the barrier removal does not appear to rely on an unstated edge."
+    },
+    {
+      "id": "I308-S3-PLAN-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/gpu_d2h.py",
+      "line": 139,
+      "evidence": "_destination reuses the first free block whose capacity is at least nbytes, allocates page-rounded blocks only while total capacity stays within the limit, and never evicts, shrinks or coalesces blocks until close (lines 139-152, 214-226). Groups of mixed sizes can therefore leave the cap occupied by blocks that are too small for later groups. That forces the blocking ordinary-host copy even when the sum of outstanding bytes is below the cap.",
+      "requested_change": "In the planned publication-capacity documentation, which is documentation only with fallback behaviour unchanged as the user requested, state that blocks are retained per size and not evicted or coalesced. The cap should be sized for the page-rounded largest outstanding groups of each size class, across all names and including token-retaining events. It is not enough to size for their summed bytes."
+    }
+  ]
+}

@@ -53,3 +53,25 @@ Update design.md and CHANGELOG to reflect the narrow barrier removal.
 
 No changes to publication memory policy, consumer retirement, read completion,
 step aggregation, user-visible ordering, public API, or MPI wire format.
+
+## Review clarifications
+
+Raw bytes are ready because wait_batch joins all KvikIO futures before parse.
+This host wait remains. RequestedConstants readiness relies on the production
+budgeted setup path; internal unbudgeted standalone callers need explicit ordering.
+
+The constructor/factory is host-only per the existing GpuTaskWorker contract;
+CUDA allocation belongs in begin_run via ctx.state. Function declarations are
+also host-only. No new setup-wide synchronization or factory semantics are added.
+Clarify this in user docs, together with explicit readiness/consumer lifetime
+requirements for any deliberately managed cross-stream data. The old barrier
+was never a substitute for those contracts (it occurs after begin_run).
+
+Host submission regression covers owned parse_window and pre-parsed input_windows.
+The parser stand-in only tests EventPool plumbing; existing real-device parser,
+gather, constants, failure/quarantine and worker tests cover actual dependencies.
+New two-slot device arithmetic checks both callback stream inheritance and restoring
+a distinct caller stream, without a timing-based concurrency assertion.
+
+Publication capacity docs also cover cached blocks that are too small for a later
+larger group: no eviction/coalescing, so live-byte totals alone are insufficient.
