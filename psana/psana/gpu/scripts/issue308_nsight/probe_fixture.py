@@ -87,4 +87,3 @@ def _input(cp, pool, producer, selections, dtype, base_shift=0):
     batch = pool.parse(0, data, desc, producer)
     batch._test_descriptors = desc
     return batch, tuple(GpuEventDgrams(e, batch) for e in events), expected
-

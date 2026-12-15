@@ -17,7 +17,7 @@ B=0df637d1cfd24fdd40307394b27ca716c6bf548c.
   libxtc/libshmemcli. mpi4py was not imported. Only gpu_stream Python hash differs.
 - BA was launched with A's bin/PYTHONPATH/LD_LIBRARY_PATH pre-seeded in the parent;
   fresh-shell sanitation plus B activation selected only B's framework files.
-- Final AB repeated under CUDA toolkit 12.9 as used by run.sbatch. Earlier BA
+- Final AB and BA repeated under CUDA toolkit 12.9 as used by run.sbatch. Earlier BA
   host import check used login CUDA 13.2 paths; neither check initialized a GPU.
 - Seven negative checks passed (check_host.py): second differing Python module,
   wrong activation, different build options, wrong barrier, wrong prefix,
@@ -31,6 +31,6 @@ Kernel correctness, pending queries, hidden submission stalls, capture behavior,
 and physical overlap remain unverified for this harness. The EventPool experiment
 is unchanged; installed initialization/provenance run outside the capture range.
 
-Artifacts: ../nsight-builds/pair-02, preflight-AB-cuda129,
-preflight-BA-contaminated, negative-01. Compact evidence is committed here.
+Artifacts: ../nsight-builds/pair-02, preflight-AB-final,
+preflight-BA-final (contaminated parent environment), negative-01. Compact evidence is committed here.
 The earlier source-shim validation is historical and is superseded by this runner.

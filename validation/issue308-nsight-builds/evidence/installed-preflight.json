@@ -27,7 +27,7 @@
       "PS_PARALLEL": "none"
     },
     "harness_sha256": "36fd698a2eea67bb9573993f09f0fbbf6ecc43b15b0beae49fc25399af4e07f9",
-    "fixture_sha256": "6d295f62d44bc12e54d1aab42283f3f2bdfbe920e67ffc7271736e90f1897ce6",
+    "fixture_sha256": "53876e8e0bcef56f40db5f99a8dbc46af708dda6b3fed09740753921f75a9a97",
     "native_imports": {
       "lib/libxtc.so": {
         "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/libxtc.so",
@@ -111,7 +111,7 @@
       "PS_PARALLEL": "none"
     },
     "harness_sha256": "36fd698a2eea67bb9573993f09f0fbbf6ecc43b15b0beae49fc25399af4e07f9",
-    "fixture_sha256": "6d295f62d44bc12e54d1aab42283f3f2bdfbe920e67ffc7271736e90f1897ce6",
+    "fixture_sha256": "53876e8e0bcef56f40db5f99a8dbc46af708dda6b3fed09740753921f75a9a97",
     "native_imports": {
       "lib/libxtc.so": {
         "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/libxtc.so",
