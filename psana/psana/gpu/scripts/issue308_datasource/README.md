@@ -135,3 +135,43 @@ it normally. Review every steady submission and refill, not just the first two.
 
 Results include CPU reference, per-arm JSON/logs/reports, manifests, commands,
 and summary. Timeline verdict remains uninspected until CUDA/NVTX analysis.
+
+## Completed validation and report locations
+
+Both120-event A/B jobs completed successfully: stress63262310 and
+no-background63262312. Reports live at:
+
+```
+/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-stress-01/A.nsys-rep
+/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-stress-01/B.nsys-rep
+/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-natural-01/A.nsys-rep
+/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-natural-01/B.nsys-rep
+```
+
+The launch example's `profile-user-01` is a template for a new output; do not
+reuse the completed directories. Each report has a sibling SQLite export and
+`A-timeline.json` / `B-timeline.json` with all steady checkpoints and long calls.
+
+The1.46GiB budget produced6x[10,10] in every arm. Pinned peak was8192bytes;
+all8steady publications reused blocks with zero fallback or pressure retries.
+Stress B overlapped4/4steady pairs (203-211ms); stress A overlapped0/4 and waited
+~500ms inside each slot1 submit. Without the injected background, both arms
+had4/4overlaps; A's old joins cost only3.5-4.1microseconds. Natural-companion
+acceptance requires this parity in overlap counts and wait classifications,
+not equal durations. Unexpected asymmetry would make stress attribution
+inconclusive until explained.
+
+KvikIO used CPU fallback. Later stress-B reads also waited on the injected
+background on KvikIO's stream; normal retirement still waits on occupied slots.
+These reports demonstrate the submit fix and sustained overlap, not absence of
+all pipeline blocking. Full wait classification is recorded in
+`validation/issue308-datasource/validation.md` in the implementation checkout.
+
+To analyze a new120-event report after exporting it with
+`nsys export --type=sqlite --output=/absolute/path/B.sqlite /absolute/path/B.nsys-rep`:
+
+```bash
+/global/u2/m/monarin/.conda-envs/psana-build/bin/python \
+  /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/scripts/issue308_datasource/analyze.py \
+  /absolute/path/B.sqlite --output /absolute/path/B-timeline.json
+```

@@ -1,0 +1,2387 @@
+{
+  "setup": [
+    {
+      "fixed_bytes": 57344,
+      "capacity": 1410839413,
+      "budget_bytes": 1567663063,
+      "pinned_cap": 67108864
+    }
+  ],
+  "plans": [
+    {
+      "batch": 2,
+      "events": 20,
+      "first_event": 0,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 57344,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    },
+    {
+      "batch": 3,
+      "events": 20,
+      "first_event": 20,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 1344064512,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    },
+    {
+      "batch": 4,
+      "events": 20,
+      "first_event": 40,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 1344064512,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    },
+    {
+      "batch": 5,
+      "events": 20,
+      "first_event": 60,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 1344064512,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    },
+    {
+      "batch": 6,
+      "events": 20,
+      "first_event": 80,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 1344064512,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    },
+    {
+      "batch": 7,
+      "events": 20,
+      "first_event": 100,
+      "sizes": [
+        10,
+        10
+      ],
+      "costs": [
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        },
+        {
+          "read": 33557176,
+          "prepared": 33554760,
+          "parser": 88320
+        }
+      ],
+      "budget_bytes": 1567663063,
+      "committed": 1344064512,
+      "held": 0,
+      "admission_capacity": 1410839413,
+      "per_slot_target": 705419706
+    }
+  ],
+  "submissions": [
+    {
+      "seq": 0,
+      "phase": "warmup",
+      "batch": 2,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 0,
+      "reserved_slots": 2,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 6163.229504
+    },
+    {
+      "seq": 1,
+      "phase": "warmup",
+      "batch": 2,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 502.163905
+    },
+    {
+      "seq": 2,
+      "phase": "warmup",
+      "batch": 3,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 1.506804
+    },
+    {
+      "seq": 3,
+      "phase": "warmup",
+      "batch": 3,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 501.581068
+    },
+    {
+      "seq": 4,
+      "phase": "measure",
+      "batch": 4,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 1.524909
+    },
+    {
+      "seq": 5,
+      "phase": "measure",
+      "batch": 4,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 501.725285
+    },
+    {
+      "seq": 6,
+      "phase": "measure",
+      "batch": 5,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 1.229027
+    },
+    {
+      "seq": 7,
+      "phase": "measure",
+      "batch": 5,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 501.679468
+    },
+    {
+      "seq": 8,
+      "phase": "measure",
+      "batch": 6,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 1.665531
+    },
+    {
+      "seq": 9,
+      "phase": "measure",
+      "batch": 6,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 501.742049
+    },
+    {
+      "seq": 10,
+      "phase": "measure",
+      "batch": 7,
+      "slot": 0,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": false,
+      "stream": 93872646423280,
+      "background_pending_after": false,
+      "host_ms": 1.242553
+    },
+    {
+      "seq": 11,
+      "phase": "measure",
+      "batch": 7,
+      "slot": 1,
+      "events": 10,
+      "read_bytes": 335571760,
+      "active_slots": 1,
+      "reserved_slots": 1,
+      "background_pending_before": true,
+      "stream": 93872650131888,
+      "background_pending_after": false,
+      "host_ms": 502.54963
+    }
+  ],
+  "destinations": [
+    {
+      "seq": 0,
+      "nbytes": 80,
+      "new_block": true,
+      "fallback": false,
+      "reuse": false
+    },
+    {
+      "seq": 1,
+      "nbytes": 80,
+      "new_block": true,
+      "fallback": false,
+      "reuse": false
+    },
+    {
+      "seq": 2,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 3,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 4,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 5,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 6,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 7,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 8,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 9,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 10,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    },
+    {
+      "seq": 11,
+      "nbytes": 80,
+      "new_block": false,
+      "fallback": false,
+      "reuse": true
+    }
+  ],
+  "calls": [
+    {
+      "name": "ds/plan",
+      "host_ms": 5.189195
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.003187
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.001112
+    },
+    {
+      "name": "ds/issue/batch2/slot0/n10",
+      "host_ms": 217.948574
+    },
+    {
+      "name": "ds/issue/batch2/slot1/n10",
+      "host_ms": 2.571693
+    },
+    {
+      "name": "ds/wait/batch2/slot0/n10",
+      "host_ms": 58.366531
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 5704.252214
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 6162.820132
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.269011
+    },
+    {
+      "name": "warmup/submit0/batch2/slot0/n10",
+      "host_ms": 6163.229504
+    },
+    {
+      "name": "ds/wait/batch2/slot1/n10",
+      "host_ms": 0.166181
+    },
+    {
+      "name": "inject/default_background/before_submit1",
+      "host_ms": 0.037172
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.17598
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 502.018093
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.093831
+    },
+    {
+      "name": "warmup/submit1/batch2/slot1/n10",
+      "host_ms": 502.163905
+    },
+    {
+      "name": "ds/plan",
+      "host_ms": 0.484637
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.012704
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.032573
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.085997
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.005641
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014569
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004358
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01528
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004058
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011202
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.006803
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013767
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004178
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010841
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003668
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009949
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003357
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009628
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003417
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009618
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003497
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009739
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.176511
+    },
+    {
+      "name": "ds/issue/batch3/slot0/n10",
+      "host_ms": 2.037049
+    },
+    {
+      "name": "ds/wait/batch3/slot0/n10",
+      "host_ms": 54.992054
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.169608
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 1.354268
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.096356
+    },
+    {
+      "name": "warmup/submit2/batch3/slot0/n10",
+      "host_ms": 1.506804
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 197.771003
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.033364
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.048514
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.005722
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014979
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004229
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011683
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003898
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.015269
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004048
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011131
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003977
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011171
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004139
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013706
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003947
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010881
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003657
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01015
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004058
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011362
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.185899
+    },
+    {
+      "name": "ds/issue/batch3/slot1/n10",
+      "host_ms": 2.242427
+    },
+    {
+      "name": "ds/wait/batch3/slot1/n10",
+      "host_ms": 54.771618
+    },
+    {
+      "name": "inject/default_background/before_submit3",
+      "host_ms": 0.0418
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.137747
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 501.44781
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.085886
+    },
+    {
+      "name": "warmup/submit3/batch3/slot1/n10",
+      "host_ms": 501.581068
+    },
+    {
+      "name": "ds/plan",
+      "host_ms": 0.461262
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.011934
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.019448
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.031912
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00517
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.016902
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003977
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010751
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003577
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01034
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003937
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011422
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003808
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010701
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003808
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013316
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003597
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009859
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003377
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.00993
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003767
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.0104
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.16033
+    },
+    {
+      "name": "ds/issue/batch4/slot0/n10",
+      "host_ms": 1.953638
+    },
+    {
+      "name": "ds/wait/batch4/slot0/n10",
+      "host_ms": 52.434849
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.151423
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 1.375019
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.092358
+    },
+    {
+      "name": "measure/submit4/batch4/slot0/n10",
+      "host_ms": 1.524909
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 201.195545
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.030419
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.048283
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00507
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012814
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003907
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.015209
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003587
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.0104
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003426
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009648
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003587
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01004
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003506
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009539
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004078
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014117
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003496
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009839
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003466
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.00988
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.177032
+    },
+    {
+      "name": "ds/issue/batch4/slot1/n10",
+      "host_ms": 2.02674
+    },
+    {
+      "name": "ds/wait/batch4/slot1/n10",
+      "host_ms": 52.861033
+    },
+    {
+      "name": "inject/default_background/before_submit5",
+      "host_ms": 0.042392
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.147004
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 501.585525
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.096517
+    },
+    {
+      "name": "measure/submit5/batch4/slot1/n10",
+      "host_ms": 501.725285
+    },
+    {
+      "name": "ds/plan",
+      "host_ms": 0.505888
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.011843
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.019828
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.032152
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004709
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012253
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003858
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01064
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003607
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010079
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003627
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01026
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003668
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013046
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003376
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009318
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003406
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009448
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003737
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01022
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003627
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009869
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.162354
+    },
+    {
+      "name": "ds/issue/batch5/slot0/n10",
+      "host_ms": 1.961423
+    },
+    {
+      "name": "ds/wait/batch5/slot0/n10",
+      "host_ms": 53.36616
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.125954
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 1.095348
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.086567
+    },
+    {
+      "name": "measure/submit6/batch5/slot0/n10",
+      "host_ms": 1.229027
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 200.20511
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.02054
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.031861
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00534
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.017614
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003837
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010851
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003467
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009839
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003998
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010821
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003457
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012164
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004408
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014699
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003657
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01026
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003597
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009819
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003767
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01058
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.151914
+    },
+    {
+      "name": "ds/issue/batch5/slot1/n10",
+      "host_ms": 1.946164
+    },
+    {
+      "name": "ds/wait/batch5/slot1/n10",
+      "host_ms": 52.768164
+    },
+    {
+      "name": "inject/default_background/before_submit7",
+      "host_ms": 0.043413
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.141122
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 501.545398
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.091287
+    },
+    {
+      "name": "measure/submit7/batch5/slot1/n10",
+      "host_ms": 501.679468
+    },
+    {
+      "name": "ds/plan",
+      "host_ms": 0.454799
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.011442
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.018876
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.031842
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00522
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.017705
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004218
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011422
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003728
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01059
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003758
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011192
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003657
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01002
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003617
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013436
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003427
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009628
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003306
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009569
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003897
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013666
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.156062
+    },
+    {
+      "name": "ds/issue/batch6/slot0/n10",
+      "host_ms": 1.953328
+    },
+    {
+      "name": "ds/wait/batch6/slot0/n10",
+      "host_ms": 52.186219
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.151042
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 1.514779
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.092769
+    },
+    {
+      "name": "measure/submit8/batch6/slot0/n10",
+      "host_ms": 1.665531
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 201.382026
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.031431
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.04669
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00552
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014297
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004018
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014629
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003848
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01048
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003837
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01028
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003837
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013056
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003627
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012795
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00514
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012955
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003837
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.0102
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003777
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01019
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.161192
+    },
+    {
+      "name": "ds/issue/batch6/slot1/n10",
+      "host_ms": 2.0065
+    },
+    {
+      "name": "ds/wait/batch6/slot1/n10",
+      "host_ms": 60.206478
+    },
+    {
+      "name": "inject/default_background/before_submit9",
+      "host_ms": 0.047122
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.141965
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 501.607068
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.089333
+    },
+    {
+      "name": "measure/submit9/batch6/slot1/n10",
+      "host_ms": 501.742049
+    },
+    {
+      "name": "ds/plan",
+      "host_ms": 0.460641
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 0.012093
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.019458
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.03626
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004789
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012153
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003898
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01054
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003707
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009969
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003988
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010971
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003506
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009749
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003597
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009779
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003587
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009478
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003427
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009819
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003687
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011071
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.162915
+    },
+    {
+      "name": "ds/issue/batch7/slot0/n10",
+      "host_ms": 1.966683
+    },
+    {
+      "name": "ds/wait/batch7/slot0/n10",
+      "host_ms": 52.674563
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.125884
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 1.115116
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.084664
+    },
+    {
+      "name": "measure/submit10/batch7/slot0/n10",
+      "host_ms": 1.242553
+    },
+    {
+      "name": "pool/retire_begin",
+      "host_ms": 201.325888
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.022934
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.03657
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00503
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013015
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003938
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011362
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003647
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010079
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003367
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003436
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009589
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003556
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009859
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003516
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009588
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003456
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009799
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003777
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.01014
+    },
+    {
+      "name": "pool/retire_finish",
+      "host_ms": 0.152014
+    },
+    {
+      "name": "ds/issue/batch7/slot1/n10",
+      "host_ms": 1.946954
+    },
+    {
+      "name": "ds/wait/batch7/slot1/n10",
+      "host_ms": 53.083735
+    },
+    {
+      "name": "inject/default_background/before_submit11",
+      "host_ms": 0.049215
+    },
+    {
+      "name": "user/process/n10",
+      "host_ms": 0.185448
+    },
+    {
+      "name": "pool/submit",
+      "host_ms": 502.366595
+    },
+    {
+      "name": "d2h/enqueue",
+      "host_ms": 0.11906
+    },
+    {
+      "name": "measure/submit11/batch7/slot1/n10",
+      "host_ms": 502.54963
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.023286
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.040007
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.00513
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.013105
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003808
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.012304
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003477
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009529
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003156
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008877
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003517
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.011562
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003206
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008998
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003176
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008647
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003166
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010801
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004158
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.0105
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.022213
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.040178
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.005501
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.014819
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.004108
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010901
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003567
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009999
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003306
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.009017
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003095
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010741
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003036
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008637
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.002906
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008196
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.002975
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.010391
+    },
+    {
+      "name": "d2h/host_get",
+      "host_ms": 0.003347
+    },
+    {
+      "name": "cpu/consume",
+      "host_ms": 0.008847
+    },
+    {
+      "name": "datasource/full_event_loop",
+      "host_ms": 11317.223798
+    },
+    {
+      "name": "harness/final_background_drain",
+      "host_ms": 0.004949
+    }
+  ],
+  "settings": {
+    "exp": "mfx100848724",
+    "run": 51,
+    "dir": "/pscratch/sd/p/psdatmgr/psdm/mfx/mfx100848724/xtc",
+    "detectors": [
+      "jungfrau"
+    ],
+    "max_events": 120,
+    "batch_size": 20,
+    "skip_calib_load": "all",
+    "log_level": "WARNING",
+    "gpu_det": [
+      "jungfrau"
+    ],
+    "n_gpu_streams": 2,
+    "gpu_memory_budget_gb": 1.46,
+    "gpu_d2h_pinned_bytes": 67108864,
+    "gpu_bulk_read": false,
+    "gpu_d2h_chunk_size": 0
+  },
+  "harness_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+  "support_sha256": "200afb91fc32f5005ab047d2cc5bb92c8bfd20d78ae94675faab2fa368bf9c87",
+  "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+  "reference_sha256": "eca20376659ce6fbf8f6951acac96fb2006c1291d3c7dc7ed7c2ba77580c2889",
+  "correctness_passed": true,
+  "kvikio": {
+    "version": "24.08.02",
+    "path": "/global/u2/m/monarin/.conda-envs/psana-build/lib/python3.9/site-packages/kvikio/__init__.py"
+  }
+}

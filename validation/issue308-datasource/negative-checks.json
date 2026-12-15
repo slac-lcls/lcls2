@@ -1,0 +1,5 @@
+[
+  "PASS: B checker rejected explicitly loaded A native libxtc",
+  "PASS: changed installed Python hash rejected",
+  "PASS: parity rejected extra differing Python module"
+]

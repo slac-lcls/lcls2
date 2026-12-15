@@ -1,0 +1,522 @@
+[
+  {
+    "mode": "stress",
+    "arm": "A",
+    "job": 63262310,
+    "report": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-stress-01/A.nsys-rep",
+    "size": 741924,
+    "sha256": "19298196d8f125c2dd918660c81fea49127742f5b7646245429b81ba5ee5e90d",
+    "script_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+    "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+    "setup": [
+      {
+        "fixed_bytes": 57344,
+        "capacity": 1410839413,
+        "budget_bytes": 1567663063,
+        "pinned_cap": 67108864
+      }
+    ],
+    "budget_windows": [
+      {
+        "batch": 2,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 3,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 4,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 5,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 6,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 7,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      }
+    ],
+    "event_costs": [
+      [
+        [
+          "parser",
+          88320
+        ],
+        [
+          "prepared",
+          33554760
+        ],
+        [
+          "read",
+          33557176
+        ]
+      ]
+    ],
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "read_bytes_per_subbatch": [
+      335571760
+    ],
+    "read_wait_ms": [
+      58.366531,
+      0.166181,
+      54.992054,
+      54.771618,
+      52.434849,
+      52.861033,
+      53.36616,
+      52.768164,
+      52.186219,
+      60.206478,
+      52.674563,
+      53.083735
+    ],
+    "pinned_peak": 8192,
+    "steady_pinned_reuses": 8,
+    "pressure_breaks": 0,
+    "pressure_trims": 0,
+    "publication_fallbacks": 0,
+    "correctness_passed": true,
+    "overlapping_pairs": 0,
+    "steady_submit_syncs": 8,
+    "kvikio": {
+      "version": "24.08.02",
+      "path": "/global/u2/m/monarin/.conda-envs/psana-build/lib/python3.9/site-packages/kvikio/__init__.py"
+    },
+    "io_paths": [
+      "CPU-fallback"
+    ]
+  },
+  {
+    "mode": "stress",
+    "arm": "B",
+    "job": 63262310,
+    "report": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-stress-01/B.nsys-rep",
+    "size": 628249,
+    "sha256": "941650df638760e605dd81a3760dd24523e8f12890ddd17465a6636b4ff6a4bc",
+    "script_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+    "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+    "setup": [
+      {
+        "fixed_bytes": 57344,
+        "capacity": 1410839413,
+        "budget_bytes": 1567663063,
+        "pinned_cap": 67108864
+      }
+    ],
+    "budget_windows": [
+      {
+        "batch": 2,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 3,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 4,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 5,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 6,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 7,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      }
+    ],
+    "event_costs": [
+      [
+        [
+          "parser",
+          88320
+        ],
+        [
+          "prepared",
+          33554760
+        ],
+        [
+          "read",
+          33557176
+        ]
+      ]
+    ],
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "read_bytes_per_subbatch": [
+      335571760
+    ],
+    "read_wait_ms": [
+      40.358114,
+      0.121816,
+      276.755569,
+      36.930276,
+      312.290767,
+      35.299432,
+      310.515123,
+      35.600144,
+      310.43616,
+      42.86904,
+      317.736718,
+      35.306616
+    ],
+    "pinned_peak": 8192,
+    "steady_pinned_reuses": 8,
+    "pressure_breaks": 0,
+    "pressure_trims": 0,
+    "publication_fallbacks": 0,
+    "correctness_passed": true,
+    "overlapping_pairs": 4,
+    "steady_submit_syncs": 0,
+    "kvikio": {
+      "version": "24.08.02",
+      "path": "/global/u2/m/monarin/.conda-envs/psana-build/lib/python3.9/site-packages/kvikio/__init__.py"
+    },
+    "io_paths": [
+      "CPU-fallback"
+    ]
+  },
+  {
+    "mode": "natural",
+    "arm": "A",
+    "job": 63262312,
+    "report": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-natural-01/A.nsys-rep",
+    "size": 737710,
+    "sha256": "9f350022ba1dab18e3f6b9a6eab1c57bb39a0e9b0ea3265c364d138c59801664",
+    "script_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+    "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+    "setup": [
+      {
+        "fixed_bytes": 57344,
+        "capacity": 1410839413,
+        "budget_bytes": 1567663063,
+        "pinned_cap": 67108864
+      }
+    ],
+    "budget_windows": [
+      {
+        "batch": 2,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 3,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 4,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 5,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 6,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 7,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      }
+    ],
+    "event_costs": [
+      [
+        [
+          "parser",
+          88320
+        ],
+        [
+          "prepared",
+          33554760
+        ],
+        [
+          "read",
+          33557176
+        ]
+      ]
+    ],
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "read_bytes_per_subbatch": [
+      335571760
+    ],
+    "read_wait_ms": [
+      60.851025,
+      0.154251,
+      55.685692,
+      55.696131,
+      53.332807,
+      53.352255,
+      53.284833,
+      53.014588,
+      52.79516,
+      60.500685,
+      52.488364,
+      52.463946
+    ],
+    "pinned_peak": 8192,
+    "steady_pinned_reuses": 8,
+    "pressure_breaks": 0,
+    "pressure_trims": 0,
+    "publication_fallbacks": 0,
+    "correctness_passed": true,
+    "overlapping_pairs": 4,
+    "steady_submit_syncs": 8,
+    "kvikio": {
+      "version": "24.08.02",
+      "path": "/global/u2/m/monarin/.conda-envs/psana-build/lib/python3.9/site-packages/kvikio/__init__.py"
+    },
+    "io_paths": [
+      "CPU-fallback"
+    ]
+  },
+  {
+    "mode": "natural",
+    "arm": "B",
+    "job": 63262312,
+    "report": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource/profile-natural-01/B.nsys-rep",
+    "size": 627211,
+    "sha256": "c6161462172298b5dc86e42cda66617685295d6ad454c4849a79b044feca5ad1",
+    "script_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+    "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+    "setup": [
+      {
+        "fixed_bytes": 57344,
+        "capacity": 1410839413,
+        "budget_bytes": 1567663063,
+        "pinned_cap": 67108864
+      }
+    ],
+    "budget_windows": [
+      {
+        "batch": 2,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 3,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 4,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 5,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 6,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      },
+      {
+        "batch": 7,
+        "lower_inclusive": 672002560,
+        "allowance": 705419706,
+        "upper_exclusive": 739202816
+      }
+    ],
+    "event_costs": [
+      [
+        [
+          "parser",
+          88320
+        ],
+        [
+          "prepared",
+          33554760
+        ],
+        [
+          "read",
+          33557176
+        ]
+      ]
+    ],
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "read_bytes_per_subbatch": [
+      335571760
+    ],
+    "read_wait_ms": [
+      41.420631,
+      0.105455,
+      38.284013,
+      38.224809,
+      35.554757,
+      35.479462,
+      35.123329,
+      35.343186,
+      34.610573,
+      42.727251,
+      33.974035,
+      35.157155
+    ],
+    "pinned_peak": 8192,
+    "steady_pinned_reuses": 8,
+    "pressure_breaks": 0,
+    "pressure_trims": 0,
+    "publication_fallbacks": 0,
+    "correctness_passed": true,
+    "overlapping_pairs": 4,
+    "steady_submit_syncs": 0,
+    "kvikio": {
+      "version": "24.08.02",
+      "path": "/global/u2/m/monarin/.conda-envs/psana-build/lib/python3.9/site-packages/kvikio/__init__.py"
+    },
+    "io_paths": [
+      "CPU-fallback"
+    ]
+  }
+]

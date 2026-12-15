@@ -7,6 +7,7 @@ import subprocess
 
 from support import load_builds, verify_cases, REVISIONS
 from probe import DIRECTORY
+from analyze import budget_windows
 
 
 def main():
@@ -72,11 +73,13 @@ def main():
     for arm,case in cases.items():
         assert all(p['sizes']==[10,10] for p in case['plans']), arm
         assert case['blocking_publication_fallbacks']==case['pressure_trims']==0
+        budget_windows(case['plans'])
     summary=dict(profiled=not a.no_profile,order=a.order,nsys_version=version,revisions=REVISIONS,
         settings=cases['B']['settings'],reference=str(reference),correctness_passed=True,
         split_sizes={arm:[p['sizes'] for p in case['plans']] for arm,case in cases.items()},
         io_paths=cases['B']['io_paths'],background_ms=a.background_ms,slot_ms=a.slot_ms,
         peak_publication_pinned_bytes={arm:c['peak_publication_pinned_bytes'] for arm,c in cases.items()},
+        budget_windows={arm:budget_windows(c['plans']) for arm,c in cases.items()},
         timeline_verdict='uninspected; full DataSource trace with first40 events marked warmup')
     (output/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
     print(json.dumps(summary,indent=2))

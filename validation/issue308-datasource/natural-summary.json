@@ -1,0 +1,95 @@
+{
+  "profiled": true,
+  "order": "AB",
+  "nsys_version": "NVIDIA Nsight Systems version 2025.3.1.90-253135822126v0",
+  "revisions": {
+    "A": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "B": "0df637d1cfd24fdd40307394b27ca716c6bf548c"
+  },
+  "settings": {
+    "exp": "mfx100848724",
+    "run": 51,
+    "dir": "/pscratch/sd/p/psdatmgr/psdm/mfx/mfx100848724/xtc",
+    "detectors": [
+      "jungfrau"
+    ],
+    "max_events": 120,
+    "batch_size": 20,
+    "skip_calib_load": "all",
+    "log_level": "WARNING",
+    "gpu_det": [
+      "jungfrau"
+    ],
+    "n_gpu_streams": 2,
+    "gpu_memory_budget_gb": 1.46,
+    "gpu_d2h_pinned_bytes": 67108864,
+    "gpu_bulk_read": false,
+    "gpu_d2h_chunk_size": 0
+  },
+  "reference": "/tmp/gpu308-nsys.63262312.qA6IbM/reports/cpu-reference.json",
+  "correctness_passed": true,
+  "split_sizes": {
+    "A": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ],
+    "B": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ]
+  },
+  "io_paths": [
+    "CPU-fallback"
+  ],
+  "background_ms": 0.0,
+  "slot_ms": 250,
+  "peak_publication_pinned_bytes": {
+    "A": 8192,
+    "B": 8192
+  },
+  "timeline_verdict": "uninspected; full DataSource trace with first40 events marked warmup"
+}

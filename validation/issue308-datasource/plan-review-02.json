@@ -1,0 +1,51 @@
+{
+  "reviewed_commit": "87f4afd2c60686327f86c1e9ac8bfec7468c1bd8",
+  "verdict": "pass",
+  "summary": "The revised plan (scope.md lines 48-63, plan-response-01.md, plus the new scripts/issue308_datasource/ README and config) resolves all five blocking findings from plan-review-01.\n\n- **DS-PLAN-01:** Stress is now injected after the slot-1 read wait and immediately before the slot-1 _submit_gpu. It is a named, identical process-local wrapper in both arms and is labelled as stress. A background-0 companion A/B is now required.\n- **DS-PLAN-02:** The delay is concurrent one-block-per-event at 250 ms per subbatch. That is sized above the preflight's measured unperturbed read waits of 34-57 ms. The criteria per steady submission are explicit: 8 submissions, seq 4-11. B has no host joins in pool.submit. A shows the legacy join. The overlap target is 4/4 at (4,5), (6,7), (8,9), (10,11). Missing it gives INCONCLUSIVE, never a blanket PASS. Every wait must be classified.\n- **DS-PLAN-03:** The [10c, 11c) window is recorded from measured values, and the arithmetic checks out: limit 1567663063, margin 156766306, fixed 57344, capacity 1410839413, allowance 705419706, which sits inside [672002560, 739202816), about 10.5c. The plan also commits a frozen config.json with its hash recorded, requires setup parity, read-size no-growth checks, and pressure break and trim counters.\n- **DS-PLAN-04:** The plan requires immediate on_cpu materialization and a _destination wrapper that counts new blocks, reuse and fallbacks. Its fallback detection matches gpu_d2h.py:136-152.\n- **DS-PLAN-05:** It names a new script directory and fresh-only output roots, and keeps the repaired local-staging and copy-back wrapper (run.sbatch:23-41).\n\nThe non-blocking DS-PLAN-06 to 08 are answered adequately.\n\nThe stress design discriminates in principle. In A, the null-stream sync waits out the remaining ~500 ms of background before slot-1 work. By then slot 0's 250 ms hold has finished, so A should show no within-batch overlap. In B, the slot-1 submit comes about one read-wait (~50 ms) after slot 0, so the two holds should intersect.\n\nThree low, non-blocking items remain. The natural companion has no stated expected outcome. The committed preflight summary does not contain the measured cost, fixed-charge or read-wait numbers the response relies on. The README launch example uses an output name that differs from the planned run directories.\n\nThe full 120-event runtime evidence and the code-level implementation review are out of scope here, as agreed.",
+  "checks": [
+    "Read validation/issue308-datasource/scope.md (63 lines), plan-response-01.md, plan-review-01.json and preflight-01-summary.json in full.",
+    "Read psana/psana/gpu/scripts/issue308_datasource/README.md, config.json, probe.py and run.sbatch. I used them only to confirm that the plan's commitments are concrete; this is not the final implementation review.",
+    "DS-PLAN-01 resolved. probe.py:166-176 injects the null-stream background only for owner.slot.slot_id==1, after asserting owner.ready (the read has completed), inside the _submit_gpu wrapper before the original call. config.json has stress_background_ms 500 and natural_background_ms 0. README:89-90 requires the background-0 companion. Response line 10-12 commits to attributing copy streams through CUDA API correlation and to reporting default-stream interactions outside submit.",
+    "DS-PLAN-02 resolved. hold_sum is launched with grid (batch.size,) and block (1,), so the blocks run concurrently for about 250 ms (probe.py:20-27, 271). Warmup is seq<4, so steady state is seq 4-11 (8 submissions), consistent with the target pairs in the response and README:125-127. Missing the target is inconclusive (README:126-127; scope.md:59-60). Waits must be classified (README:128-134).",
+    "DS-PLAN-03 resolved. I checked the arithmetic independently: 1.46*2^30 = 1567663063, limit//10 = 156766306, 1567663063-57344-156766306 = 1410839413, //2 = 705419706. 10*67200256 = 672002560 and 11*67200256 = 739202816, so the allowance falls inside the window. The plan also commits to the config hash (probe.py:307), recording setup capacity (probe.py:121-131), per-plan costs (139-145), read no-growth (300-302), and pressure breaks and trims (157-163, 221-227).",
+    "DS-PLAN-04 resolved. The consumer keeps only Python ints from on_cpu (probe.py:284). The _destination wrapper's fallback test (result[1] is None) matches gpu_d2h.py:136-152, and steady-state no-new-block and reuse checks are planned (probe.py:298-299).",
+    "DS-PLAN-05 resolved. run.sbatch:23-41 rejects an existing destination with mkdir, stages under mktemp /tmp, retains local artifacts if the copy fails, and preserves the exit status. The response names the preflight-01, profile-stress-01 and profile-natural-01 output roots.",
+    "DS-PLAN-06/07/08 (non-blocking) answered. The plan requires 6x[10,10] and 12 submissions, with the CPU reference as a separate B-installed process. The preflight summary shows 3x[10,10] in both arms with correctness_passed. Time is bounded by separate 5-minute stress and natural jobs. Manifest and native-import checks and the kvikio version/path are recorded (probe.py:240-241, 308-309)."
+  ],
+  "limitations": [
+    "Plan-closure review only. I did not run anything. The full 120-event stress and natural runs, Nsight traces and overlap counts do not exist yet; they are deferred to the final implementation review by agreement.",
+    "The preflight raw outputs (per-arm JSON, admission records, the read-wait durations of 34-57 ms and up to 206 ms) are not committed. The reference path in the summary points to /tmp, which no longer exists. The cost, fixed and capacity figures were checked only for internal arithmetic consistency against the response prose.",
+    "Without running git I could not diff to confirm that the scripts/issue308_nsight synthetic files are unchanged since the prior commit.",
+    "I did not inspect compare.py or support.py, so the cross-arm config-hash and setup-parity comparison and the negative checks on the new harness remain for implementation review.",
+    "KvikIO compat-mode stream behaviour remains external to this repository. Whether legacy-stream interaction appears outside submit is a runtime observation."
+  ],
+  "findings": [
+    {
+      "id": "DS-PLAN-09",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 52,
+      "evidence": "The background-0 companion A/B is required (scope.md:52-53; README:89-90), but no expected outcome is stated for it. The 4/4 overlap target in README:125-127 is phrased only 'in each B run'. Without stress, A's null.synchronize should have nothing to wait for, so A should also overlap and match B. The plan does not say whether a natural-run A/B difference, or A failing to overlap, would invalidate the stress interpretation.",
+      "requested_change": "State the natural-companion criteria explicitly: A/B parity in overlap counts and read-wait classification, with any A-only join cost near zero. State how a deviation affects the stress verdict."
+    },
+    {
+      "id": "DS-PLAN-10",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-datasource/preflight-01-summary.json",
+      "line": 29,
+      "evidence": "The committed preflight summary records the splits, correctness, io_paths, slot_ms 40 and background 150. It omits the per-event cost (67200256), fixed charge (57344), capacity and allowance, and the read-wait durations that justify the frozen config (plan-response-01.md:14-26). The reference path points to node-local /tmp.",
+      "requested_change": "In the full 120-event runs, commit or persist the per-arm JSON, including setup, plans/costs and calls with read-wait durations. The final summary must report the measured [10c, 11c) window, setup capacity parity and read-wait range, not only the split sizes."
+    },
+    {
+      "id": "DS-PLAN-11",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_datasource/README.md",
+      "line": 75,
+      "evidence": "The README launch example uses ISSUE308_OUTPUT=.../nsight-datasource/profile-user-01. plan-response-01.md:41-43 commits to the run directories preflight-01, profile-stress-01 and profile-natural-01. Also, probe.py:293 asserts only sizes==[10,10]; the explicit allowance-window and A/B capacity-parity checks promised in the response are not visible in probe.py.",
+      "requested_change": "Align the README example with the named run directories, or note that it is a template. In the implementation, make sure the explicit 10c<=allowance<11c and cross-arm setup/capacity/config-hash parity checks fail closed. These will be checked in the final implementation review."
+    }
+  ]
+}
