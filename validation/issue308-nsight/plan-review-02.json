@@ -1,0 +1,42 @@
+{
+  "reviewed_commit": "610aab1bcc10fb7d8eb0ba8722c02afde41f6a14",
+  "verdict": "pass",
+  "summary": "The revised plan resolves both blocking findings (NSIGHT-PLAN-01 and -02) and the three non-blocking ones (NSIGHT-PLAN-03, -04, -05).\n\n- **NSIGHT-PLAN-01 (output copy):** outputs are now copied only inside the record yielded by `pool.flush()`. The code confirms this is safe: `flush()` calls `record.stream.synchronize()` before `yield`, and frees storage only in the `finally` after the consumer resumes (`gpu_stream.py:451-467`). The kernel now writes `raw[300]+1` after its delay, so the exact-output check would catch a missing dependency.\n- **NSIGHT-PLAN-02 (timeline criteria):** per-pair A and B timeline predicates are now fixed in advance. Overlap is a separate claim that needs a positive intersection of the two kernel intervals. Kernels are matched to streams via CUDA API correlation. Blocking or allocation calls inside the critical submission interval make a pair inconclusive.\n- **Narrowing of NSIGHT-PLAN-02:** the plan limits the contamination check to the interval from slot-0 submit to slot-1 return, instead of the whole capture. This is accepted on the evidence. Any synchronize or allocation after slot 1 has been enqueued cannot change whether `submit()` blocked the host or when an already-enqueued kernel on a non-blocking stream starts. The later waits (retirement, diagnostic copy, background drain) are required by the experiment and are labeled. Each pair also starts from an idle device, which covers the cross-pair contamination raised in NSIGHT-PLAN-03.\n- **NSIGHT-PLAN-04:** the background runs under explicit `Stream.null`, the legacy-default environment is pinned and recorded, both kernels are warmed, and kernel durations come from Nsight rather than the clockRate estimate.\n- **NSIGHT-PLAN-05:** isolation uses the same `psana.__path__` shim as stage one (`validation/issue308-stage1/run_tests.py:9-14`). It adds a full Git source export, hashes of every imported Python file and native extension (both arms must match except `gpu_stream`), and an AST check of the barrier in `submit`.\n\nTwo small, non-blocking clarifications remain. No implementation, driver or GPU profile exists at this commit, which is expected for this preparation step. Device behaviour, absence of waits and overlap are all still unverified.",
+  "checks": [
+    "Read the revised validation/issue308-nsight/scope.md (70 lines), plan-review-01.json and plan-response-01.md at the reviewed checkout.",
+    "NSIGHT-PLAN-01 resolved. scope.md:37-40 restricts the copy to flush()'s yielded record. gpu_stream.py:438-468 confirms that flush synchronizes record.stream before yield, releases storage only in the finally after the generator resumes, and walks slots FIFO from _write_idx.",
+    "NSIGHT-PLAN-02 resolved with an accepted narrowing. scope.md:53-69 defines per-pair predicates for A (legacy cudaStreamSynchronize inside the slot-1 submit range; slot-1 kernel starts after the background ends) and B (no host sync in either submit; slot-1 kernel on a distinct stream starts before the background ends). It requires background_pending_before_slot1, exact results, and a separate interval intersection to claim overlap. Matching uses API correlation, and any contamination in the critical interval makes the pair inconclusive.",
+    "Assessed the narrowing of NSIGHT-PLAN-02 from the whole capture to the critical interval. Slot streams are non_blocking (gpu_stream.py:88). Once slot 1 is enqueued, later host-side syncs or allocations cannot change the measured submit host wait or the slot-1 kernel start. Accepted.",
+    "NSIGHT-PLAN-03 resolved. scope.md:39-41 says each pair retires both records and drains its background before the next pair, and scratch is retained for the whole experiment.",
+    "NSIGHT-PLAN-04 resolved. scope.md:41-45 requires explicit Stream.null, a pinned legacy-default environment, recorded handles and environment, clockRate used only to estimate durations, and both kernels and both slots warmed. Cyclic GC is disabled during capture.",
+    "NSIGHT-PLAN-05 resolved. scope.md:46-51 specifies the shim, Git export, hashes of every imported .py file and extension, an arm-equality check except gpu_stream, and an AST barrier check. The precedent at validation/issue308-stage1/run_tests.py:9-14 places source ahead of native on __path__, so full-file hashing catches any fallthrough to installed .py files.",
+    "Confirmed via change.diff headers that the A/B delta in importable psana code is gpu_stream.py, plus scripts/bulk_phase_timing.py and test files that the probe should not import.",
+    "Lifecycle: the scope requires warmup before capture, FIFO retirement, a per-pair drain, retained background storage and validation while the record is owned. These are consistent with EventPool semantics (begin/finish_retire_next at gpu_stream.py:171-222, flush at 438-468)."
+  ],
+  "limitations": [
+    "Plan-only review. No driver, batch wrapper, provenance JSON or Nsight report exists at this commit. Nothing was executed, and no GPU results exist.",
+    "No commands were run, so Git history between 0db670846 and 0df637d1c could not be checked directly. The A/B delta relies on the committed stage-three change.diff.",
+    "The Perlmutter environment and installed native extensions were not inspected.",
+    "dispatch_task, BatchInputContext and the CuPy memory-pool paths were not fully traced for hidden synchronous operations. The plan's runtime checks are the mitigation."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-PLAN-06",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 63,
+      "evidence": "The contamination list names cudaMalloc/cudaFree/cudaHostAlloc/cuModuleLoad/JIT and 'other blocking work'. It does not explicitly name legacy-null-stream implicit serialization: synchronous cudaMemcpy/cudaMemset, or async copies from pageable memory. In B, such an operation inside submit would wait for the pending null-stream background without showing up as a stream/event/device synchronize API. The B kernel-start criterion would still flag it, but the wait would be misattributed.",
+      "requested_change": "In the driver or README criteria, list synchronous memcpy/memset and pageable-memory transfers, and any API call on the legacy stream handle, as critical-interval contamination. Report them with their correlation IDs."
+    },
+    {
+      "id": "NSIGHT-PLAN-07",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 49,
+      "evidence": "Both arms must match on every imported psana file except psana.gpu.gpu_stream. But the 'existing tiny synthetic fixture' is in psana/psana/tests/gpu/integration/test_gpu_producer_device.py, which differs between A and B (change.diff line 170). If the probe imports the fixture from the per-arm tree, the equality check fails, safely but unhelpfully.",
+      "requested_change": "Have the harness own the fixture code (copied once or shared, and hashed), rather than importing it from either arm's tests package. Or explicitly whitelist and record that module's hash difference."
+    }
+  ]
+}

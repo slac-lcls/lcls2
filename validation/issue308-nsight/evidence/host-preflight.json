@@ -1,0 +1,66 @@
+{
+  "A": {
+    "revision": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "null_barrier": true,
+    "harness_sha256": "f3cc907ed2e969228f07594b26fd71f0d0f2083473af0a71dc4852892bd1c6e7",
+    "environment": {
+      "CUPY_CUDA_PER_THREAD_DEFAULT_STREAM": "0",
+      "CUDA_VISIBLE_DEVICES": null,
+      "CUDA_LAUNCH_BLOCKING": "0",
+      "CUDA_MODULE_LOADING": null
+    },
+    "native": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages",
+    "imports_only": true,
+    "verified_module_count": 56,
+    "selected_imports": {
+      "psana.dgram": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "d38d8d82edaf8a5581682e0d652d8ba48806567905566ea864e8127f9cd86345"
+      },
+      "psana.dgramedit": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "dfc0dd5260c10ef43b1f070020b9e124f1aeefd764150b55979ee2d475a6d377"
+      },
+      "psana.gpu.gpu_stream": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight/host-preflight-final/A/psana/psana/gpu/gpu_stream.py",
+        "sha256": "08374732e38af8bd78ed337d2b3a3f0a33acea0bfcc3c7fa27ecc8ac1e621c0d"
+      },
+      "test_batched_gather": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight/host-preflight-final/A/psana/psana/tests/gpu/integration/test_batched_gather.py",
+        "sha256": "949f9f8ab9c354a055be71013684aeccf585d5c6ad7e0cf01decddfbad11c42b"
+      }
+    }
+  },
+  "B": {
+    "revision": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+    "null_barrier": false,
+    "harness_sha256": "f3cc907ed2e969228f07594b26fd71f0d0f2083473af0a71dc4852892bd1c6e7",
+    "environment": {
+      "CUPY_CUDA_PER_THREAD_DEFAULT_STREAM": "0",
+      "CUDA_VISIBLE_DEVICES": null,
+      "CUDA_LAUNCH_BLOCKING": "0",
+      "CUDA_MODULE_LOADING": null
+    },
+    "native": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages",
+    "imports_only": true,
+    "verified_module_count": 56,
+    "selected_imports": {
+      "psana.dgram": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "d38d8d82edaf8a5581682e0d652d8ba48806567905566ea864e8127f9cd86345"
+      },
+      "psana.dgramedit": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "dfc0dd5260c10ef43b1f070020b9e124f1aeefd764150b55979ee2d475a6d377"
+      },
+      "psana.gpu.gpu_stream": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight/host-preflight-final/B/psana/psana/gpu/gpu_stream.py",
+        "sha256": "01e625dc6d694849c9a4f3e4e5a9053bdfe7f5fd442603e7841eb3d0cc52e4ad"
+      },
+      "test_batched_gather": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight/host-preflight-final/B/psana/psana/tests/gpu/integration/test_batched_gather.py",
+        "sha256": "949f9f8ab9c354a055be71013684aeccf585d5c6ad7e0cf01decddfbad11c42b"
+      }
+    }
+  }
+}

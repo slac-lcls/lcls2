@@ -1,0 +1,9 @@
+{
+  "scope": "prepare Nsight default-stream A/B",
+  "phase": "implementation-review-pending",
+  "plan_review_sha": "610aab1bcc10fb7d8eb0ba8722c02afde41f6a14",
+  "plan_verdict": "pass",
+  "round_limit": 3,
+  "device_profile": "not run",
+  "unresolved_blocking": []
+}

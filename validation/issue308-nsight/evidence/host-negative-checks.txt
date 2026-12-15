@@ -1,0 +1,4 @@
+PASS: modified source rejected by imported-source hash verification
+PASS: incorrect expected barrier rejected by loaded-submit AST check
+PASS: existing output directory rejected
+PASS: invalid pair counts/durations rejected before creating artifacts
