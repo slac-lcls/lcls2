@@ -1,0 +1,108 @@
+Python: /global/u2/m/monarin/.conda-envs/psana-build/bin/python 3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) 
+[GCC 13.3.0]
+Manager: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_events.py
+Pool: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_stream.py
+Native fallback: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages
+..FF                                                                     [100%]
+=================================== FAILURES ===================================
+__ test_real_controller_fills_reads_before_wait_and_refills_in_order[2-False] __
+
+io = namespace(files={'/fast': b'\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17... handles=[<test_gpu_bulk_read.io.<locals>.File object at 0x7f9eff8e4b80>], fail_submit=None, fail_get=None, short=None)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9effd59c70>
+mixed_packet = <function _mixed_packet at 0x7f9f00366ee0>, grouped = False
+depth = 2
+
+    @pytest.mark.parametrize('grouped', [False, True])
+    @pytest.mark.parametrize('depth', [1, 2])
+    def test_real_controller_fills_reads_before_wait_and_refills_in_order(
+            io, monkeypatch, mixed_packet, grouped, depth):
+        m, packet = case(io, monkeypatch, mixed_packet, grouped=grouped, depth=depth)
+        issue, wait = m._issue_gpu_read, m._wait_gpu_read
+        issued, waited, owners = [], [], []
+        def record_issue(subbatch, slot):
+            owner = issue(subbatch, slot)
+            issued.append(subbatch._start)
+            owners.append(owner)
+            assert len(m._gpu_submissions) + m.event_pool.active_count <= depth
+            return owner
+        def record_wait(owner):
+            if not waited:
+                assert len(issued) == depth
+                assert all(not f.gets for f in io.futures)
+                assert len({x.slot.slot_id for x in owners}) == depth
+            waited.append(owner.subbatch._start)
+            return wait(owner)
+        monkeypatch.setattr(m, '_issue_gpu_read', record_issue)
+        monkeypatch.setattr(m, '_wait_gpu_read', record_wait)
+        try:
+>           output = list(m._process_batch({}, {0: (packet, [])}, {}))
+
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:54: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+psana/psana/gpu/gpu_events.py:1669: in _process_batch
+    gpu_read = self._wait_gpu_read(pending_0)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+owner = _GpuSubmission(subbatch=None, slot=_SlotReservation(slot_id=0), batch_id=1, scope=StepScope(run=None, index=0, begin_ts=0), group_inputs=None, group_schedule=None, hold=None, pending=None, read=None, ready=False, failed=False)
+
+    def record_wait(owner):
+        if not waited:
+>           assert len(issued) == depth
+E           assert 1 == 2
+E            +  where 1 = len([0])
+
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:46: AssertionError
+__ test_real_controller_fills_reads_before_wait_and_refills_in_order[2-True] ___
+
+io = namespace(files={'/fast': b'\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17... handles=[<test_gpu_bulk_read.io.<locals>.File object at 0x7f9effd34d60>], fail_submit=None, fail_get=None, short=None)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9effd325b0>
+mixed_packet = <function _mixed_packet at 0x7f9f00366ee0>, grouped = True
+depth = 2
+
+    @pytest.mark.parametrize('grouped', [False, True])
+    @pytest.mark.parametrize('depth', [1, 2])
+    def test_real_controller_fills_reads_before_wait_and_refills_in_order(
+            io, monkeypatch, mixed_packet, grouped, depth):
+        m, packet = case(io, monkeypatch, mixed_packet, grouped=grouped, depth=depth)
+        issue, wait = m._issue_gpu_read, m._wait_gpu_read
+        issued, waited, owners = [], [], []
+        def record_issue(subbatch, slot):
+            owner = issue(subbatch, slot)
+            issued.append(subbatch._start)
+            owners.append(owner)
+            assert len(m._gpu_submissions) + m.event_pool.active_count <= depth
+            return owner
+        def record_wait(owner):
+            if not waited:
+                assert len(issued) == depth
+                assert all(not f.gets for f in io.futures)
+                assert len({x.slot.slot_id for x in owners}) == depth
+            waited.append(owner.subbatch._start)
+            return wait(owner)
+        monkeypatch.setattr(m, '_issue_gpu_read', record_issue)
+        monkeypatch.setattr(m, '_wait_gpu_read', record_wait)
+        try:
+>           output = list(m._process_batch({}, {0: (packet, [])}, {}))
+
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:54: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+psana/psana/gpu/gpu_events.py:1669: in _process_batch
+    gpu_read = self._wait_gpu_read(pending_0)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+owner = _GpuSubmission(subbatch=None, slot=_SlotReservation(slot_id=0), batch_id=1, scope=StepScope(run=None, index=0, begin_ts=0), group_inputs=None, group_schedule=None, hold=None, pending=None, read=None, ready=False, failed=False)
+
+    def record_wait(owner):
+        if not waited:
+>           assert len(issued) == depth
+E           assert 1 == 2
+E            +  where 1 = len([0])
+
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:46: AssertionError
+=========================== short test summary info ============================
+FAILED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-False]
+FAILED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-True]
+2 failed, 2 passed in 0.27s
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error

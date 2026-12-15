@@ -1,12 +1,18 @@
 {
-  "phase": "implementation_validation",
+  "phase": "implementation_review",
   "base": "4d7d18b91",
   "branch": "fix/gpu-concurrent-read-admission-308",
   "plan_review": "pass",
-  "implementation_round": 0,
+  "implementation_round": 1,
   "round_limit": 3,
   "checks": [
-    "installed unit: 1487 passed, 1 deselected"
+    "source unit: 1487 passed, 1 deselected",
+    "installed unit: 1487 passed, 1 deselected",
+    "serial regressions: 67 passed",
+    "A100 job 63198496: 33 passed",
+    "source/install/Git identity: pass",
+    "git diff --check: pass"
   ],
-  "unresolved": []
+  "unresolved": [],
+  "code_commit": "8d1fee96efe01159d0347560fa51980b06be25a8"
 }

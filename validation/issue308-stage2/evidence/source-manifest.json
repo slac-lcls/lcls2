@@ -1,0 +1,26 @@
+{
+  "code_commit": "8d1fee96efe01159d0347560fa51980b06be25a8",
+  "files": [
+    {
+      "source": "psana/psana/gpu/gpu_events.py",
+      "installed": "install_psana/lib/python3.9/site-packages/psana/gpu/gpu_events.py",
+      "sha256": "64d607e0b09bc2e4c9deaf71965b543f48177eb86af7d7f865acd986208a9d8f"
+    },
+    {
+      "source": "psana/psana/gpu/gpu_stream.py",
+      "installed": "install_psana/lib/python3.9/site-packages/psana/gpu/gpu_stream.py",
+      "sha256": "08374732e38af8bd78ed337d2b3a3f0a33acea0bfcc3c7fa27ecc8ac1e621c0d"
+    },
+    {
+      "source": "psana/psana/gpu/gpu_input_group.py",
+      "installed": "install_psana/lib/python3.9/site-packages/psana/gpu/gpu_input_group.py",
+      "sha256": "bd14980b62429dd05262e1cffd72e71a60b374dbd9bc69bd2f0c66d69e2485cc"
+    },
+    {
+      "source": "psana/psana/gpu/gpudgram/batch.py",
+      "installed": "install_psana/lib/python3.9/site-packages/psana/gpu/gpudgram/batch.py",
+      "sha256": "efe1d1f98d27737133e962d5046877ee1a7a6bb7c6dfec1a560c03c4d1b91539"
+    }
+  ],
+  "device_job": 63198496
+}
