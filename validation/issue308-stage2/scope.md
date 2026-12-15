@@ -60,3 +60,33 @@ Claude reviews this plan in a detached worktree before production edits, then
 reviews committed implementation and independently generated test evidence.
 Default limit: three implementation rounds; each reviewer timeout 15 minutes.
 Use the already-authorized Claude connection and restricted read-only helper.
+
+## Plan-review resolutions
+
+I308-S2-PLAN-01: Bind parser storage explicitly. Add identity-checked parser-slot
+reservations, distinct from parser window owners. Every submission that will parse
+claims a free parser buffer before its hold/read issuance; store the token on its
+_GpuSubmission. Both allocation_requirements and parse_window/parse_groups use that
+same index, including grouped input_bases. No parser slot is pre-I/O backpressure.
+Legacy parser callers skip reserved slots. Parsing consumes the token, transferring
+ownership into its window/shared arena (or existing failure quarantine). Clean
+pre-parse failures cancel it; unknown CUDA completion keeps the parser's existing
+quarantine. Trim must not drop reserved parser storage, and close rejects live
+reservations; manager drains/cancels before parser close. Group records with no
+new groups need no parser claim. Test unequal cached/empty buffers for both paths,
+parser-capacity pressure before reads, cancellation and quarantine ownership.
+
+I308-S2-PLAN-02: Fill only empty unreserved execution slots. Ordered head retirement
+or a flush frees slots; fill never retires an execution or yields results. In a
+full steady-state ring, the retained policy still normally gives one pending read
+plus depth-1 executions. Additional multi-read concurrency occurs when multiple
+slots are free (startup/after flush). Refill tests mean admission after ordered
+retirement/flush. No steady-state speedup is claimed; later dependency/progress
+work can improve it without changing the user's ordered-delivery requirement.
+
+I308-S2-PLAN-03: Reject _process_batch entry with outstanding records before any
+packet mutation, and assert no record survives normal packet completion. Failure
+of any issued record terminates packet processing: never submit later records or
+resume admission; cleanup alone drains them. FIFO pool validation enforces queue
+order. Test attempted packet reentry after an interrupted packet and head wait/
+submit failure with later owners still pending.
