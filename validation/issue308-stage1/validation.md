@@ -23,10 +23,12 @@ not installed; the test-only source path addition resolves that without replacin
 installed production modules. Successful sandbox host runs emitted MUNGE warnings;
 all reported pass counts came from exit-zero test runs.
 
-GPU job 63197118: one A100 80 GB, 8 CPUs, lcls_g premium, 10-minute limit. CuPy
+GPU job 63197118 requested one GPU and 8 CPUs, lcls_g premium, 10-minute limit.
+Slurm allocated a full node (4 A100 GPUs, 128 CPUs); the single-process test run
+used device 0, an A100 80 GB. Accounting reports COMPLETED, exit 0:0, 3m25s. CuPy
 13.6.0, CUDA runtime 12.9. Tests cover per-dgram admission, grouped schedules and
-ownership, task lifecycle, steps and stateful workers. Device results will be
-recorded after the job completes.
+ownership, task lifecycle, steps and stateful workers. All 31 focused device tests passed in 103.29 seconds. The reader used
+KvikIO CPU fallback; this is correctness evidence, not a GDS or overlap claim.
 
 This stage does not claim physical overlap or a speedup. The manager retains
 one-at-a-time admission, submission and ordered retirement. No multi-rank end-to-end

@@ -1,0 +1,14 @@
+{
+  "psana/psana/gpu/gpu_events.py": {
+    "sha256": "ad284c3925dd26d981cd624bb6991c0a2ce9ae6f8760b00298b5fbfec3fd2997",
+    "installed_identical": true
+  },
+  "psana/psana/gpu/gpu_stream.py": {
+    "sha256": "eb6899e5de30d3934ea14e08ef336ff352677f44a6d246e3904c1616aa727bfb",
+    "installed_identical": true
+  },
+  "psana/psana/gpu/gpu_input_group.py": {
+    "sha256": "f2b9df4a16b6ccb0b62587c33d8d6a7cfc6df5da67d815f8eba964fa55f3adb0",
+    "installed_identical": true
+  }
+}

@@ -1,0 +1,4 @@
+JobID|State|ExitCode|Elapsed|AllocTRES
+63197118|COMPLETED|0:0|00:03:25|billing=128,cpu=128,energy=72485,gres/gpu:a100=4,gres/gpu=4,mem=229802M,node=1
+63197118.batch|COMPLETED|0:0|00:03:25|cpu=128,gres/gpu:a100=4,gres/gpu=4,mem=229802M,node=1
+63197118.extern|COMPLETED|0:0|00:03:25|billing=128,cpu=128,gres/gpu:a100=4,gres/gpu=4,mem=229802M,node=1

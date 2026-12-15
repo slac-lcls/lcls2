@@ -1,0 +1,26 @@
+Tue Dec 15 00:48:30 UTC 2026
+nid008244
+
+The following have been reloaded with a version change:
+  1) cudatoolkit/13.2 => cudatoolkit/12.9
+
+CuPy 13.6.0 runtime 12090
+GPU b'NVIDIA A100-SXM4-80GB'
+Python: /global/u2/m/monarin/.conda-envs/psana-build/bin/python 3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) 
+[GCC 13.3.0]
+Manager: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_events.py
+Pool: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_stream.py
+Native fallback: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages
+...............................                                          [100%]
+=============================== warnings summary ===============================
+gpu/integration/test_gpu_admission_device.py::test_read_parse_and_detector_growth_fit_exact_admission
+  /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/tests/gpu/integration/test_gpu_admission_device.py:58: UserWarning: KvikioGpuReader: kvikio is using the CPU-fallback path (NVMe → CPU DRAM → GPU VRAM).  True GDS (NVMe → GPU VRAM direct) is not available — possible causes: Lustre/GPFS filesystem, cuFile driver not loaded, or KVIKIO_COMPAT_MODE=1.  Performance will be limited by both NVMe read speed AND PCIe CPU→GPU transfer bandwidth.
+    reader = KvikioGpuReader(n_slots=1, budget=budget, bulk_read=False)
+
+gpu/integration/test_gpu_group_schedule_device.py: 4 warnings
+gpu/integration/test_gpu_group_ownership_device.py: 14 warnings
+  /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/tests/gpu/integration/gpu_group_fixture.py:77: UserWarning: KvikioGpuReader: kvikio is using the CPU-fallback path (NVMe → CPU DRAM → GPU VRAM).  True GDS (NVMe → GPU VRAM direct) is not available — possible causes: Lustre/GPFS filesystem, cuFile driver not loaded, or KVIKIO_COMPAT_MODE=1.  Performance will be limited by both NVMe read speed AND PCIe CPU→GPU transfer bandwidth.
+    m.gpu_reader = KvikioGpuReader(n_slots=2020, budget=budget)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+31 passed, 19 warnings in 103.29s (0:01:43)
