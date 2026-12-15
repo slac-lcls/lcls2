@@ -1,0 +1,27 @@
+{
+  "phase": "complete",
+  "plan_verdict": "pass",
+  "implementation_review_sha": "921df845c43468a1f01947fa5d755ef6086b3565",
+  "implementation_round": 1,
+  "round_limit": 3,
+  "preflight_job": 63261737,
+  "stress_job": 63262310,
+  "natural_job": 63262312,
+  "gpu_budget_gib": 1.46,
+  "batch_size": 20,
+  "subbatch_sizes": [
+    10,
+    10
+  ],
+  "n_gpu_streams": 2,
+  "max_events": 120,
+  "checks": "All four runtime cases, timeline acceptance, provenance negative checks, and independent plan/implementation reviews passed.",
+  "unresolved_blocking": [],
+  "implementation_verdict": "pass",
+  "deferred_findings": [
+    "DS-IMPL-02",
+    "DS-IMPL-03"
+  ],
+  "artifacts": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-datasource",
+  "review_record": "validation/issue308-datasource/implementation-review-01.json"
+}

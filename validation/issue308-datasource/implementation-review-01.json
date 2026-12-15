@@ -1,0 +1,59 @@
+{
+  "reviewed_commit": "921df845c43468a1f01947fa5d755ef6086b3565",
+  "verdict": "pass",
+  "summary": "The real-MFX DataSource A/B benchmark at 921df845c is correctly prepared and validated for the agreed scope. I found no blocking defects.\n\n**Harness design**\n- probe.py wraps the production methods with functools.wraps pass-through wrappers. They only add NVTX ranges and records and restore the originals in `finally`. The single deliberate perturbation is the null-stream background launch before slot-1 `_submit_gpu`, after `owner.ready`. It is identical in both arms.\n- The harness rebuilds per-event cost as detector_bytes + read + parser per stream. That matches `plan_admission`'s cost function (gpu_admission.py:43-46). The per-slot target equals capacity//depth (gpu_events.py:695-702).\n- `budget_windows` (analyze.py:9-20) fails closed on 10c <= allowance < 11c. compare.py adds cross-arm parity checks on settings, values, io_paths, setup and kvikio, plus the config, reference and support hashes.\n- support.py loads the synthetic-harness helpers by absolute file path. Provenance checks run on normal installed imports before the wrappers are installed, and again after the run.\n\n**Runtime evidence**\n- Both jobs completed 0:0.\n- All four cases have:\n  - six [10,10] splits;\n  - identical setup (fixed 57344, capacity 1410839413);\n  - per-event cost 67200256;\n  - pinned peak 8192 with 8 steady reuses;\n  - no fallbacks, pressure breaks or trims;\n  - CPU-fallback I/O;\n  - matching script and config hashes.\n- Timelines with correlation-matched `hold_sum` kernels show:\n  - **Stress A:** 0/4 overlaps, with a ~500.4 ms `cudaStreamSynchronize` inside each slot-1 `pool/submit`.\n  - **Stress B:** 4/4 overlaps of 203-211 ms, no synchronize in steady submits, and the background still pending after every slot-1 submit.\n  - **Natural:** 4/4 overlaps in both arms; A's joins are about 4 \u00b5s.\n- The KvikIO `cuStreamSynchronize` waits in stress B and the final `cudaFreeHost` are disclosed.\n\n**Remaining findings (all non-blocking)**\n- One medium documentation gap. Stress A's 0/4 comes from a cascade, not only from the join within each pair. The prior join delays slot-1 retirement by about 200 ms (`retire_begin`), so slot-1 submits start about 257 ms after slot 0, versus about 39 ms in B. The validation notes do not explain this.\n- Two low robustness items in the harness.\n\nPrior plan findings DS-PLAN-09, DS-PLAN-10 and DS-PLAN-11 are resolved.",
+  "checks": [
+    "Read the runtime summaries first: validation.md, acceptance.json, profile-accounting.txt (both jobs plus their steps COMPLETED 0:0), stress-summary.json, natural-summary.json and negative-checks.json (3 PASS entries).",
+    "Read probe.py in full. The wrappers (setup, split, issue/wait, submit, EventPool/PublicationD2H/HostResult, _destination, _trim_gpu_caches) call the original with unchanged arguments and return its result. Pressure errors are re-raised. Originals are restored in `finally` (probe.py:229-231, 288-289). The background launch happens only for slot 1 after `assert owner.ready` (probe.py:173-176).",
+    "Fail-closed postconditions are present: exact timestamp/sum list equality against the CPU reference (probe.py:290); managers closed with no held budget; every plan [10,10]; 12 submissions; zero fallbacks, trims and breaks; no new block or fallback for seq>=4; at least one reuse; no read-buffer growth (probe.py:291-302).",
+    "The admission cost model matches production. plan_admission computes cost = detector_bytes + sum(n + parser_per_dgram) (gpu_admission.py:43-46). The harness uses read + prepared + len(streams)*parser (probe.py:137-140). Allowance is capacity//depth with depth=2, which equals _subbatch_budget_bytes (gpu_events.py:695-702).",
+    "Arithmetic: 10*67200256 = 672002560 <= 705419706 < 739202816 = 11*67200256. Each subbatch reads 10*33557176 = 335571760, matching acceptance.json.",
+    "compare.py runs the CPU reference from the B install, outside nsys. It sources each arm in a clean bash with PYTHONPATH='' and PYTHONNOUSERSITE=1. It asserts parity of settings, values, io_paths, setup and kvikio, and calls budget_windows for every plan. support.verify_cases reuses the synthetic parity checks and adds config_sha256/reference_sha256 equality.",
+    "support.py loads issue308_nsight/probe.py and compare.py via spec_from_file_location under the module names issue308_shared_*. The legacy probe has no module-level psana import, so normal installed psana imports stay unaffected.",
+    "Capture settings: --trace=cuda,nvtx,osrt, --capture-range=cudaProfilerApi, with profiler start after DataSource construction and deviceSynchronize. The full event loop is captured. CUPY_CUDA_PER_THREAD_DEFAULT_STREAM=0 and CUDA_LAUNCH_BLOCKING=0.",
+    "analyze.py restricts itself to completed NVTX ranges, requires steady seq 4..11, and matches each hold_sum kernel to exactly one runtime launch inside pool/submit by correlationId. It pairs slot0/slot1 per batch and attributes long calls to same-thread NVTX ranges.",
+    "stress-A-timeline: the 4 slot-1 pool/submit synchronizations last 500.37-500.41 ms; the slot-0 synchronizations last about 4 \u00b5s. Kernel streams are 13 and 14, flag 2 (non-blocking). 0/4 overlaps.",
+    "stress-B-timeline: steady submissions contain no synchronizations, and there are 4/4 overlaps (211.3, 210.7, 203.3, 211.3 ms). The KvikIO posix_device_read cuStreamSynchronize lasts 275.5-283.2 ms, and the final cudaFreeHost 238.2 ms. Both are disclosed in validation.md:47-53.",
+    "stress-B-observations: background_pending_before and background_pending_after are both true for every slot-1 submit. In A, before is true and after is false, consistent with the join.",
+    "Natural timelines: both arms 4/4 overlaps (A 185-192 ms, B 201-209 ms). host_sync counts are 8 for A and 0 for B. Long calls are only retire_begin, the final drain and the first cuMemHostAlloc. No background-related KvikIO stall appears.",
+    "DS-PLAN-09 resolved: natural parity criteria are stated in validation.md:40-44 and README:158-162.",
+    "DS-PLAN-10 resolved: per-arm observations (setup, plans, costs, submissions) and timelines are committed, and acceptance.json reports windows, setup parity and read-wait ranges.",
+    "DS-PLAN-11 resolved: README:151 marks profile-user-01 as a template, and an explicit fail-closed budget window plus cross-arm setup/config checks exist in analyze.py and compare.py."
+  ],
+  "limitations": [
+    "The file tools are restricted to the worktree. Glob of the sibling raw report directories nsight-datasource/profile-stress-01 and profile-natural-01 was denied ('outside ... working directory'). I could not inspect the .nsys-rep and SQLite files, raw logs, the CPU reference or commands.json, or confirm their sizes and SHA-256 values. I relied on the committed compact observations and timelines.",
+    "Without git or hashing, I could not verify that the scripts/issue308_nsight synthetic files and the production psana/gpu sources are unchanged since 278b2349e. I also could not check that probe.py's SHA-256 equals the recorded 8fd050b1..., or that config.json's equals f483ea68....",
+    "I did not run any tests. The compile, bash -n and diff checks, the negative checks and the offline budget-window and analyzer runs are taken from the committed validation evidence (negative-checks.json, validation.md).",
+    "The committed stress-summary.json and natural-summary.json were produced by the 87f4afd2c compare.py, so they lack the budget_windows key that the current compare.py emits. The post-run windows appear only in acceptance.json, as disclosed.",
+    "KvikIO compat-mode stream semantics are external to the repository. Attributing the KvikIO waits to the legacy background rests on trace timing."
+  ],
+  "findings": [
+    {
+      "id": "DS-IMPL-01",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-datasource/validation.md",
+      "line": 35,
+      "evidence": "In stress-A-timeline, each slot-0 submit is followed by a pool/retire_begin cudaStreamSynchronize of about 200 ms (for example 7876.46-8077.65 ms, and 8694.72-8894.92 ms). It waits for the previous slot-1 kernel, which the previous 500 ms join had pushed back. As a result, slot-1 submits start about 257 ms after slot 0 (seq4 at 7874.9, seq5 at 8133.2) versus about 39 ms in B (1460.7 to 1499.8). Slot 0's kernel ends at 8136.29, so a slot-1 kernel launched about 10 ms after 8133.2 could not have overlapped even without the join in that pair. The 0/4 result is a cascaded steady-state effect of the barrier. Likewise, B's batch period is partly set by the 275-283 ms KvikIO waits on the same background. validation.md:35 and README:157-158 report only the join and the overlap count. The A-side retire waits are classified only generically ('ordered retirement waits remain').",
+      "requested_change": "Add a short wait-classification note for stress A. Cover the ~200 ms retire_begin waits on the previous delayed slot 1, the resulting ~257 ms slot0-to-slot1 submit gap, and the fact that the 0/4 result is a cascade of prior joins rather than only the join within each pair. Also state that the stress arms differ in steady batch period (A ~818 ms, B ~576 ms) for different reasons (A: submit joins; B: KvikIO read waits), so neither is a throughput comparison."
+    },
+    {
+      "id": "DS-IMPL-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_datasource/probe.py",
+      "line": 298,
+      "evidence": "The _destination wrapper records seq=None when no _submit_gpu is active (probe.py:212). The postconditions at probe.py:298-299 evaluate d['seq']>=4, which raises TypeError for None in Python 3. These runs passed, so every destination happened inside a submit. Any future out-of-submit publication would crash with a misleading TypeError rather than a clear assertion.",
+      "requested_change": "Filter with `d['seq'] is not None and d['seq'] >= 4`. Separately, assert or record any destinations made outside a submit."
+    },
+    {
+      "id": "DS-IMPL-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_datasource/analyze.py",
+      "line": 14,
+      "evidence": "budget_windows checks against plan['per_slot_target'], which is manager._subbatch_budget_bytes (probe.py:145). The production split uses plan_admission's allowance = capacity // depth, where depth can shrink below n_gpu_streams if largest*depth > capacity (gpu_admission.py:57-60). Here largest*2 is far below capacity, so the two values are equal and the check is valid for these runs. It is an indirect proxy, though.",
+      "requested_change": "Optionally record manager._last_admission_plan.allowance and depth in each plan row, and assert them in budget_windows, to check the exact value production used."
+    }
+  ]
+}

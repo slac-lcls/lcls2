@@ -37,6 +37,15 @@ attributed to the innermost same-thread NVTX range when captured.
 - Natural A:8near-zero joins(3.5-4.1microseconds);4/4overlaps185.15-192.33ms.
 - Natural B:0joins;4/4overlaps201.62-209.46ms.
 
+Stress A also has roughly 200 ms `retire_begin` waits for the previous
+slot-1 kernel, whose launch was delayed by the previous submit join. This
+increases the slot-0-to-slot-1 submit gap to roughly 257 ms, versus 39 ms
+in B. Thus A's 0/4 overlap result includes a cascade of earlier joins,
+rather than only the join within each pair. Steady batch periods differ
+(A roughly 818 ms; B roughly 576 ms): A is delayed by submit joins and
+their retirement effects, while B still encounters KvikIO read waits
+on the injected background. Neither arm is a throughput measurement.
+
 Natural A/B parity means overlap counts and wait classes match; durations are
 not asserted equal because file/cache/runtime timing varies. Large natural A/B
 join or overlap asymmetry would make stress attribution inconclusive pending
