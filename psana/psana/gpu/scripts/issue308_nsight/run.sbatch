@@ -20,7 +20,7 @@ export LD_LIBRARY_PATH="/global/u2/m/monarin/.conda-envs/psana-build/lib${LD_LIB
 export MPICH_GPU_SUPPORT_ENABLED=0 PS_PARALLEL=none OMP_NUM_THREADS=1
 # Nsight needs shared mmap for IPC and report conversion. Compute-node /global
 # does not support these operations; stage locally, then copy ordinary files.
-report_output=$(realpath -m -- "$ISSUE308_OUTPUT")
+report_output=$(realpath -ms -- "$ISSUE308_OUTPUT")
 mkdir -p -- "$(dirname -- "$report_output")"
 mkdir -- "$report_output"  # Reject an existing destination, including symlinks.
 nsys_tmp=$(mktemp -d "/tmp/gpu308-nsys.${SLURM_JOB_ID:-local}.XXXXXX")

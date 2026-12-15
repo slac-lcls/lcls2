@@ -1,0 +1,27 @@
+{
+  "job": 63259487,
+  "output": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01",
+  "reports": {
+    "A": {
+      "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01/A.nsys-rep",
+      "size": 429977,
+      "sha256": "db536dec6ef9956af3bfe59e075c7462132aa7f5e242ac05a138b22880b4c34f",
+      "correctness_passed": true
+    },
+    "B": {
+      "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01/B.nsys-rep",
+      "size": 426703,
+      "sha256": "9912b290af9a9321b22bf35f6aadd1d124358cf0d88b68e312e834a9c14e7f83",
+      "correctness_passed": true
+    }
+  },
+  "logs_checked": [
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01/A.log",
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01/B.log",
+    "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01.slurm-63259487.out"
+  ],
+  "errors_found": [],
+  "profiled": true,
+  "nsys_version": "NVIDIA Nsight Systems version 2025.3.1.90-253135822126v0",
+  "timeline_verdict": "uninspected; see README criteria"
+}

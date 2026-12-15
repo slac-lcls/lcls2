@@ -1,0 +1,58 @@
+{
+  "reviewed_commit": "ca5384035d648b7ad3f606d6b70aaa6c7d2ed8f1",
+  "verdict": "blocked",
+  "summary": "The launcher repair is correct and stays within scope. I found no blocking defects in the shell logic.\n\n- **Fresh output:** run.sbatch:23-25 creates the persistent destination with a plain mkdir, which rejects an existing directory.\n- **Staging location:** run.sbatch:26 creates the staging directory with mktemp under node-local /tmp before the EXIT trap is registered.\n- **Status preservation:** the trap captures $? on its first line (run.sbatch:28).\n- **Copy behaviour:** the whole local reports tree is copied even when compare.py fails. A copy failure exits 1 and keeps the local files (run.sbatch:31-33).\n- **Cleanup safety:** rm -rf runs only after the copy and only on paths that match the mktemp prefix (run.sbatch:36-37).\n- **Untouched code:** compare.py and probe.py are unchanged. compare.py still checks that .nsys-rep exists, which now happens on local storage where report conversion works.\n- **Rationale:** the diagnostic evidence supports the design. Shared mmap returns ENOSYS on /global (failing-syscall.txt:4), and writing reports directly to /global fails with errno 524 while nsys still exits 0 (diagnostic.log:19-27).\n- **README:** the staging description, the location of the Slurm log, the transient paths in commands.json and the forced-termination limitation are all documented accurately.\n\nThis cannot pass yet because the required acceptance evidence is missing. Job 63259487 was still running according to the supplied context. Its output and log under nsight-builds/ could not be read: the tools are confined to the review worktree. So these are all unverified: state 0:0, two non-empty reports, profiled=true, correctness/provenance checks, absence of importer and interprocess errors, and the copy to /global by plain writes. Only low-severity, deferrable suggestions remain beyond that.",
+  "checks": [
+    "Read run.sbatch at the reviewed commit. Fresh destination: realpath -m plus mkdir without -p, so an existing directory makes the job fail under set -e. mktemp -d under /tmp runs before trap registration. The trap does `local status=$?` and then `trap - EXIT`. Copy runs only if $nsys_tmp/reports exists. A copy failure prints the retained path and exits 1. rm -rf is guarded by a non-empty check and the /tmp/gpu308-nsys.* pattern. The final exit preserves the original status.",
+    "compare.py: confirmed it receives --output $nsys_tmp/reports, which is fresh because mkdir runs with exist_ok=False inside a new mktemp directory. TMPDIR and CUPY_CACHE_DIR pass through os.environ to each nsys arm. The .nsys-rep existence check at compare.py:119 now runs against local storage. That matters because nsys exits 0 even when it fails to write the report to /global (diagnostic.log:19-27).",
+    "Confirmed the diagnosis in validation/issue308-nsight-repair: failing-syscall.txt:4 shows mmap MAP_SHARED returning ENOSYS on /global; diagnostic.log:8-10 shows the home TMPDIR startup failure; diagnostic.log:15-27 shows the local TMPDIR starting up but CreateFileException errno 524 when writing the report to /global.",
+    "README.md:48-64: the description of the node-local mktemp staging, the copy on exit including partial logs, copy-failure retention, transient paths in commands.json, the forced-termination caveat and the Slurm log location all match the script's behaviour. timeline_verdict remains uninspected, and no overlap is claimed.",
+    "Checked that plan-review findings NSR-1 to NSR-5 are addressed: diagnostic evidence recorded, prefix-guarded cleanup after srun, context printed at run.sbatch:45-46, README documents the log path and staging, and the handoff trigger is recorded in scope.md:17-22.",
+    "Scope: changes are limited to run.sbatch and README; there are no changes to the algorithm, the probe or the build."
+  ],
+  "limitations": [
+    "Could not read the job 63259487 output at nsight-builds/profile-repaired-01 or the sibling .slurm-63259487.out: the read tools are restricted to the review worktree, which is outside that path. The compute acceptance result was therefore not verified.",
+    "Per the supplied context, the job was still running at review time. A running job does not count as passed.",
+    "No commands were run. The reported bash -n and git diff --check results are taken from the supplied context, not reproduced.",
+    "Whether cp -a of the finished reports to compute-node /global succeeds was not shown by any available evidence. The diagnostic only showed nsys's own report creation failing there.",
+    "I did not inspect any Nsight timeline."
+  ],
+  "findings": [
+    {
+      "id": "NSR-6",
+      "severity": "high",
+      "blocking": true,
+      "file": "validation/issue308-nsight-repair/scope.md",
+      "line": 17,
+      "evidence": "scope.md:17-19 makes the following required for acceptance: compute A/B job 0:0, two non-empty reports, correctness/provenance checks, and no startup/importer errors. The validation directory contains only scope, the plan review/response, diagnostic.log and failing-syscall.txt. It has no result from repaired job 63259487, which the supplied context says was still running, and the external output directory could not be read. It is also unproven that copying back to /global works, given that /global returned errno 524 to nsys.",
+      "requested_change": "After job 63259487 exits, record these in validation/issue308-nsight-repair: sacct State/ExitCode 0:0; non-zero sizes for A.nsys-rep and B.nsys-rep in the persistent ISSUE308_OUTPUT; summary.json with profiled=true and the nsys_version; no 'interprocess_exception', 'Importer error' or 'Report copy failed' in A.log, B.log or the Slurm log; and the printed TMPDIR/host context. If the job fails, repair it or use the documented sdfiana handoff."
+    },
+    {
+      "id": "NSI-1",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 25,
+      "evidence": "The persistent output directory is created at line 25, before mktemp (line 26) and before the trap exists. If mktemp or a later step fails before the trap is set, an empty ISSUE308_OUTPUT is left behind. The fresh-destination check then rejects a resubmission with the same path.",
+      "requested_change": "Optional: run mktemp before creating the destination, or let the trap remove an empty destination with rmdir. Otherwise document that an empty output directory from a failed early start has to be removed or a new name chosen."
+    },
+    {
+      "id": "NSI-2",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 37,
+      "evidence": "The trap runs under set -e and has already cleared itself with `trap - EXIT`. If `rm -rf` fails, which is unlikely on /tmp, the shell exits with rm's status instead of the preserved $status, after a successful copy.",
+      "requested_change": "Optional: write `rm -rf -- \"$nsys_tmp\" || true`, or print a warning, so that cleanup failure cannot mask the runner's status."
+    },
+    {
+      "id": "NSI-3",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 25,
+      "evidence": "The comment says 'Reject an existing destination, including symlinks.' But realpath -m resolves a dangling symlink to its target, and mkdir then creates that target. So a dangling symlink is followed, not rejected. Only a symlink to an existing path is rejected.",
+      "requested_change": "Optional: make the comment accurate, or reject the case explicitly with `[[ -e $ISSUE308_OUTPUT || -L $ISSUE308_OUTPUT ]]` before calling realpath."
+    }
+  ]
+}

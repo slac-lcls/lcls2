@@ -1,0 +1,123 @@
+{
+  "prepared": true,
+  "profiled": true,
+  "order": "AB",
+  "revisions": {
+    "A": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "B": "0df637d1cfd24fdd40307394b27ca716c6bf548c"
+  },
+  "installs": {
+    "A": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana",
+    "B": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana"
+  },
+  "nsys_version": "NVIDIA Nsight Systems version 2025.3.1.90-253135822126v0",
+  "timeline_verdict": "uninspected; see README criteria",
+  "observations": {
+    "A": [
+      {
+        "label": "measure/pair0",
+        "submit_ms": [
+          0.688123,
+          188.740918
+        ],
+        "streams": [
+          94448071969728,
+          94448071969840
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": false
+      },
+      {
+        "label": "measure/pair1",
+        "submit_ms": [
+          0.311414,
+          150.340749
+        ],
+        "streams": [
+          94448071969728,
+          94448071969840
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": false
+      },
+      {
+        "label": "measure/pair2",
+        "submit_ms": [
+          0.2994,
+          150.308345
+        ],
+        "streams": [
+          94448071969728,
+          94448071969840
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": false
+      }
+    ],
+    "B": [
+      {
+        "label": "measure/pair0",
+        "submit_ms": [
+          0.654558,
+          0.2994
+        ],
+        "streams": [
+          94380784764160,
+          94380784764352
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": true
+      },
+      {
+        "label": "measure/pair1",
+        "submit_ms": [
+          0.323978,
+          0.284421
+        ],
+        "streams": [
+          94380784764160,
+          94380784764352
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": true
+      },
+      {
+        "label": "measure/pair2",
+        "submit_ms": [
+          0.316863,
+          0.284501
+        ],
+        "streams": [
+          94380784764160,
+          94380784764352
+        ],
+        "outputs": [
+          5,
+          5
+        ],
+        "background_pending_before_slot1": true,
+        "background_pending_after_slot1": true
+      }
+    ]
+  }
+}
