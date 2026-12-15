@@ -1,0 +1,38 @@
+{
+  "reviewed_commit": "32e0865775c4efe0c3db59557575d64bf0874f2f",
+  "verdict": "pass",
+  "summary": "The corrected scope (scope.md lines 31-61) fixes all six findings from plan-review-01, and plan-response-01.md accepts each one.\n\n- **NSIGHT-BUILD-01 (blocking, resolved).** Before sourcing, PYTHONPATH and LD_LIBRARY_PATH are cleared and install_psana/bin entries are removed from PATH. Only the fixed Conda paths and a recorded CUDA allowlist are kept. The scope adds /proc/self/maps checks after imports and again after GPU execution. Every psana-owned native library must resolve inside that arm's install root and match its manifest, and objects from any other install_psana tree are rejected. A negative check pre-seeds a wrong LD_LIBRARY_PATH.\n- **NSIGHT-BUILD-02 (blocking, resolved).** Both arms must import the same module-name set, with identical Python hashes except gpu_stream, and the same set of native extension names. Binary hashes are recorded per install and may differ. A negative check adds a second differing module.\n- **NSIGHT-BUILD-03 (blocking, resolved).** Each checkout runs its own pinned build_psana.sh with the same `-j 8 -t debugoptimized`, no --with-cuda, under the same psana-build environment. Porcelain status and HEAD are recorded before and after the build. Meson options must match after normalizing only the prefix. No build or install directories are shared. The HEAD build_psana.sh supports these options (lines 157-213). It also strips nvcc from PATH when --with-cuda is absent (lines 330-333), so CUDA state is deterministic for both arms.\n- **NSIGHT-BUILD-04 (resolved).** Installed psana/*.py files are mapped recursively to tracked psana/psana/*.py and must match byte for byte. There are no generated-file exceptions, __pycache__ is ignored, and manifests live outside the worktrees.\n- **NSIGHT-BUILD-05 (resolved).** The origin fixture's blob must be unchanged at both SHAs. The extraction covers _setup/_xtc/_input from lines 2-100, dropping the pytest and GPU-availability helpers.\n- **NSIGHT-BUILD-06 (resolved).** PS_PARALLEL=none is kept, mpi4py import state is recorded, and all initialization and provenance checks run outside the capture.\n\nTwo non-blocking clarifications are left (NSIGHT-BUILD-07 and NSIGHT-BUILD-08). No builds, host checks or GPU runs exist at this commit, and none were expected for a plan review.",
+  "checks": [
+    "Read validation/issue308-nsight-builds/scope.md (61 lines), plan-response-01.md and plan-review-01.json at the reviewed commit.",
+    "Mapped each prior finding to scope text. 01 maps to lines 47-56 and 59-60. 02 maps to lines 39-40 and 60. 03 maps to lines 33-37. 04 maps to lines 41-43. 05 maps to lines 44-45. 06 maps to lines 57-58.",
+    "Read build_psana.sh at HEAD. It has -j/-t/--prefix/--build-dir options (157-213) and requires CONDA_PREFIX (253-263). Without --with-cuda it removes nvcc from the build PATH (321-333). It records Meson options in meson-info (278-285). activate.sh prepends PATH/PYTHONPATH/LD_LIBRARY_PATH (424-429), so clearing these before sourcing, as the scope requires, is necessary and enough. Site-packages comes from the interpreter's own version (293-298).",
+    "Checked .gitignore. builddir_psana/, install_psana/, *.pyc and psana/__pycache__ are ignored, so default in-tree build outputs leave porcelain status clean.",
+    "Read test_batched_gather.py lines 1-110 at HEAD. Lines 2-100 contain the imports, _gpu_available/pytestmark (19-28), _setup, _xtc and _input. This matches the planned extraction once the pytest and GPU-availability helpers are dropped.",
+    "Confirmed the scope keeps: no production edits, no GPU job, no throughput claim, AB/BA ordering, distinct install roots, earlier evidence treated as historical only, and three review rounds per phase."
+  ],
+  "limitations": [
+    "Plan-only review. No worktrees, builds, manifests, host preflight output or Nsight reports exist, and I ran nothing.",
+    "Only file-read tools were available. I could not read build_psana.sh, the .gitignore or test_batched_gather.py at revisions A (0db67084) or B (0df637d1). The option support, ignore rules and fixture line range at those revisions are therefore inferred from HEAD, not verified.",
+    "I did not inspect the psana-build Conda environment, the CUDA_HOME library layout, or the RPATH/RUNPATH of installed extensions."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-BUILD-07",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 33,
+      "evidence": "The scope requires each checkout to run its own pinned build_psana.sh with `-j 8 -t debugoptimized`. It does not say what happens if A's or B's script lacks these options or the activate.sh generation. I could only confirm them at HEAD (build_psana.sh:157-213, 422-429). Line 35 says 'clean full porcelain status'. If 'full' means --ignored, the post-build status will legitimately list builddir_psana/ and install_psana/, which .gitignore:6-7 ignores. The same applies to __pycache__ written into the source tree.",
+      "requested_change": "In the implementation, fail and report if either pinned script rejects the options or does not produce activate.sh, rather than patching it. Define the porcelain check as `git status --porcelain=v1 --untracked-files=all` with ignored files excluded, or list the ignored build/install paths that are expected."
+    },
+    {
+      "id": "NSIGHT-BUILD-08",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 41,
+      "evidence": "Plan-review-01 asked that the old hard-coded python3.9 site-packages path (compare.py:47) be replaced by deriving it from the install. The scope does not repeat this. build_psana.sh:293-298 derives site-packages as lib/python<major.minor>/site-packages from the build interpreter.",
+      "requested_change": "In the runner and manifest, derive site-packages from each arm's activate.sh PYTHONPATH or from the recorded interpreter version, not from a fixed python3.9. Check that both arms resolve to the same Python version."
+    }
+  ]
+}

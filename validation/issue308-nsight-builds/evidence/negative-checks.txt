@@ -1,0 +1,7 @@
+PASS: second differing Python module
+PASS: wrong activation script
+PASS: different build options
+PASS: wrong-barrier
+PASS: wrong-prefix
+PASS: installed-Python-mismatch
+PASS: foreign-native-library

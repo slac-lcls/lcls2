@@ -1,4 +1,4 @@
-"""Two-slot EventPool probe; invoked against a frozen source tree by compare.py."""
+"""Two-slot EventPool probe; identical script for two independently installed builds."""
 import argparse
 import ast
 from contextlib import contextmanager, closing
@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 import textwrap
-from types import ModuleType, SimpleNamespace as NS
+from types import SimpleNamespace as NS
 
 import numpy as np
 
@@ -53,41 +53,54 @@ class UserCallback:
         self.kernel((1,), (1,), (raw, out, self.ticks))  # Inherits slot stream.
 
 
-def bootstrap(runtime, native):
-    """Source isolation shim, not an installed-package/DataSource test."""
-    sys.path.insert(0, str(native))
-    package = ModuleType('psana')
-    package.__path__ = [str(runtime / 'psana/psana'), str(native / 'psana')]
-    sys.modules['psana'] = package
-    os.environ['PS_PARALLEL'] = 'none'
-
-
-def imported_sources(runtime, native, manifest):
+def imported_sources(manifest):
+    site = Path(manifest['site_packages']).resolve()
     result = {}
     for name, module in sorted(sys.modules.items()):
-        if not (name == 'psana' or name.startswith('psana.') or
-                name == 'test_batched_gather'):
+        if not (name == 'psana' or name.startswith('psana.')):
             continue
         filename = getattr(module, '__file__', None)
         if not filename:
             continue
         path = Path(filename).resolve()
-        if path.suffix == '.py':
-            relative = str(path.relative_to(runtime))  # Reject another source tree.
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            if manifest['files'].get(relative) != digest:
-                raise RuntimeError(f'unverified source: {name}: {path}')
-        else:
-            path.relative_to(native)  # Native fallback must use the named prefix.
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        relative = str(path.relative_to(site))  # Reject another install or source tree.
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if manifest['files'].get(relative) != digest:
+            raise RuntimeError(f'unverified installed module: {name}: {path}')
         result[name] = dict(path=str(path), sha256=digest)
+    return result
+
+
+def loaded_native_objects(manifest):
+    """Check actual Linux loader mappings, including indirect framework libraries."""
+    install = Path(manifest['install']).resolve()
+    site = Path(manifest['site_packages']).resolve()
+    expected = dict(manifest['shared_libraries'])
+    for relative, digest in manifest['files'].items():
+        if relative.endswith('.so'):
+            expected[str((site / relative).relative_to(install))] = digest
+    names = {Path(relative).name for relative in expected}
+    result = {}
+    for line in Path('/proc/self/maps').read_text().splitlines():
+        fields = line.split(maxsplit=5)
+        if len(fields) != 6 or not fields[5].startswith('/'):
+            continue
+        path = Path(fields[5]).resolve()
+        if path.name not in names and '/install_psana/' not in str(path):
+            continue
+        relative = str(path.relative_to(install))  # Reject another framework install.
+        if relative in result:
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if expected.get(relative) != digest:
+            raise RuntimeError(f'unverified loaded native object: {path}')
+        result[relative] = dict(path=str(path), sha256=digest)
     return result
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--runtime', type=Path, required=True)
-    p.add_argument('--native', type=Path, required=True)
+    p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--pairs', type=int, default=3)
     p.add_argument('--slot-ms', type=float, default=40)
@@ -96,9 +109,8 @@ def main():
     a = p.parse_args()
     if not (1 <= a.pairs <= 20 and 0 < a.slot_ms < a.background_ms <= 1000):
         p.error('require 1..20 pairs and 0 < slot-ms < background-ms <= 1000')
-    runtime, native = a.runtime.resolve(), a.native.resolve()
-    manifest = json.loads((runtime / 'manifest.json').read_text())
-    bootstrap(runtime, native)
+    manifest = json.loads(a.manifest.read_text())
+    import psana  # Normal package initialization from the sourced installation.
     import cupy as cp
     from psana.gpu import GpuTask
     from psana.gpu.gpu_budget import _GpuBudget
@@ -112,16 +124,21 @@ def main():
         for node in ast.walk(submit_ast))
     if has_null_barrier != manifest['expected_null_barrier']:
         raise RuntimeError('loaded submit barrier does not match the pinned arm')
-    sys.path.insert(0, str(runtime / 'psana/psana/tests/gpu/integration'))
-    from test_batched_gather import _setup, _input
+    import probe_fixture
+    from probe_fixture import _setup, _input
     result = dict(revision=manifest['revision'], scope=__doc__,
-                  source_shim=True, native=str(native), python=sys.executable,
+                  installed_build=True, install=manifest['install'], python=sys.executable,
+                  psana=psana.__file__,
+                  fixture_sha256=hashlib.sha256(Path(probe_fixture.__file__).read_bytes()).hexdigest(),
                   cupy=cp.__version__, pairs=[], null_barrier=has_null_barrier,
                   environment={key: os.environ.get(key) for key in (
                       'CUPY_CUDA_PER_THREAD_DEFAULT_STREAM', 'CUDA_VISIBLE_DEVICES',
-                      'CUDA_LAUNCH_BLOCKING', 'CUDA_MODULE_LOADING')},
+                      'CUDA_LAUNCH_BLOCKING', 'CUDA_MODULE_LOADING',
+                      'PYTHONPATH', 'LD_LIBRARY_PATH', 'PS_PARALLEL')},
                   harness_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
-    result['imports'] = imported_sources(runtime, native, manifest)
+    result['imports'] = imported_sources(manifest)
+    result['native_imports'] = loaded_native_objects(manifest)
+    result['mpi4py_imported'] = 'mpi4py' in sys.modules
     if a.imports_only:
         result['imports_only'] = True
         a.output.write_text(json.dumps(result, indent=2) + '\n')
@@ -207,6 +224,7 @@ def main():
     for i in range(2):
         pair(f'warmup/{i}')
     cp.cuda.runtime.deviceSynchronize()
+    result['native_before_capture'] = loaded_native_objects(manifest)
     gc_enabled = gc.isenabled()
     gc.disable()
     cp.cuda.profiler.start()
@@ -223,7 +241,8 @@ def main():
         cp.cuda.profiler.stop()
         if gc_enabled:
             gc.enable()
-    result['imports'] = imported_sources(runtime, native, manifest)
+    result['imports'] = imported_sources(manifest)
+    result['native_after_capture'] = loaded_native_objects(manifest)
     result['correctness_passed'] = True
     result['timeline_verdict'] = 'uninspected: inspect nsys-rep; no overlap claim'
     a.output.write_text(json.dumps(result, indent=2) + '\n')

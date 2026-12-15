@@ -1,0 +1,170 @@
+{
+  "A": {
+    "revision": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "install": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana",
+    "compiler": "gcc (SUSE Linux) 14.3.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+    "cxx_compiler": "g++ (SUSE Linux) 14.3.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+    "conda_prefix": "/global/u2/m/monarin/.conda-envs/psana-build",
+    "python_realpath": "/global/u2/m/monarin/.conda-envs/psana-build/bin/python3.9",
+    "python_version": "3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) \n[GCC 13.3.0]",
+    "build_command": "./build_psana.sh -j 8 -t debugoptimized",
+    "source_status_before": "",
+    "source_status_after": "",
+    "fixture_origin_blob": "ea569526ef65116cc83ad4092aae1dda8402414c",
+    "installed_files": 719,
+    "imported_modules": 129,
+    "native_objects": 12,
+    "psana": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/__init__.py",
+    "null_barrier": true,
+    "mpi4py_imported": false,
+    "environment": {
+      "CUPY_CUDA_PER_THREAD_DEFAULT_STREAM": "0",
+      "CUDA_VISIBLE_DEVICES": null,
+      "CUDA_LAUNCH_BLOCKING": "0",
+      "CUDA_MODULE_LOADING": null,
+      "PYTHONPATH": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages",
+      "LD_LIBRARY_PATH": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib:/global/u2/m/monarin/.conda-envs/psana-build/lib:/opt/nvidia/hpc_sdk/Linux_x86_64/25.5/cuda/12.9/lib64:/opt/nvidia/hpc_sdk/Linux_x86_64/25.5/cuda/12.9/targets/x86_64-linux/lib",
+      "PS_PARALLEL": "none"
+    },
+    "harness_sha256": "36fd698a2eea67bb9573993f09f0fbbf6ecc43b15b0beae49fc25399af4e07f9",
+    "fixture_sha256": "6d295f62d44bc12e54d1aab42283f3f2bdfbe920e67ffc7271736e90f1897ce6",
+    "native_imports": {
+      "lib/libxtc.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/libxtc.so",
+        "sha256": "babac9dcaa5159dd4fbf5474571ce816a369cdd444194c6d41803ce392cc58e8"
+      },
+      "lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "a091db244d516dead0cd7d07b104e0cb070a0d8f688ee9379f00824dc8cf9429"
+      },
+      "lib/libshmemcli.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/libshmemcli.so",
+        "sha256": "8355d423c06b4354b78ebc37bca24ddb268a0a12ed876ffe5c8123c0a1c74abf"
+      },
+      "lib/python3.9/site-packages/psana/shmem.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/shmem.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "ece32a714a7701c5cf9f8b6201f541601476f94505a5266903b192710adcf953"
+      },
+      "lib/python3.9/site-packages/psana/parallelreader.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/parallelreader.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "5ebe07c1f30f6cbaa7d28981db62416ed53ed7106d1d2c0d2d7a4242ac763647"
+      },
+      "lib/python3.9/site-packages/psana/smdreader.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/smdreader.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "21793bb7758521c482b8b437cafbd47582827d48e0eae0520a783d906a2d5f82"
+      },
+      "lib/python3.9/site-packages/psana/dgramlite.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/dgramlite.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "a88a6f5099af508a4dac290b21f9ae4e8006838be88f89afed9cf1c311e29591"
+      },
+      "lib/python3.9/site-packages/psana/eventbuilder.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/eventbuilder.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "3d47ac5ce9ec2f38c4157588d3bac2081f4410b1bae38df2dbf95a3612c7a896"
+      },
+      "lib/python3.9/site-packages/psana/utilsdetector_ext.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/utilsdetector_ext.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "a04021c473bfeedcc3a5efdda2e951796c82db2be225cf3e2a709aeef6a97ab7"
+      },
+      "lib/python3.9/site-packages/psana/hsd.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/hsd.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "fefd7df8ed66a8230760abdaf7e599cd698338cfb31e639956c40cef2d572474"
+      },
+      "lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "4341d91de9ac63c1db2cc95b393acb00bd519186f21552bf32803ad3e36e8e8f"
+      },
+      "lib/python3.9/site-packages/psana/quadanode.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/A/install_psana/lib/python3.9/site-packages/psana/quadanode.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "ae62e215a2322636e350e3afb35eaee159b81d11477179f54e7b42aeb82c636d"
+      }
+    },
+    "normalized_build_options_sha256": "03ae3575911781c4c6d12fff3678e76b6bfc58616d755c54cc01f44632ddc1f9",
+    "build_script_blob": "b94eba65f5b45c1214e0e717892b3ef0ea4b07bc",
+    "build_log_sha256": "c36229de24a1bf1689183b3f8a1098e94b7307bd193390523fbd5ef061da6d59",
+    "manifest_sha256": "3d06f840196bf18b85668ea4a2eca2e5bd86e188d93c4dd1d28a0c30289c0528"
+  },
+  "B": {
+    "revision": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+    "install": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana",
+    "compiler": "gcc (SUSE Linux) 14.3.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+    "cxx_compiler": "g++ (SUSE Linux) 14.3.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+    "conda_prefix": "/global/u2/m/monarin/.conda-envs/psana-build",
+    "python_realpath": "/global/u2/m/monarin/.conda-envs/psana-build/bin/python3.9",
+    "python_version": "3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) \n[GCC 13.3.0]",
+    "build_command": "./build_psana.sh -j 8 -t debugoptimized",
+    "source_status_before": "",
+    "source_status_after": "",
+    "fixture_origin_blob": "ea569526ef65116cc83ad4092aae1dda8402414c",
+    "installed_files": 719,
+    "imported_modules": 129,
+    "native_objects": 12,
+    "psana": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/__init__.py",
+    "null_barrier": false,
+    "mpi4py_imported": false,
+    "environment": {
+      "CUPY_CUDA_PER_THREAD_DEFAULT_STREAM": "0",
+      "CUDA_VISIBLE_DEVICES": null,
+      "CUDA_LAUNCH_BLOCKING": "0",
+      "CUDA_MODULE_LOADING": null,
+      "PYTHONPATH": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages",
+      "LD_LIBRARY_PATH": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib:/global/u2/m/monarin/.conda-envs/psana-build/lib:/opt/nvidia/hpc_sdk/Linux_x86_64/25.5/cuda/12.9/lib64:/opt/nvidia/hpc_sdk/Linux_x86_64/25.5/cuda/12.9/targets/x86_64-linux/lib",
+      "PS_PARALLEL": "none"
+    },
+    "harness_sha256": "36fd698a2eea67bb9573993f09f0fbbf6ecc43b15b0beae49fc25399af4e07f9",
+    "fixture_sha256": "6d295f62d44bc12e54d1aab42283f3f2bdfbe920e67ffc7271736e90f1897ce6",
+    "native_imports": {
+      "lib/libxtc.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/libxtc.so",
+        "sha256": "d2349011b9c3083665f94af1315e47d1f91c2cb65d188933553cf79fb52e335b"
+      },
+      "lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/dgram.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "6f99cae5a528fe4202325ca34dbaffc0369054fd0e1efd8ba8ff343ff9a3f413"
+      },
+      "lib/libshmemcli.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/libshmemcli.so",
+        "sha256": "c01fd1bcbc1aed31fc79254fb1f645b034f9c48ddc7dbd7c60d9c6ba20bb1ff4"
+      },
+      "lib/python3.9/site-packages/psana/shmem.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/shmem.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "7fd11c200c8dd2f91b49a3322e013930380ac1d827fb58d6a7b9b8cb5c23f219"
+      },
+      "lib/python3.9/site-packages/psana/parallelreader.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/parallelreader.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "94ffea44f6ef58ddfba51d93d7f0f6b4ead1229e776a5280dfdc931af645d3e1"
+      },
+      "lib/python3.9/site-packages/psana/smdreader.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/smdreader.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "ee533875f9aa0ee5b6b4c83b578da77695d68476ba9fe821dc8501dc95bb5898"
+      },
+      "lib/python3.9/site-packages/psana/dgramlite.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/dgramlite.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "2ad6b5c9fa4bbdba4229c47c97b6f62c21790b09d0be2cfeca7c21e73c98032f"
+      },
+      "lib/python3.9/site-packages/psana/eventbuilder.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/eventbuilder.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "6562bb6801151d9ee19322b06cf83e7c2146fff915fca8376d9dc08d01d19b2a"
+      },
+      "lib/python3.9/site-packages/psana/utilsdetector_ext.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/utilsdetector_ext.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "e5c98725b0727929eee978a01970feca8ba2473d6ed01d32db431f35a114fc6e"
+      },
+      "lib/python3.9/site-packages/psana/hsd.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/hsd.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "bd9b296df7c5b886fd9cf5433695041d21843f9b360c541eafd0e982b68cf94a"
+      },
+      "lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/dgramedit.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "0fd925db9a5365bb8e641e172d6ef655966074da63fbdf9547b39e7a34ffe17e"
+      },
+      "lib/python3.9/site-packages/psana/quadanode.cpython-39-x86_64-linux-gnu.so": {
+        "path": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/pair-02/B/install_psana/lib/python3.9/site-packages/psana/quadanode.cpython-39-x86_64-linux-gnu.so",
+        "sha256": "a7956db832391e54dee53f86e9f1656d65934b475c3c581faec28ef4db10ae8f"
+      }
+    },
+    "normalized_build_options_sha256": "03ae3575911781c4c6d12fff3678e76b6bfc58616d755c54cc01f44632ddc1f9",
+    "build_script_blob": "b94eba65f5b45c1214e0e717892b3ef0ea4b07bc",
+    "build_log_sha256": "58d58f49430934abb7198bff641a6c4c47e9b8c4fa6196368b44a61c1ff5c84d",
+    "manifest_sha256": "55922c6132b5130d2ed9470a93bcd5de566398866592c647d0bd6f121feac8fb"
+  }
+}

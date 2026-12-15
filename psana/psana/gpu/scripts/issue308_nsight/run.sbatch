@@ -10,6 +10,7 @@
 #SBATCH -J gpu308-nsys
 set -euo pipefail
 : "${ISSUE308_REPO:?Export the implementation checkout path before sbatch}"
+: "${ISSUE308_BUILDS:?Export the directory created by build_pair.sh}"
 : "${ISSUE308_OUTPUT:?Export a new output directory before sbatch}"
 cd "$ISSUE308_REPO"
 export PATH="/global/u2/m/monarin/.conda-envs/psana-build/bin:$PATH"
@@ -23,4 +24,4 @@ mkdir -p "$CUPY_CACHE_DIR"
 nsys --version
 srun --ntasks=1 --cpu-bind=cores python -u \
   psana/psana/gpu/scripts/issue308_nsight/compare.py \
-  --repo "$ISSUE308_REPO" --output "$ISSUE308_OUTPUT" "$@"
+  --builds "$ISSUE308_BUILDS" --output "$ISSUE308_OUTPUT" "$@"
