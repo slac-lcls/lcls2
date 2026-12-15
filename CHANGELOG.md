@@ -24,6 +24,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Changed
 
+- Changed `timing` `eventcodes()` to unpack the 288 event code bits with numpy instead of a per event Python loop, about 27x faster per call. It now returns a numpy int64 array instead of a Python list, which matches its `amitypes.Array1d` annotation. @amandashack [#318](https://github.com/slac-lcls/lcls2/pull/318)
 - Changed `buildDets` matching: the TEB and the DRPs both take a DRP's alias minus its `_<N>` segment suffix and match it exactly against the names, separated by commas and/or whitespace, instead of by substring. @rclaus2 [#411](https://github.com/slac-lcls/lcls2/pull/411)
 - @msdubrovin [#403](https://github.com/slac-lcls/lcls2/pull/403) add backward compatability for old style detector short names
 - @msdubrovin [#384](https://github.com/slac-lcls/lcls2/pull/384) Fix epix_dark_proc for epixuhr3x2 with missing panels
