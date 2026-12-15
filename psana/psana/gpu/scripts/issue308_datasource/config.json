@@ -1,0 +1,16 @@
+{
+  "experiment": "mfx100848724",
+  "run": 51,
+  "detector": "jungfrau",
+  "batch_size": 20,
+  "n_gpu_streams": 2,
+  "gpu_memory_budget_gb": 1.46,
+  "gpu_d2h_pinned_bytes": 67108864,
+  "gpu_bulk_read": false,
+  "target_subbatch_events": 10,
+  "max_events": 120,
+  "warmup_events": 40,
+  "slot_ms": 250,
+  "stress_background_ms": 500,
+  "natural_background_ms": 0
+}

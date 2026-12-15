@@ -1,0 +1,98 @@
+{
+  "reviewed_commit": "b01cc72c09596868320702412fdb9b1b538d90f6",
+  "verdict": "changes_requested",
+  "summary": "The plan in validation/issue308-datasource/scope.md (46 lines) moves the A/B from the synthetic EventPool probe to a real DataSource pipeline. It keeps the right baseline: same script, two separately installed builds (pair-02, A=0db670846, B=0df637d1c), no production edits, real run51 Jungfrau data, KvikIO read path, per-datagram admission, an explicit 64 MiB pinned cap, no per-pair drains, a full trace with warmup marked, and identical settings in both arms. Against the code, four gaps would let the run produce a timeline that cannot tell A from B, or a split/pinned result that is contaminated. These must be fixed before implementation.\n\n1. **DS-PLAN-01: the default-stream stress can contaminate the read path.** In the DataSource loop, the slot-1 read is issued and waited on between the slot-0 submit and the slot-1 submit. Real KvikIO copies may wait on the injected legacy-stream work. Also, the injection hook is not defined.\n2. **DS-PLAN-02: no measurable pass criterion for steady-state behaviour.** Each slot is retired with a host stream.synchronize() just before its read is reissued. The 40 ms delay is short and the 320 MiB reads per subbatch are long, so two compute intervals may never overlap. The plan has no criterion per steady submission.\n3. **DS-PLAN-03: the budget only has a lower bound.** plan_admission splits greedily, so the allowance must lie in [10c, 11c). Fixed charges are unmeasured. EventPool (the module that differs between A and B) also charges the budget. A larger read in a later subbatch triggers a full replacement charge, and a pressure flush in steady state.\n4. **DS-PLAN-04: pinned blocks are only reused once host tokens are consumed.** Otherwise steady-state cudaHostAlloc calls or ordinary-host fallback copies happen. The plan does not say how pinned fallback is detected.\n5. **DS-PLAN-05: output ownership is not specified.** No new script directory, no output or budget-artifact paths, and no rule against overwriting.\n\nLower-severity items cover packetization and event-completeness expectations, a CPU reference run in a separate process, time feasibility, and listing the isolation checks explicitly. The plan correctly makes no runtime claims. For a plan review, no runtime artifacts are expected, and none exist.",
+  "checks": [
+    "Read validation/issue308-datasource/scope.md in full (lines 1-46) at the reviewed commit.",
+    "gpu_events.py:474-702: an explicit gpu_memory_budget_gb sets the limit directly (481-485). The margin is limit//10 (689-693). _admission_capacity = available() after setup charges minus margin, computed once (695-702). EventPool, parser and preparers are constructed and charged before this (583-600). The reader has n_slots = n_gpu_streams when gpu_bulk_read=False (671-678).",
+    "gpu_admission.py:29-69: the cost is detector_bytes + sum(bd_size + parser_bytes_per_dgram). depth = min(max_inflight, n). allowance = capacity // depth. The split is a greedy cumulative cut, so [10,10] needs 10c <= allowance < 11c for a uniform per-event cost c.",
+    "gpu_events.py:704-728 and gpu_detector.py:287-298: the preparer estimate is n * (prod(det_shape) * pixel_bytes + n_segments + gather-map entries). gpubdgram/batch.py:448-470 gives the parser estimate per datagram. So c is about 32 MiB raw + 32 MiB dense + small metadata, consistent with the scope's ~64 MiB.",
+    "gpu_budget.py:114-123, 283-300 and gpu_allocation.py:32-41: growth is charged only when need exceeds the existing capacity. Replacement charges the full new capacity while the old one stays committed. A hold requires n + margin <= available().",
+    "gpu_kvikio_read.py:220-237, 299-438: per-slot buffers grow lazily. issue_batch issues pread futures. wait_batch blocks the host on future.get().",
+    "gpu_events.py:1369-1498 and 1543-1709: at the start of each packet, _retire_issue_and_yield retires the oldest slot before issuing its read. _fill_gpu_reads is blocked by occupied slots. In the submit loop, subbatch 1 is retire, issue read, wait read, submit. On GpuMemoryPressureError the retire path flushes the event pool and trims caches; the fill path just breaks.",
+    "gpu_stream.py:88, 171-197, 224-436: slot streams are non_blocking. begin_retire_next synchronizes the outgoing stream on the host. At this checkout submit has no null-stream join (B behaviour). The parser and preparers run on the slot stream.",
+    "gpu_d2h.py:117-226: the D2H stream is non_blocking. _destination reuses a page-rounded block only when its group has no tokens and the copy is done. Otherwise it allocates new PinnedMemory within the cap, or falls back to np.empty with a blocking get.",
+    "ds_base.py:59-79, 329-421: the parameters gpu_det, n_gpu_streams, gpu_d2h_pinned_bytes, gpu_memory_budget_gb and gpu_bulk_read exist and are validated.",
+    "Read scripts/issue308_nsight/README.md and probe.py to see the existing isolation checks: normal import, imported_sources and loaded_native_objects manifest checks, a module-set/hash agreement rule, a pinned environment, and node-local Nsight staging. Also read the ID style of validation/issue308-nsight-builds/plan-review-02.json."
+  ],
+  "limitations": [
+    "Plan-only review. No implementation, budget preflight, admission records, GPU job, or Nsight report exists at this commit. I ran nothing.",
+    "KvikIO's compat-mode internals (which CUDA streams it uses, and whether they block on the legacy stream) are not in this repository. DS-PLAN-01 therefore states a risk the implementation must measure, not a confirmed behaviour.",
+    "I could not read gpu_stream.py, gpu_events.py or SMD batching at revisions A or B, or the pair-02 install manifests. Any differences in fixed charges or packetization between the arms are inferred from the README statement that only psana.gpu.gpu_stream differs.",
+    "I did not inspect the run51 xtc files, smalldata packetization, stream and segment layout, or how GDS behaves on /pscratch. The per-event cost and the number of datagrams per event are not verified."
+  ],
+  "findings": [
+    {
+      "id": "DS-PLAN-01",
+      "severity": "high",
+      "blocking": true,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 26,
+      "evidence": "Lines 26-28 inject 150 ms of default-stream work after each slot-0 submission. In the real loop (gpu_events.py:1692-1709 with 1482-1498), the next steps after the slot-0 submit are: retire slot 1, issue the slot-1 KvikIO read (gpu_kvikio_read.py:348-384), wait for it on the host via future.get() (401-403), and only then submit slot 1. Unlike the synthetic probe (probe.py:200-205, where nothing sat between the two submits), this window contains real H2D traffic. If /pscratch is in compat mode, KvikIO's copies may run on streams that serialize with the legacy stream. Then the slot-1 read wait would absorb the background in B as well, and the A/B difference would come from read-wait rather than submit. The plan also does not say how the harness gets between the two submissions, which happen inside _process_batch. Wrapping a method to launch kernels goes beyond the 'NVTX/timing/counters only' rule on line 31.",
+      "requested_change": "Define the injection mechanism: an identical instance-level wrapper in both arms around a named method (for example _submit_gpu after output_d2h.enqueue), keyed on the record's slot_id. Record that it is harness stress, not instrumentation. Require the trace to attribute every host wait between the slot-0 and slot-1 submits (read issue, read wait, retire) and to record the stream handles and flags of KvikIO's memcpy calls. Treat a read wait that overlaps the background as contamination, and do not count it as an A/B submit difference. Run background-ms 0 as a required companion pair, not an optional one, so that natural-path parity between A and B is established."
+    },
+    {
+      "id": "DS-PLAN-02",
+      "severity": "high",
+      "blocking": true,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 34,
+      "evidence": "Lines 34-38 say 'assess later repeated reuse' and 'inspect all steady submissions' but give no pass/fail criterion. The pipeline structure limits what can overlap. _retire_issue_and_yield host-synchronizes the outgoing slot (gpu_stream.py:192) immediately before reissuing its read. _fill_gpu_reads cannot prefetch into an occupied slot (gpu_events.py:119-127, 1405-1412). So at most one subbatch is executing while the other is retiring, reading or submitting. 'One-block-per-event' suggests about 40 ms per subbatch if the blocks run concurrently. A 10-event read is about 320 MiB, which likely takes much longer in compat mode. Two slot-compute intervals may then never overlap even in B, and 'repeated overlap' could fail for reasons unrelated to the submit barrier.",
+      "requested_change": "State exactly what the delay kernel does (serial per event or concurrent blocks) and its expected per-subbatch duration. Size it from the read-wait duration measured in the budget preflight. Write measurable criteria per steady submission (submissions 5-12): (a) in B, no host stream/event/device synchronize inside EventPool.submit; in A, a legacy-stream sync whose duration matches the remaining background; (b) a compute-overlap condition defined per adjacent submission pair, with an explicit expected count; (c) every retire wait and end-of-run wait labelled, plus a check that no wait occurred while a slot was free. Report 'inconclusive' rather than PASS when the overlap condition is not physically possible with the measured durations."
+    },
+    {
+      "id": "DS-PLAN-03",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 18,
+      "evidence": "Lines 18-21 give only a lower bound, and the candidate of 1.46 GiB is ~672.8 MiB per slot before fixed storage. plan_admission (gpu_admission.py:57-68) cuts greedily at allowance = capacity // 2. capacity = available() after setup minus limit//10 (gpu_events.py:689-702). [10,10] therefore needs 10c <= allowance < 11c. With c \u2248 64 MiB + \u03b4, fixed setup charges above ~65 MiB, or a slightly larger c, would give [9,9,2]. Too much headroom would give [11,9]. EventPool, the module that differs between A and B, is charged before capacity is computed (gpu_events.py:583). Reader buffers grow only by full replacement while the old capacity stays charged (gpu_kvikio_read.py:220-237, gpu_allocation.py:39-41, gpu_budget.py:122-123). A later subbatch with even slightly larger total_read_bytes then needs a full extra hold. In steady state that hold fails and takes the flush-and-trim path (gpu_events.py:1493-1498) or silently stops prefetching (1415-1420).",
+      "requested_change": "Measure the fixed charge (budget.committed() after setup), c for every event in the 120 (cost components from _event_memory plus the parser per-datagram cost), and total_read_bytes per subbatch, in both arms. Choose the limit so that the allowance sits near 10.5c, with the computed [10c, 11c) window recorded. Require identical _admission_capacity and execution_ranges in A and B. Either show that every subbatch's read and dense sizes are \u2264 the first allocation for its slot, or add replacement headroom and prove it. Count pressure breaks in _fill_gpu_reads as well as flushes. Freeze the value in a committed config file whose hash both arms record."
+    },
+    {
+      "id": "DS-PLAN-04",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 11,
+      "evidence": "The 64 MiB cap (line 11) only prevents steady-state host allocation if blocks are reused. PublicationD2H._destination (gpu_d2h.py:139-152) reuses a block only when its _HostGroup has no live HostResult tokens and the copy is done. Otherwise it creates a new cudaHostAlloc-backed _PinnedBlock, or falls back to np.empty with a blocking get once the cap is reached. A harness that keeps events or HostResults for the end-of-run comparison would cause a pinned allocation at each steady submission. That is blocking host work inside the measured window, even though the cap is never exceeded. Line 43 says to fail on pinned fallback but names no detection mechanism.",
+      "requested_change": "Require the consumer to call get() on each publication while iterating, and keep only plain integers. Add read-only counters (by wrapping _destination or reading _blocks and pinned_bytes) for new pinned blocks, ordinary-host fallbacks and blocking gets per submission. Require zero new blocks and zero fallbacks after warmup, plus a nonzero reuse count. Record gpu_d2h_pinned_bytes from dsparms to show the cap was set explicitly."
+    },
+    {
+      "id": "DS-PLAN-05",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 45,
+      "evidence": "The plan says only 'Preserve old logs, no push'. It does not say where the new harness lives, whether scripts/issue308_nsight/{probe.py,compare.py,run.sbatch} will be edited (they currently encode the synthetic probe and its README criteria) or copied, where the budget-preflight and A/B outputs go, or that existing output paths are rejected. The repaired wrapper's protections (rejecting existing outputs, staging under node-local mktemp, copy-back failure handling, the dangling-output check) are only partly referenced on line 42.",
+      "requested_change": "Name a new script directory (for example scripts/issue308_datasource/) and leave the synthetic probe files unchanged. Define new output roots for the preflight and the A/B job, both of which reject existing paths. Keep the repaired wrapper's node-local staging, copy-back and dangling-path rejection. List which artifacts are owned by which step (preflight JSON, frozen budget file, per-arm JSON/log/nsys-rep, CPU reference JSON, summary)."
+    },
+    {
+      "id": "DS-PLAN-06",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 8,
+      "evidence": "The plan assumes six 20-event packets for max_events=120, but packetization is decided by SMD and EB batching. The first packet may hold fewer L1 events around Configure/BeginRun/BeginStep, and the cutoff path still submits whole subbatches beyond max_events (gpu_events.py:1668-1686, 1750-1776). Line 43 says 'fail on unexpected split sizes' without defining the expected sizes. Events with no valid Jungfrau descriptor have no task input (gpu_events.py:715-727). The independent CPU pass is not placed in a separate process. A full-image sum does not detect segment or pixel permutation within an event.",
+      "requested_change": "Define the expected packet sizes and splits from the preflight (for example, all six packets 20\u2192[10,10], or the recorded exceptions), and fail on any deviation. Require all 120 events to have Jungfrau data, and the GPU and CPU timestamp sequences to match exactly. Run the CPU reference in its own process outside nsys, recording its install. Consider adding a position-weighted checksum (for example sum(i * pixel) mod 2^64) next to the plain sum."
+    },
+    {
+      "id": "DS-PLAN-07",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 40,
+      "evidence": "Line 41 says 'within existing one-GPU 5min shape if feasible' with no estimate. Each arm reads about 3.75 GiB of raw data, or about 7.5 GiB for an A/B pair plus the CPU reference reads. The full startup trace adds nsys conversion and the stress kernels add time. A background-0 companion pair (DS-PLAN-01) doubles the run count. The budget preflight is authorized but not defined as a job.",
+      "requested_change": "Give a time estimate built from the preflight's measured read rate. Define the preflight job's shape and outputs, and the fallback (split jobs or longer time) if the estimate exceeds 5 minutes. Record allocation balance before each submission."
+    },
+    {
+      "id": "DS-PLAN-08",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-datasource/scope.md",
+      "line": 43,
+      "evidence": "Line 43 says 'cross-install imports' but does not restate the installed-build safeguards (README.md:153-169: cleared PYTHONPATH, fixed library paths, imported_sources and loaded_native_objects checks before and after the run, module-set and hash agreement except gpu_stream, pinned PS_PARALLEL, CUPY_CUDA_PER_THREAD_DEFAULT_STREAM and CUDA_LAUNCH_BLOCKING). The DataSource path imports many more psana modules and native extensions (dgram, smdreader, xtc libraries) plus third-party kvikio, which the probe never loaded.",
+      "requested_change": "State that every safeguard from the installed-build harness is carried over unchanged. Extend the native-object check to the DataSource extensions and record the kvikio version and path. Require the imported-module sets of A and B to agree for the DataSource workload. Repeat the negative checks (wrong LD_LIBRARY_PATH, an extra differing module) against the new harness."
+    }
+  ]
+}

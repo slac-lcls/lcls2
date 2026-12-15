@@ -44,3 +44,19 @@ Fail on mismatched timestamps, sums, unexpected split sizes, pinned fallback, or
 cross-install imports. Profile interpretation is separate from mere report existence.
 Review plan and final implementation via existing authorized independent Claude
 loop (3 implementation rounds). Preserve old logs, no push requested.
+
+## Revised plan after preflight and review
+
+The detailed revisions and evidence in plan-response-01.md supersede the initial
+stress timing/hook and output layout above. Freeze config.json at1.46GiB,250ms
+per-subbatch work, stress500ms injected immediately before ready slot1 submit,
+after its read wait. Also require a separate background0 companion A/B. New
+scripts live in issue308_datasource/ and original synthetic scripts are unchanged.
+Acceptance includes all8 steady submits,4/4 B within-batch overlap targets,
+measured cost window10c<=allowance<11c, identical setup capacity, zero admission
+pressure exceptions/trim flushes, no read-buffer growth after first use per slot,
+and zero new pinned blocks/fallback after warmup with demonstrated reuse.
+Report inconclusive concurrency if timelines miss targets; correctness/provenance
+and budget readiness are separate verdicts. Every wait must be attributed to its
+phase. Existing process-local wrappers preserve algorithms except the explicitly
+identified independent stress launch; no user-visible production behavior changes.
