@@ -1,0 +1,75 @@
+{
+  "reviewed_commit": "0d15a52ce408c9e5f856a4f7631ef24640b90d71",
+  "verdict": "changes_requested",
+  "summary": "The corrected direction is sound. The plan runs the same probe against two real, separately built installs (A=0db67084, B=0df637d1), each with its own builddir_psana/install_psana. Each arm runs in a fresh bash with PYTHONPATH cleared, sources its own generated activate.sh, and does a normal `import psana` with no sys.modules shim. A shared fixture lives next to the harness. Earlier wording that GPU measurement is unrun is kept. The scope also correctly says that native binary hashes may differ between the two builds.\n\nHowever, the plan is underspecified in places that decide whether the replacement for source isolation is actually trustworthy, so it does not pass yet. Three findings are blocking:\n\n- **NSIGHT-BUILD-01:** isolation covers Python modules only. Native libraries and the dynamic linker are not covered.\n- **NSIGHT-BUILD-02:** the earlier rule that both arms must import identical modules except `psana.gpu.gpu_stream` has been dropped.\n- **NSIGHT-BUILD-03:** build parity and how each build script is used are not pinned down. This covers the build script revision, options, Conda activation, and checking that the worktree is clean.\n\nThree non-blocking clarifications concern the install-versus-source manifest mapping, fixture provenance, and side effects of importing psana's top-level `__init__`.\n\nThis is a plan review only. No builds, host preflight, or GPU reports exist at this commit, and none were expected.",
+  "checks": [
+    "Read validation/issue308-nsight-builds/scope.md (30 lines), the only artifact for this phase at the reviewed commit.",
+    "Read the prior probe: compare.py, run.sbatch, and README.md under psana/psana/gpu/scripts/issue308_nsight, plus the probe.py import and shim sites. Confirmed these must change: the git-archive snapshot (compare.py:17-29), the `psana.__path__` shim (probe.py:60-61), the native prefix hard-coded to the implementation checkout's install_psana/lib/python3.9 (compare.py:47), the fixture imported from test_batched_gather (probe.py:116), and `cd $ISSUE308_REPO` with a single-repo argument (run.sbatch:12-26).",
+    "Read build_psana.sh at the reviewed commit. It supports --prefix and --build-dir, requires CONDA_PREFIX and RapidJSON (lines 253-265), and enables CUDA subprojects only with --with-cuda (321-333). The default build type is debugoptimized. It writes activate.sh with absolute paths that prepend PATH, PYTHONPATH and LD_LIBRARY_PATH (422-429). It runs its own import check (431-449). --clean refuses non-default locations outside the shared roots (112-155).",
+    "Read psana/psana/__init__.py. A normal import loads DataSource and psana.psexp.tools.mode, and imports mpi4py when mode == 'mpi'. Importing __init__ therefore loads many more modules than the shim did.",
+    "Read validation/issue308-nsight/plan-review-02.json and status.json for prior IDs and context. The earlier A/B importable delta was gpu_stream.py plus scripts and tests, so a cross-arm equality rule is still achievable with a full import.",
+    "Checked that the scope covers: separate worktrees and install roots, distinct roots, fresh shell per arm, no shim, a per-arm manifest check, an AST barrier check, a shared fixture, AB/BA order, negative host checks, keeping the correctness/NVTX/timeline criteria, no production edits, and no GPU claim."
+  ],
+  "limitations": [
+    "Plan-only review. No worktrees, builds, install manifests, activation scripts, host preflight output or Nsight reports exist at this commit, and I ran nothing.",
+    "Only file-read tools were available. I could not read build_psana.sh, meson.build or activate.sh generation at revisions A and B, so I could not confirm that both revisions' build scripts support --prefix, --build-dir and activate.sh in the same way.",
+    "The Perlmutter psana-build Conda environment was not inspected: its site-packages and .pth files, and the RPATH of installed extensions.",
+    "The full transitive import set of `import psana` at A and B was not traced. The earlier A/B delta comes from the prior review's reading of change.diff."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-BUILD-01",
+      "severity": "high",
+      "blocking": true,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 16,
+      "evidence": "The runner only 'clears inherited PYTHONPATH' before sourcing the arm's activation. The provenance check covers 'every imported psana module path/hash' (line 19). However, build_psana.sh:426-428 writes an activate.sh that *prepends* to PATH, PYTHONPATH and LD_LIBRARY_PATH, keeping inherited values. run.sbatch:18 also adds the Conda lib to LD_LIBRARY_PATH. If an install_psana/lib from the implementation checkout or the other arm is already in LD_LIBRARY_PATH, it is not removed. Shared libraries loaded indirectly by psana extensions (libxtcdata/libpsalg etc. under <prefix>/lib) could then resolve from the wrong arm without changing any psana module's __file__. Module path/hash checks would not catch this. The current default native prefix (compare.py:47, implementation checkout install_psana, python3.9 hard-coded) also has to be removed explicitly.",
+      "requested_change": "Give each arm a sanitized environment before sourcing: clear PYTHONPATH and LD_LIBRARY_PATH, and remove any install_psana/bin entry from PATH, before the fixed Conda/CUDA entries are added. Then in the probe, after imports and before capture, list loaded shared objects (e.g. /proc/self/maps). Require every psana/xtcdata/psalg native object to resolve under that arm's install root, and none under the other arm's root or the implementation checkout. Record the paths and hashes. Derive site-packages from the install's own Python version instead of hard-coding python3.9. Add a negative host check in which the other arm's lib directory is pre-seeded in LD_LIBRARY_PATH."
+    },
+    {
+      "id": "NSIGHT-BUILD-02",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 19,
+      "evidence": "The scope checks each arm's imports against its own install manifest, plus the barrier AST and harness/fixture hashes. It no longer says that the two arms must import the same module set with identical Python hashes except psana.gpu.gpu_stream. That was the core attribution rule in the superseded design (README.md:145-146, compare.py:87-93). With a normal `import psana`, __init__ pulls in DataSource and psexp (psana/__init__.py:1-7), which greatly widens the imported set. Per-arm manifest consistency alone would accept a run where some other imported module also differs between A and B, so a timeline difference could no longer be attributed to the barrier.",
+      "requested_change": "Keep the cross-arm rule explicitly. Require identical imported psana module names across both arms, and identical installed Python hashes for all of them except psana.gpu.gpu_stream. Also require the same native extension set by name (hashes recorded but allowed to differ, per line 13). Fail the run otherwise. Include a host negative check for a second differing module."
+    },
+    {
+      "id": "NSIGHT-BUILD-03",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 9,
+      "evidence": "The scope says to 'use the repository build_psana.sh' and the psana-build env. It does not say which script revision is used: each worktree's own pinned copy, or the current one pointed at the other tree. Using the current one is impossible, because repo_dir comes from BASH_SOURCE at build_psana.sh:41. It also does not fix the build options. build_psana.sh needs an activated Conda env with CONDA_PREFIX (253-263), not just PATH as in run.sbatch:15. Its behavior depends on --with-cuda versus nvcc on PATH (321-333) and on the build type. Nor does the scope require each worktree to be clean, without submodule or untracked changes, before building. An arm built with different flags, or from a modified tree, would invalidate the comparison while still recording the same source SHA.",
+      "requested_change": "State that each detached worktree is built with its own build_psana.sh at the pinned SHA. If either revision lacks --prefix, --build-dir or activate.sh support, the plan must stop and say so, not patch around it. Fix identical options for both arms: `conda activate psana-build`, the same build type, no --with-cuda (or the same choice for both), the same nvcc/PATH state, and fresh directories rather than reusing them. Record `git status --porcelain` (which must be empty) and HEAD before and after the build. Record meson-info/intro-buildoptions.json, compiler versions, the Python realpath and the CONDA_PREFIX of each arm, and check that build options are equal across arms."
+    },
+    {
+      "id": "NSIGHT-BUILD-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 13,
+      "evidence": "'Verify installed Python files match the pinned source' does not define how installed files map to source files. Meson installs a subset of files, may install generated files, and pip --prefix adds metadata and entry points (build_psana.sh:375-420). The first import also writes __pycache__ into the install, because bytecompile is -1. Without a defined mapping, the check is either too loose (only imported files) or fails spuriously.",
+      "requested_change": "Define the manifest. For every installed .py file under site-packages/psana, compare it to `git show <SHA>:psana/psana/<rel>`. List installed files that have no source counterpart as generated, with hashes. Ignore __pycache__. Write the manifest before the first import and keep it read-only for the run."
+    },
+    {
+      "id": "NSIGHT-BUILD-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 20,
+      "evidence": "The common fixture is to be 'extracted from the unchanged gather fixture'. The scope does not say how 'unchanged' is shown, or how the extracted copy is tied back to its origin. The prior design asserted that test_batched_gather.py was equal across arms (compare.py:59-60). 'Matching harness/fixture hashes' across arms is trivially true when both arms load the same shared file.",
+      "requested_change": "Record the blob hash of psana/psana/tests/gpu/integration/test_batched_gather.py at A and at B, assert they are equal, and record the revision and line range the fixture was extracted from. Store the extracted fixture's hash in both arms' JSON. Keep the fixture in a non-psana module name so it cannot shadow installed tests."
+    },
+    {
+      "id": "NSIGHT-BUILD-06",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight-builds/scope.md",
+      "line": 17,
+      "evidence": "Importing the real top-level psana (psana/__init__.py:1-17) loads DataSource and psexp.tools.mode, and imports mpi4py when mode == 'mpi'. Under srun this could initialize MPI, or add import work and CUDA context work that the shim run did not have. The scope does not say this must happen outside the captured range, or that PS_PARALLEL=none is still required. The README's claim that the probe does not exercise 'installed package initialization' (README.md:13) will also become false.",
+      "requested_change": "Keep PS_PARALLEL=none and the pinned CUDA and CuPy environment. Import psana and run the provenance checks before warmup and before the cudaProfilerApi capture starts. Record whether mpi4py was imported. Update the README's scope and source-isolation sections (README.md:11-16, 138-149) to describe installed-build isolation instead of the shim."
+    }
+  ]
+}
