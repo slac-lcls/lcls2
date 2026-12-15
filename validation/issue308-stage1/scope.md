@@ -25,6 +25,9 @@ The separate 128 MiB admission-sizing issue is excluded.
    submission records indexed by reserved slot. Each record owns its subbatch,
    immutable scope via that subbatch, batch identity/group-schedule context, slot
    token, allocation hold, pending reads/group keys, and completed read result.
+   Stage one enforces at most one unsubmitted manager record (the scheduler
+   remains serial); the registry and tokens prepare for later bounded admission.
+   A hold is entered only during its own issue or submit phase, never nested.
    Registration occurs before I/O; retain ownership through wait until execution
    submission transfers ownership or cancellation/cleanup completes.
 3. Thread the record's explicit slot/stream and batch context through grouped and
@@ -61,3 +64,33 @@ Review this plan before implementation, then review committed implementation and
 validation evidence. Default limit is three implementation review rounds, with a
 15-minute timeout per invocation. Record findings and responses; only a review of
 the latest code with no unresolved blockers plus passing required checks is a pass.
+
+## Plan-review resolutions (I308-PLAN-01 through 07)
+
+- Classify pressure by actual submission state, not exception type. Track successful
+  group keys even on partial issue failure. A post-I/O pressure error becomes a
+  terminal submission error, retains its record/token/hold, and cannot enter the
+  existing flush/trim/reissue handler. A pre-I/O failure cancels the record first;
+  retry recomputes its hold after trimming. Test a later-group pressure failure.
+- Trimming requires no active executions, reserved slots or submission records.
+  This prevents cached-capacity estimates from becoming stale under a hold.
+- Successful EventPool submission consumes its reservation into the occupied slot.
+  A clean submission failure leaves the token valid for the manager to cancel and
+  does not advance the ring or manager submit sequence. Unknown CUDA completion
+  consumes the token into the existing quarantined failed slot and advances only
+  the pool's existing failure ring bookkeeping. The manager releases the unused
+  hold remainder, never the quarantined execution. Stale tokens cannot release it.
+- Preserve execution flush before read-record cleanup. At the existing
+  _drain_pending_gpu_read cleanup entry, attempt every record and every pending key
+  even after errors. Release cancellable tokens and then unused holds only once
+  read completion is proven. Unknown completion retains both for a retry. This
+  occurs before group-pool, parser and reader close. Tests cover later-key drain,
+  retained unknown completion, repeated cleanup, and failure transfer to quarantine.
+- Reserved slots are excluded from active_count and skipped by producer retirement
+  and flush; expose reserved_count separately. Cancelling the head does not advance
+  the ring. A later reserved slot still cannot submit until the head is filled.
+- Preserve tolerant initialization for __new__ fixtures, and keep cleanup/issue/wait
+  method names. Update fixture private state and fake pools to the new record/token
+  API where necessary, preserving original behavioral assertions. Relevant fixtures
+  include test_gpu_admission, test_gpu_task, test_gpu_producer, group_test_support,
+  gpu_group_fixture, test_core, and test_gpu_process_batch_transitions.

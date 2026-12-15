@@ -1,1 +1,28 @@
-{"phase":"plan-review","base":"ad27ccad866b4f2b6c11e3b8a60522a83854d4de","branch":"fix/gpu-submission-ownership-308","implementation_round":0,"round_limit":3,"unresolved":[],"checks":[]}
+{
+  "phase": "revised-plan-review",
+  "base": "ad27ccad866b4f2b6c11e3b8a60522a83854d4de",
+  "branch": "fix/gpu-submission-ownership-308",
+  "implementation_round": 0,
+  "round_limit": 3,
+  "unresolved": [
+    "I308-PLAN-01",
+    "I308-PLAN-02",
+    "I308-PLAN-03",
+    "I308-PLAN-04"
+  ],
+  "checks": [
+    {
+      "name": "matching-base GPU unit suite",
+      "result": "1451 passed, 1 deselected",
+      "log": "../baseline-matching-native.log"
+    },
+    {
+      "name": "reservation regression negative control",
+      "result": "3 expected failures: reservation API absent",
+      "log": "../reservation-negative-control.log"
+    }
+  ],
+  "plan_commit": "e9fb32b41128eca7047cd0c6cecdef4ab35b993d",
+  "artifact_root": "notes/issue308_stage1_20261214",
+  "review_destination_consent": "User explicitly approved Claude API source/context disclosure in the session."
+}

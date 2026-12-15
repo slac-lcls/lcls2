@@ -1,0 +1,85 @@
+{
+  "reviewed_commit": "e9fb32b41128eca7047cd0c6cecdef4ab35b993d",
+  "verdict": "changes_requested",
+  "summary": "The stage-one plan in validation/issue308-stage1/scope.md is feasible and well scoped. It keeps ring-order submission and retirement, StepScope and transition ordering, and the absence of a BeginStep drain. It also leaves out fill-slots scheduling, out-of-order retirement and the 128 MiB sizing issue. However, several ownership and cleanup boundaries that the current source actually depends on are still unspecified. (1) A GpuMemoryPressureError can be raised after some group reads have already started, and the current retry path treats it as a pre-I/O failure. (2) _trim_gpu_caches only checks EventPool.active_count, so outstanding records and holds would not stop a trim, and a trim makes their hold estimates stale. (3) The plan does not say what happens to the token when EventPool.submit fails, in either the clean case or the quarantine case. (4) Close ordering for per-record cleanup is not stated. Concrete changes are listed in the findings. None of them needs stage-two concurrency.",
+  "checks": [
+    "Read validation/issue308-stage1/scope.md and status.json. status.json shows phase=plan-review, round 0, no checks recorded. For a document-only review, no runtime checks are required.",
+    "Inspected gpu_stream.py EventPool: the ring uses next_slot_id = _write_idx % n. begin_retire_next and finish_retire_next keep the slot occupied until its leases finish. On a clean submit failure the slot stays empty and _write_idx does not advance. On a failure where completion is unknown, a failed record is stored, _write_idx advances and the pool is quarantined.",
+    "Inspected gpu_events.py: the singletons _pending_gpu_read and _gpu_read_reservation, plus _issue_gpu_read, _issue_group_reads, _wait_gpu_read, _drain_pending_gpu_read, _retire_issue_and_yield (pressure retry), _trim_gpu_caches, _submit_gpu, _submit_group_gpu (which uses event_pool.next_stream implicitly), _close_resources and close() ordering, and the _submit_seq and _retire_seq transition gating.",
+    "Inspected gpu_input_group.py: plan_slots, issue_groups and _issue_reserved, where a partial failure leaves earlier groups pool-owned. Also read, parse_groups, poll, drain_idle and close.",
+    "Inspected gpu_kvikio_read.py: issue_group runs its own allocation_available check (it can raise GpuMemoryPressureError), _check_slot_available, wait_batch drains every future before raising, and trim_free_buffers skips only pending or held reader slots.",
+    "Inspected gpu_budget.py: _GpuAdmissionHold allows only one active hold per budget, _consume raises GpuMemoryPressureError when an allocation exceeds the estimate, and allocation_available follows the active hold.",
+    "Grepped GPU unit and integration tests for direct use of _pending_gpu_read, _gpu_read_reservation, _drain_pending_gpu_read, next_slot_id and next_stream, and read the admission, retry and submission-failure tests in test_gpu_admission.py."
+  ],
+  "limitations": [
+    "Plan-only review: no implementation exists yet, and no tests were run or claimed.",
+    "Read in full or in relevant part: gpu_stream.py, gpu_events.py, gpu_input_group.py, gpu_kvikio_read.py (lines 180-470), and the hold class in gpu_budget.py. Read only through grep or excerpts: the parser (gpudgram GpuXtcBatchPool), preparers, gpu_task_worker, gpu_group_schedule and most test files.",
+    "Did not check against older GPU design notes; under the agreed scope, current source supersedes them.",
+    "No reads were denied."
+  ],
+  "findings": [
+    {
+      "id": "I308-PLAN-01",
+      "severity": "high",
+      "blocking": true,
+      "file": "psana/psana/gpu/gpu_events.py",
+      "line": 1373,
+      "evidence": "_retire_issue_and_yield catches every GpuMemoryPressureError from _issue_gpu_read as an 'Admission failed before I/O' case: it flushes, trims and reissues. In the group path, _issue_group_reads calls inputs.issue_groups (gpu_events.py:1263), which issues groups one at a time through _issue_reserved (gpu_input_group.py:135-152). A later group can raise GpuMemoryPressureError from reader.issue_group's allocation_available check (gpu_kvikio_read.py:276-277), or from the hold's _consume when the allocation exceeds the estimate (gpu_budget.py:145-147). By then earlier groups are already pending and owned by the pool. Today this fails safe only because _pending_gpu_read was set to a non-None list, so the retry raises 'already outstanding'. Plan step 4 says 'pre-I/O admission failure releases reservation'. If the new records classify failures by exception type, the record could be cancelled, or the reissue could hit a duplicate group, while reads are still in flight.",
+      "requested_change": "In step 4, define pre-I/O versus post-I/O by the record's own state (for example 'no read submitted' versus 'one or more keys/pending registered'), not by exception type. A pressure error after any read has started must leave the record owned and drainable, and must not reach the flush/trim/reissue retry; the retry may only run for records with no submitted I/O. Add a manager test where group 1 issues and group 2 raises GpuMemoryPressureError. The test should show no retry, no token release, no second issue of group 1, and that close drains it."
+    },
+    {
+      "id": "I308-PLAN-02",
+      "severity": "medium",
+      "blocking": true,
+      "file": "psana/psana/gpu/gpu_events.py",
+      "line": 791,
+      "evidence": "_trim_gpu_caches only refuses when event_pool.active_count is non-zero. It then runs group_inputs.drain_idle, reader.trim_free_buffers, parser.trim_free_buffers and preparer.trim_slot_buffers. The reader skips pending or held slots, but preparers and the parser do not know about reservations. Holds are sized as growth over the current cached buffer: allocation_requirements(nbytes, old) at gpu_kvikio_read.py:235-237, plus _task_input_requirements(events, slot). Trimming a buffer after a hold was computed turns the real allocation into full size, which breaks the 'complete growth reserved before I/O' contract (_consume raises). Reservations are on empty slots and are not counted by active_count, so the per-record design adds state this guard cannot see.",
+      "requested_change": "Say in the plan that cache trimming requires no outstanding submission records, reservations or holds (or an explicit record-aware check), not just active_count == 0. Also say that the pressure retry cancels the failed pre-I/O record before trimming and recomputes the hold afterwards. Add a CPU test showing that trim raises, or does nothing, while a record or reservation is outstanding."
+    },
+    {
+      "id": "I308-PLAN-03",
+      "severity": "medium",
+      "blocking": true,
+      "file": "psana/psana/gpu/gpu_stream.py",
+      "line": 340,
+      "evidence": "EventPool.submit has two failure outcomes. (a) Completion is proven: release_storage runs, the slot stays None, _write_idx is unchanged, and the error is re-raised. (b) Completion is unknown: a failed _EventSlot is stored, _write_idx advances, and the pool is added to _failed_execution_pools. The manager increments _submit_seq only after success (gpu_events.py:1163). Plan step 1/4 only says 'submission failure respects EventPool/parser quarantine' and 'cancellation must not ... advance delivery order'. It does not say whether the token is consumed, still valid or cancelled in each case, or how the record's hold is released.",
+      "requested_change": "Define how the token and record end up in each case. In (a), the token returns to cancellable, or is cancelled; ring position and _submit_seq do not move; the hold is closed once. In (b), the token is consumed into the quarantined failed slot; the record releases only the unconsumed hold remainder; nothing is reused until a retried flush or close proves completion. Add EventPool CPU tests for both, including that a stale token from (b) is rejected."
+    },
+    {
+      "id": "I308-PLAN-04",
+      "severity": "medium",
+      "blocking": true,
+      "file": "psana/psana/gpu/gpu_events.py",
+      "line": 1741,
+      "evidence": "Today _close_resources calls _drain_pending_gpu_read first, then _group_inputs.close, parser.close, budget.drain_failed_allocations and gpu_reader.close. close() only reaches _close_resources after the flush succeeds, and leaves owners in place if the flush fails. test_gpu_serial_close.py:43 pins 'read-drain' before 'reader-close'. In the group path, _wait_gpu_read and _drain_pending_gpu_read stop at the first failing read(key) and clear ownership in finally. Any remaining keys are then drained only by InputGroupPool.close. Plan step 4 says cleanup 'attempts every outstanding record' but gives no ordering.",
+      "requested_change": "State the cleanup order explicitly. First, every record's pending reads are drained, attempting every key even after a failure. Next, cancellable tokens are released after the pool flush succeeds. Then holds are closed. All of this happens before _group_inputs.close, parser.close and gpu_reader.close, and record cleanup takes over the single entry point _drain_pending_gpu_read uses today. Also state that a record whose completion is unknown keeps its token and hold so close() can be retried. Add a test showing that a failure on key 1 still drains key 2 before the reader closes."
+    },
+    {
+      "id": "I308-PLAN-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/gpu_budget.py",
+      "line": 134,
+      "evidence": "_GpuAdmissionHold.__enter__ raises if another hold is active, and allocation_available follows only the active hold. The plan gives each record its own hold but still schedules one record at a time. The current guard 'a pre-issued GPU read is already outstanding' (gpu_events.py:1316-1318) is the only manager-level enforcement, and records replace it.",
+      "requested_change": "Say that stage one still enforces at most one unsubmitted record in the manager (an assertion that replaces the singleton guard), and that a record's hold is only entered during its own issue or submit phase. Leave multiple in-flight records to stage two."
+    },
+    {
+      "id": "I308-PLAN-06",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/gpu_stream.py",
+      "line": 125,
+      "evidence": "begin_retire_next, flush, active_count and pinned_bytes all treat an empty (None) slot as free. Reserved slots stay empty until submission, so these paths will skip them silently. The plan allows reserving several distinct free slots while submission must stay in ring order, but it does not say what happens when the head reservation is cancelled while a later slot stays reserved.",
+      "requested_change": "State that reservations are not counted by active_count and are not visible to begin_retire_next or flush. Also state that cancelling the head reservation leaves _write_idx unchanged, so a later reservation still cannot submit out of order. Add both points to the CPU EventPool tests."
+    },
+    {
+      "id": "I308-PLAN-07",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/tests/gpu/unit/test_gpu_admission.py",
+      "line": 234,
+      "evidence": "Many unit and integration fixtures build the manager with __new__ and set or stub private state directly. Examples: _pending_gpu_read in group_test_support.py:28, test_core.py:395 and test_gpu_process_batch_transitions.py:74; _drain_pending_gpu_read in test_gpu_serial_close.py:43 and test_gpu_retirement.py:174; event_pool=NS(next_slot_id=0) without any reservation API in test_gpu_admission.py:234; _issue_gpu_read(None, 0) and _wait_gpu_read(pending) signatures. The acceptance criterion 'existing ... tests remain passing' does not say whether these fixtures may be changed.",
+      "requested_change": "Either keep getattr-tolerant lazy initialization and the existing method names so __new__-built managers and stub pools keep working, or list the fixtures that will be updated and require each change to keep the original assertion's intent (ordering, hold release, retry after trim)."
+    }
+  ]
+}

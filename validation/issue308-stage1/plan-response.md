@@ -1,0 +1,1 @@
+All seven plan findings accepted. The scope now defines the failure-state distinction, trim guard, successful/clean-failure/quarantined token outcomes, cleanup order, serial manager admission, reservation cancellation order, and fixture migration. These are implementation acceptance criteria; no stage-two scheduler work is added.
