@@ -25,7 +25,7 @@ def manager(io, capacity=6004, *, max_events=0):
     m.configs = [None, None]
     m._gpu_file_epochs = GpuFileEpochs(m.dm)
     m._first_batch_logged, m._done, m._closed = True, False, False
-    m._n_events, m._pending_gpu_read = 0, None
+    m._n_events, m._gpu_submissions = 0, {}
     m.run = NS(_handle_transition=lambda _: None)
     io.files = {'/fast': bytes(i % 256 for i in range(1000)),
                 '/slow': b'x' * 10000}

@@ -71,7 +71,7 @@ class _Harness:
         m._done = False
         m._closed = False
         m._group_inputs = None
-        m._pending_gpu_read = None
+        m._gpu_submissions = {}
         m.gpu_reader = None
         m.dsparms = NS(max_events=0, gpu_bulk_read=False)
         m.log_memory = m.log_high_water = lambda *a: None

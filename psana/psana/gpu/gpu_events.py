@@ -21,6 +21,23 @@ from psana.psexp.event_manager import EventManager
 from psana.psexp.packet_footer import PacketFooter
 
 
+@dataclass(eq=False)
+class _GpuSubmission:
+    """Controller ownership from slot reservation through execution transfer."""
+
+    subbatch: object
+    slot: object
+    batch_id: int
+    scope: object
+    group_inputs: object = None
+    group_schedule: object = None
+    hold: object = None
+    pending: object = None
+    read: object = None
+    ready: bool = False
+    failed: bool = False
+
+
 class _GpuOnlyDgram:
     """Minimal L1Accept metadata for an event whose streams all went GPU-only.
 
@@ -280,10 +297,9 @@ class GpuEventManager:
         self.gpu_reader = None
         self.gpu_xtc_configs = None
         self.gpu_xtc_parser = None
-        # At most one KvikIO read is pre-issued ahead of the CPU event loop.
-        # Keep explicit ownership so generator close/early termination can
-        # drain it before gpu_reader.close() releases its buffers.
-        self._pending_gpu_read = None
+        # Stage one still issues one subbatch at a time. Records retain their
+        # own slot, context and hold through read completion and submission.
+        self._gpu_submissions = {}
 
         self._setup_gpu_pipeline()
 
@@ -780,16 +796,35 @@ class GpuEventManager:
         return requirements
 
 
-    def _close_gpu_reservation(self):
-        hold = getattr(self, '_gpu_read_reservation', None)
-        if hold is not None:
-            hold.close()
-            self._gpu_read_reservation = None
+    def _owned_submission(self, submission):
+        if (not isinstance(submission, _GpuSubmission)
+                or getattr(self, '_gpu_submissions', {}).get(
+                    submission.slot.slot_id) is not submission):
+            raise RuntimeError('attempted to use an unowned GPU submission')
+        return submission
+
+    def _release_submission(self, submission):
+        """Return unused admission credit after reads or execution transfer.
+
+        A consumed token belongs to EventPool (including its quarantine); never
+        cancel or free that execution here. The caller proves read completion.
+        """
+        self._owned_submission(submission)
+        if self.event_pool.reservation_active(submission.slot):
+            self.event_pool.cancel_reservation(submission.slot)
+        if submission.hold is not None:
+            submission.hold.close()
+            submission.hold = None
+        del self._gpu_submissions[submission.slot.slot_id]
+        submission.pending = submission.read = None
+        submission.subbatch = submission.group_schedule = None
+        submission.group_inputs = None
 
     def _trim_gpu_caches(self):
         """Called only after execution leases drain; input pins remain authoritative."""
-        if self.event_pool.active_count:
-            raise RuntimeError('cannot trim input buffers with active executions')
+        if (self.event_pool.active_count or self.event_pool.reserved_count
+                or getattr(self, '_gpu_submissions', {})):
+            raise RuntimeError('cannot trim input buffers with active executions or reservations')
         if getattr(self, '_group_inputs', None) is not None:
             self._group_inputs.drain_idle()
         self.gpu_reader.trim_free_buffers()
@@ -1149,17 +1184,21 @@ class GpuEventManager:
         )
         return EventEnvelope(dgrams=envelope.dgrams, gpu_state=state)
 
-    def _submit_gpu(self, subbatch, gpu_read, event_envelopes):
-        """Submit one input execution with its completion and owner leases."""
-        hold = getattr(self, '_gpu_read_reservation', None)
+    def _submit_gpu(self, subbatch, submission, event_envelopes):
+        """Transfer one ready read owner into an execution and its leases."""
+        self._owned_submission(submission)
+        if submission.subbatch is not subbatch or not submission.ready or submission.failed:
+            raise RuntimeError('GPU submission is not ready for this subbatch')
         try:
-            with hold if hold is not None else nullcontext():
-                if getattr(self, '_group_inputs', None) is not None:
-                    record = self._submit_group_gpu(subbatch, gpu_read, event_envelopes)
+            with submission.hold if submission.hold is not None else nullcontext():
+                if submission.group_inputs is not None:
+                    record = self._submit_group_gpu(subbatch, submission, event_envelopes)
                 else:
-                    record = self._submit_per_dgram_gpu(subbatch, gpu_read, event_envelopes)
+                    record = self._submit_per_dgram_gpu(subbatch, submission, event_envelopes)
         finally:
-            self._close_gpu_reservation()
+            # Clean failures leave a cancellable token; unknown CUDA completion
+            # has already transferred it into the pool's quarantined slot.
+            self._release_submission(submission)
         self._submit_seq = getattr(self, '_submit_seq', 0) + 1
         output_d2h = getattr(self, '_output_d2h', None)
         if output_d2h is not None:
@@ -1174,12 +1213,12 @@ class GpuEventManager:
                 raise
         return record
 
-    def _submit_per_dgram_gpu(self, subbatch, gpu_read, event_envelopes):
+    def _submit_per_dgram_gpu(self, subbatch, submission, event_envelopes):
         return self.event_pool.submit(
-            subbatch, gpu_read, event_envelopes, getattr(self, "input_preparers", {}),
-            xtc_parser=self.gpu_xtc_parser,
-            batch_id=getattr(self, "_input_batch_id", 0),
-            **self._task_submission(getattr(subbatch, 'scope', None)))
+            subbatch, submission.read, event_envelopes, getattr(self, "input_preparers", {}),
+            xtc_parser=self.gpu_xtc_parser, reservation=submission.slot,
+            batch_id=submission.batch_id,
+            **self._task_submission(submission.scope))
 
     def _task_submission(self, scope=None):
         task = getattr(self, '_gpu_task', None)
@@ -1206,14 +1245,15 @@ class GpuEventManager:
                     step_scope=scope, run_instance=getattr(self, 'run_instance', None),
                     task_workers=getattr(self, '_task_workers', None))
 
-    def _submit_group_gpu(self, subbatch, pending, event_envelopes):
-        inputs = self._group_inputs
-        inputs.parse_groups(pending, self.gpu_xtc_parser, self.event_pool.next_stream)
-        groups = self._group_schedule.groups_for(subbatch._start, subbatch._end)
+    def _submit_group_gpu(self, subbatch, submission, event_envelopes):
+        inputs = submission.group_inputs
+        inputs.parse_groups(submission.pending, self.gpu_xtc_parser,
+                            self.event_pool.reserved_stream(submission.slot))
+        groups = submission.group_schedule.groups_for(subbatch._start, subbatch._end)
         windows, uses, transferred = [], {}, []
         try:
             for group in groups:
-                key = (self._input_batch_id, group.group_id)
+                key = (submission.batch_id, group.group_id)
                 window = inputs.window(key)
                 windows.append(window)
                 for d in group.dgrams:
@@ -1223,8 +1263,8 @@ class GpuEventManager:
                         uses.setdefault(window, use)
             return self.event_pool.submit(
                 subbatch, None, event_envelopes, getattr(self, "input_preparers", {}),
-                batch_id=self._input_batch_id, input_windows=windows, input_uses=uses,
-                **self._task_submission(getattr(subbatch, 'scope', None)))
+                batch_id=submission.batch_id, input_windows=windows, input_uses=uses,
+                reservation=submission.slot, **self._task_submission(submission.scope))
         finally:
             error = None
             for use in transferred:
@@ -1236,10 +1276,11 @@ class GpuEventManager:
             if error is not None:
                 raise error
 
-    def _issue_group_reads(self, subbatch, slot_id):
+    def _issue_group_reads(self, submission):
         from .gpu_budget import allocation_growth_bytes
-        inputs = self._group_inputs
-        groups = self._group_schedule.new_groups(subbatch._start, subbatch._end)
+        subbatch = submission.subbatch
+        inputs = submission.group_inputs
+        groups = submission.group_schedule.new_groups(subbatch._start, subbatch._end)
         slots = inputs.plan_slots(groups)
         if slots is None:
             raise GpuMemoryPressureError('input groups await stream credit or raw slots')
@@ -1250,22 +1291,18 @@ class GpuEventManager:
         if n_dgrams:
             requirements += self.gpu_xtc_parser.allocation_requirements(n_dgrams, groups=True)
         events = self._event_memory(subbatch)
-        requirements += self._task_input_requirements(events, slot_id)
-        hold = self._gpu_budget.hold(allocation_growth_bytes(requirements),
-                                     margin=self._admission_margin)
-        self._gpu_read_reservation = hold
-        pending = []
-        self._pending_gpu_read = pending
-        with hold:
-            # On partial failure the pool owns started reads, even though this
-            # pending list and the schedule stay unpopulated. The non-None
-            # _pending_gpu_read guard prevents reissue; pool.close drains them.
-            keys = inputs.issue_groups(self._input_batch_id, groups, slots=slots)
+        requirements += self._task_input_requirements(events, submission.slot.slot_id)
+        submission.hold = self._gpu_budget.hold(allocation_growth_bytes(requirements),
+                                                margin=self._admission_margin)
+        submission.pending = []
+        with submission.hold:
+            # The pool appends each successful key before issuing another group.
+            # A partial failure therefore cannot masquerade as pre-I/O pressure.
+            keys = inputs.issue_groups(submission.batch_id, groups, slots=slots,
+                                       issued_keys=submission.pending)
             if keys is None:
                 raise RuntimeError('reserved input groups became unavailable')
-            pending.extend(keys)
-            self._group_schedule.issued.update(group.group_id for group in groups)
-        return pending
+            submission.group_schedule.issued.update(group.group_id for group in groups)
 
     def _yield_ready(self, ready, device_released=False):
         if ready is None:
@@ -1312,52 +1349,99 @@ class GpuEventManager:
         yield from self._release_transitions(max_seq=retired_before)
 
     def _issue_gpu_read(self, subbatch, slot_id):
-        """Issue and own the single read allowed ahead of CPU processing."""
-        if (getattr(self, '_pending_gpu_read', None) is not None
-                or getattr(self, '_gpu_read_reservation', None) is not None):
-            raise RuntimeError("a pre-issued GPU read is already outstanding")
-        if getattr(self, '_group_inputs', None) is not None:
-            return self._issue_group_reads(subbatch, slot_id)
-        hold = self._reserve_gpu_subbatch(subbatch, slot_id)
-        try:
-            with hold:
-                pending = self.gpu_reader.issue_batch(subbatch, self.dm, slot_id=slot_id)
-        except BaseException:
-            hold.close()
-            raise
-        self._gpu_read_reservation = hold
-        self._pending_gpu_read = pending
-        return pending
+        """Reserve a slot and register its owner before issuing any reads.
 
-    def _wait_gpu_read(self, pending):
-        """Complete a read and relinquish its controller-side ownership."""
-        if getattr(self, '_pending_gpu_read', None) is not pending:
-            raise RuntimeError("attempted to wait for an unowned GPU read")
+        Stage one intentionally retains serial admission. Removing this guard
+        requires the stage-two progress scheduler and readiness dependencies.
+        """
+        if not hasattr(self, '_gpu_submissions'):
+            self._gpu_submissions = {}
+        if self._gpu_submissions:
+            raise RuntimeError('a pre-issued GPU submission is already outstanding')
+        if slot_id != self.event_pool.next_slot_id:
+            raise RuntimeError('GPU read admission must follow ring order')
+        token = self.event_pool.reserve_slot(slot_id)
+        submission = _GpuSubmission(
+            subbatch, token, getattr(self, '_input_batch_id', 0),
+            getattr(subbatch, 'scope', None), getattr(self, '_group_inputs', None),
+            getattr(self, '_group_schedule', None))
+        self._gpu_submissions[slot_id] = submission
         try:
-            if getattr(self, '_group_inputs', None) is not None:
-                for key in pending:
-                    self._group_inputs.read(key)
-                return pending
-            return self.gpu_reader.wait_batch(pending)
-        except BaseException:
-            self._close_gpu_reservation()
+            if submission.group_inputs is not None:
+                self._issue_group_reads(submission)
+            else:
+                submission.hold = self._reserve_gpu_subbatch(subbatch, slot_id)
+                with submission.hold:
+                    submission.pending = self.gpu_reader.issue_batch(
+                        subbatch, self.dm, slot_id=slot_id)
+        except BaseException as exc:
+            submission.failed = True
+            if submission.pending:
+                # Earlier groups are still owned and must be drained by close.
+                # Never let post-I/O pressure reach the admission retry handler.
+                if isinstance(exc, GpuMemoryPressureError):
+                    raise RuntimeError('GPU input submission failed after reads started') from exc
+            else:
+                # Reader.issue_batch drains its own partial request before
+                # raising; group issuance records any earlier successful reads.
+                self._release_submission(submission)
             raise
-        finally:
-            self._pending_gpu_read = None
+        return submission
+
+    def _reads_complete(self, submission):
+        if submission.group_inputs is not None:
+            return submission.group_inputs.reads_complete(submission.pending)
+        return submission.pending is None or submission.pending.completed
+
+    def _wait_gpu_read(self, submission):
+        """Collect this owner's reads, retaining its reservation until submit."""
+        self._owned_submission(submission)
+        if submission.failed:
+            raise RuntimeError('GPU submission failed; drain it before closing')
+        if submission.ready:
+            return submission
+        error = None
+        try:
+            if submission.group_inputs is not None:
+                for key in submission.pending:
+                    try:
+                        submission.group_inputs.read(key)
+                    except BaseException as exc:
+                        if error is None:
+                            error = exc
+                if error is not None:
+                    raise error
+            else:
+                submission.read = self.gpu_reader.wait_batch(submission.pending)
+        except BaseException:
+            submission.failed = True
+            if self._reads_complete(submission):
+                self._release_submission(submission)
+            raise
+        submission.ready = True
+        return submission
 
     def _drain_pending_gpu_read(self):
-        """Finish a pre-issued read before the reader and buffers are closed."""
-        pending = getattr(self, '_pending_gpu_read', None)
-        try:
-            if pending is not None:
-                if getattr(self, '_group_inputs', None) is not None:
-                    for key in pending:
-                        self._group_inputs.read(key)
-                else:
-                    self.gpu_reader.wait_batch(pending)
-        finally:
-            self._pending_gpu_read = None
-            self._close_gpu_reservation()
+        """Drain all read owners before group/parser/reader shutdown.
+
+        Attempt every owner and every key. Unknown completion keeps both token
+        and hold for retry; completed failures may safely return unused credit.
+        """
+        error = None
+        for submission in tuple(getattr(self, '_gpu_submissions', {}).values()):
+            try:
+                if submission.group_inputs is not None:
+                    submission.group_inputs.drain_reads(submission.pending)
+                elif submission.pending is not None and not submission.pending.completed:
+                    self.gpu_reader.wait_batch(submission.pending)
+            except BaseException as exc:
+                if error is None:
+                    error = exc
+            finally:
+                if self._reads_complete(submission):
+                    self._release_submission(submission)
+        if error is not None:
+            raise error
 
     def _retire_issue_and_yield(self, subbatch):
         """Expose parsed inputs before draining consumers and reusing a slot."""

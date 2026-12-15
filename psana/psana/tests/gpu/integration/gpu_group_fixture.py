@@ -86,7 +86,7 @@ def group_case(tmp_path, mixed_packet, fast_padding=0, slow_padding=1024**2):
     m._gpu_file_epochs = GpuFileEpochs(m.dm)
     m.configs = [config, config]
     m._first_batch_logged, m._done, m._closed = True, False, False
-    m._n_events, m._pending_gpu_read = 0, None
+    m._n_events, m._gpu_submissions = 0, {}
     packet = mixed_packet(fast_size=fast_size, slow_size=slow_size,
                           timestamp_base=timestamp_base)
     return NS(manager=m, packet=packet, expected=expected, handles=handles,

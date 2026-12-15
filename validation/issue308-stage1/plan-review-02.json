@@ -1,0 +1,31 @@
+{
+  "reviewed_commit": "0b925d3fed059f083834a8d8c5310e3834b3d7b1",
+  "verdict": "pass",
+  "summary": "The revised stage-one plan resolves I308-PLAN-01 through I308-PLAN-07 at the plan level. The resolutions are in the \"Plan-review resolutions\" section of scope.md (lines 68-96). Each one fits the current source:\n(01) Pressure errors are classified by actual submission state, so post-I/O errors cannot reach the single handler at gpu_events.py:1373.\n(02) The trim guard is widened to cover reserved slots and records, and the pre-I/O retry cancels the record before trimming and recomputes the hold afterwards.\n(03) The plan defines what happens to the token for a successful submit, a clean failure and a quarantined unknown-completion failure, and says neither failure moves the ring or _submit_seq.\n(04) Close order is: flush, then drain every record and every key, then release tokens, then holds. This all happens before the group pool, parser and reader close. Owners whose completion is unknown are kept for a retry.\n(05) The manager still allows at most one unsubmitted record, and holds are never nested.\n(06) Reserved slots are kept out of active_count, retirement and flush. A reserved_count is added, and cancelling the head does not advance the ring.\n(07) The plan lists which fixtures move to the new API and keeps their original assertions.\nI found no new blocking gaps. The plan stays within stage one: it adds no progress scheduler, no out-of-order submission or retirement, no BeginStep drain and no StepScope change. The only new finding is a stale unresolved list in status.json, which is non-blocking.",
+  "checks": [
+    "Read validation/issue308-stage1/scope.md, plan-response.md, plan-review.json and status.json at 0b925d3fe.",
+    "Matched each I308-PLAN-01..07 requested_change against the scope.md resolutions (lines 68-96) and plan steps 1-4.",
+    "Read gpu_events.py: _trim_gpu_caches (789-799) only checks active_count today, and the plan widens the guard to cover reservations and records (resolves 02). _submit_gpu (1152-1175) closes the hold in finally and increments _submit_seq only after success, which matches the 03 resolution. _issue_group_reads, _issue_gpu_read, _wait_gpu_read, _drain_pending_gpu_read and _retire_issue_and_yield are at 1239-1378. _close_resources (1734-1766) and close() flush before _close_resources, which matches the 04 order.",
+    "Grepped psana for 'except ... GpuMemoryPressureError'. The only handler is gpu_events.py:1373, so turning a post-I/O pressure error into a terminal error cannot be caught and retried anywhere else.",
+    "Read gpu_input_group.py issue_groups and _issue_reserved (114-153). Earlier groups stay pool-owned when a later group fails, and keys are lost to the caller today. The plan explicitly adds tracking of successful keys on partial failure, which is feasible.",
+    "Read gpu_kvikio_read.py issue_batch, _submit_read and wait_batch (293-412). In the per-dgram path, a pressure error (_ensure_slot_buffer via hold._consume) can only happen before any pread, and submission errors drain internally. So pre-I/O classification is well defined there.",
+    "Read gpu_budget.py _GpuAdmissionHold (126-159). A hold may be exited and re-entered later, and close() only returns the unconsumed remainder. This supports 'retain the inactive hold across issue and submit' and 'release only the unused hold remainder on quarantine'.",
+    "Checked the plan against the project contracts: buffers and leases are retained until completion; failed joins and unknown-completion owners are kept for retry; growth is reserved before I/O, with the hold recomputed after a trim; StepScope stays immutable; there is no BeginStep drain; and stage-two scheduling is not required."
+  ],
+  "limitations": [
+    "This is a document-only review. No implementation exists, and I did not run or claim any tests. status.json references baseline logs (../baseline-matching-native.log and ../reservation-negative-control.log) that I did not read. They are not required for a plan-level pass.",
+    "Source was read in relevant parts only: gpu_events.py, gpu_input_group.py, gpu_kvikio_read.py and gpu_budget.py. I did not re-read gpu_stream.py or the test fixtures in this round; for those I relied on the prior round's inspection recorded in plan-review.json.",
+    "No reads were denied."
+  ],
+  "findings": [
+    {
+      "id": "I308-PLAN-08",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-stage1/status.json",
+      "line": 7,
+      "evidence": "status.json still lists I308-PLAN-01..04 as unresolved. Meanwhile plan-response.md says all seven were accepted, and scope.md lines 68-96 contain the resolutions. The tracker is now out of date for the revised plan.",
+      "requested_change": "Once this re-review is recorded, update status.json: clear or mark resolved the unresolved list for PLAN-01..07, and move the phase to implementation."
+    }
+  ]
+}

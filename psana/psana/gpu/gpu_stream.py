@@ -20,6 +20,13 @@ from dataclasses import dataclass, field
 _failed_execution_pools = set()
 
 
+@dataclass(frozen=True, eq=False)
+class _SlotReservation:
+    """Identity token for an empty slot; not a CUDA completion token."""
+
+    slot_id: int
+
+
 @dataclass
 class _EventSlot:
     """One occupied execution slot and its eventual host-result handles."""
@@ -82,6 +89,7 @@ class EventPool:
         # Each slot is an _EventSlot or None. Its leases include terminal
         # result leases and references to independently owned input windows.
         self._slots: list = [None] * n
+        self._reservations = [None] * n
         self._write_idx = 0
         # Slot currently exposed between begin_retire_next() and
         # finish_retire_next().  Keeping it in _slots preserves ownership
@@ -106,6 +114,48 @@ class EventPool:
     def next_stream(self):
         """Producer stream for parsing the next execution's transient inputs."""
         return self._streams[self.next_slot_id]
+
+    def reserve_slot(self, slot_id=None):
+        """Claim an empty slot without waiting or advancing submission order.
+
+        With no explicit slot, return the first free slot in ring order, or
+        None if all are occupied/reserved. Submission still follows the ring:
+        cancelling its head does not let a later reservation skip that head.
+        """
+        if slot_id is None:
+            slot_id = next((slot for i in range(self._n)
+                            for slot in [(self._write_idx + i) % self._n]
+                            if self._slots[slot] is None
+                            and self._reservations[slot] is None), None)
+            if slot_id is None:
+                return None
+        if not 0 <= slot_id < self._n:
+            raise IndexError(slot_id)
+        if self._slots[slot_id] is not None:
+            raise RuntimeError(f'GPU execution slot {slot_id} is occupied')
+        if self._reservations[slot_id] is not None:
+            raise RuntimeError(f'GPU execution slot {slot_id} is reserved')
+        token = _SlotReservation(slot_id)
+        self._reservations[slot_id] = token
+        return token
+
+    def reservation_active(self, token):
+        return (isinstance(token, _SlotReservation)
+                and 0 <= token.slot_id < self._n
+                and self._reservations[token.slot_id] is token)
+
+    def _check_reservation(self, token):
+        if not self.reservation_active(token):
+            raise RuntimeError('stale or foreign GPU slot reservation')
+
+    def reserved_stream(self, token):
+        self._check_reservation(token)
+        return self._streams[token.slot_id]
+
+    def cancel_reservation(self, token):
+        """Release an unsubmitted claim; the caller must first drain its I/O."""
+        self._check_reservation(token)
+        self._reservations[token.slot_id] = None
 
     def begin_retire_next(self):
         """Synchronize the outgoing producer but retain its slot lease.
@@ -165,6 +215,7 @@ class EventPool:
         xtc_parser=None, *, input_windows=None, input_uses=None, batch_id=0,
         task=None, detector_bindings=None, task_constants=None, run=None,
         step_generation=0, step_scope=None, run_instance=None, task_workers=None,
+        reservation=None,
     ):
         """Queue execution using owned inputs, independently of its slot ID.
 
@@ -178,6 +229,12 @@ class EventPool:
         from psana.gpu.gpu_input import GpuEventDgrams, InputSlotLease
 
         slot = self.next_slot_id
+        if reservation is not None:
+            self._check_reservation(reservation)
+            if reservation.slot_id != slot:
+                raise RuntimeError('GPU slot submission must follow ring order')
+        elif self._reservations[slot] is not None:
+            raise RuntimeError(f'GPU execution slot {slot} is reserved')
         if self._slots[slot] is not None:
             raise RuntimeError(
                 f"EventPool slot {slot} was submitted before retirement finished"
@@ -352,6 +409,7 @@ class EventPool:
                 failed.release_storage()
             except BaseException:
                 self._slots[slot] = failed
+                self._reservations[slot] = None
                 self._write_idx += 1
                 _failed_execution_pools.add(self)
                 raise
@@ -360,6 +418,7 @@ class EventPool:
                     owned_window.close()
             raise
         self._slots[slot] = record
+        self._reservations[slot] = None
         self._write_idx += 1
         return record
 
@@ -412,6 +471,11 @@ class EventPool:
     def active_count(self) -> int:
         """Occupied executions, including one exposed during retirement."""
         return sum(record is not None for record in self._slots)
+
+    @property
+    def reserved_count(self) -> int:
+        """Unsubmitted claims, excluded from execution retirement and flush."""
+        return sum(token is not None for token in self._reservations)
 
     def pinned_bytes(self):
         """Include metadata uploads retained after an unproven failed drain."""

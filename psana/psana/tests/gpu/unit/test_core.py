@@ -392,7 +392,7 @@ def _new_gpu_events(log, pending=()):
     events._n_events = 0
     events._done = False
     events._closed = False
-    events._pending_gpu_read = None
+    events._gpu_submissions = {}
     from psana.gpu.gpu_budget import _GpuBudget
 
     events._gpu_budget = _GpuBudget(limit_bytes=1024**4)  # 1 TiB sentinel

@@ -130,6 +130,7 @@ def test_trimming_checks_occupied_executions_including_retirement():
     from psana.gpu.gpu_stream import EventPool
     pool = EventPool.__new__(EventPool)
     pool._n, pool._slots = 2, [None, object()]
+    pool._reservations = [None, None]
     manager = GpuEventManager.__new__(GpuEventManager)
     manager.event_pool = pool
     calls = []
@@ -207,9 +208,13 @@ def test_source_presence_controls_detector_cost():
     assert [e.detector_bytes for e in costs] == [10, 10]
 
 
-def test_admission_failure_precedes_issue_and_releases_failed_issue_hold():
+from test_gpu_submission_ownership import pool  # noqa: F401
+
+
+def test_admission_failure_precedes_issue_and_releases_failed_issue_hold(pool):
     manager = GpuEventManager.__new__(GpuEventManager)
-    manager._pending_gpu_read = None
+    manager._gpu_submissions = {}
+    manager.event_pool = pool
     manager.dsparms = NS(gpu_bulk_read=False)
     manager.dm = None
     budget = _GpuBudget(100)
@@ -225,7 +230,7 @@ def test_admission_failure_precedes_issue_and_releases_failed_issue_hold():
     manager.gpu_reader.issue_batch = fail
     with pytest.raises(RuntimeError, match='I/O submission failure'):
         manager._issue_gpu_read(None, 0)
-    assert budget._held == 0 and manager._pending_gpu_read is None
+    assert budget._held == 0 and not manager._gpu_submissions and pool.reserved_count == 0
 
 
 def test_pressure_drains_consumer_delivery_before_trimming_and_retry():
@@ -258,24 +263,32 @@ def test_pressure_drains_consumer_delivery_before_trimming_and_retry():
     assert finished.value.value is pending and len(attempts) == 2
 
 
-def test_wait_and_submission_failures_return_unused_progress_credit():
+def test_wait_and_submission_failures_return_unused_progress_credit(pool, monkeypatch):
+    from psana.gpu.gpu_events import _GpuSubmission
     manager = GpuEventManager.__new__(GpuEventManager)
+    manager.event_pool = pool
     budget = _GpuBudget(100)
-    pending = object()
-    manager._pending_gpu_read = pending
-    manager._gpu_read_reservation = budget.hold(80)
+    pending = NS(completed=False)
+    submission = _GpuSubmission(None, pool.reserve_slot(0), 0, None,
+                                hold=budget.hold(80), pending=pending)
+    manager._gpu_submissions = {0: submission}
     def fail(*args, **kwargs):
+        pending.completed = True  # reader drained every future before raising
         raise RuntimeError('injected failure')
     manager.gpu_reader = NS(wait_batch=fail)
-    with pytest.raises(RuntimeError):
-        manager._wait_gpu_read(pending)
-    assert budget.available() == 100 and manager._pending_gpu_read is None
-    manager._gpu_read_reservation = budget.hold(80)
+    with pytest.raises(RuntimeError, match='injected failure'):
+        manager._wait_gpu_read(submission)
+    assert budget.available() == 100 and not manager._gpu_submissions
+    assert pool.reserved_count == 0
+    submission = _GpuSubmission(None, pool.reserve_slot(0), 0, None,
+                                hold=budget.hold(80), ready=True)
+    manager._gpu_submissions = {0: submission}
     manager.input_preparers, manager.gpu_xtc_parser = {}, None
     def submit(*args, **kwargs):
         budget.reserve(20)  # allocated storage retained by failed parser owner
         raise RuntimeError('injected failure')
-    manager.event_pool = NS(submit=submit)
-    with pytest.raises(RuntimeError):
-        manager._submit_gpu(None, None, [])
+    monkeypatch.setattr(pool, 'submit', submit)
+    with pytest.raises(RuntimeError, match='injected failure'):
+        manager._submit_gpu(None, submission, [])
     assert budget.committed() == 20 and budget.available() == 80
+    assert pool.reserved_count == 0 and not manager._gpu_submissions

@@ -63,7 +63,7 @@ def test_read_parse_and_detector_growth_fit_exact_admission(tmp_path):
     manager.input_preparers = {'xppcspad': detector}
     manager.event_pool = EventPool(n=1)
     manager._gpu_budget, manager._admission_margin = budget, 0
-    manager._pending_gpu_read = None
+    manager._gpu_submissions = {}
     try:
         for batch_id, count in enumerate((1, 4, 2)):
             descs = [GpuReadDesc(i, ts, 0, off, size, 0, 1)

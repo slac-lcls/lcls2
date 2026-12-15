@@ -111,7 +111,7 @@ class InputGroupPool:
             return None
         return self._issue_reserved(key, group, slot)
 
-    def issue_groups(self, batch_id, groups, *, slots):
+    def issue_groups(self, batch_id, groups, *, slots, issued_keys=None):
         """Submit a complete slot plan without per-group polling or pool scans.
 
         plan_slots() collects retirement candidates before the allocation hold.
@@ -134,7 +134,32 @@ class InputGroupPool:
             return None
         for key, group, slot in zip(keys, groups, slots):
             self._issue_reserved(key, group, slot)
+            if issued_keys is not None:
+                issued_keys.append(key)
         return keys
+
+    def reads_complete(self, keys):
+        """Completion evidence for cleanup, including reads that failed."""
+        return all(self._groups[key].pending.completed for key in keys)
+
+    def drain_reads(self, keys):
+        """Drain every owned read before releasing a controller reservation.
+
+        Unlike read(), this does not acquire a raw-input pin or stop at a
+        latched group error. Group storage/planned uses remain pool-owned.
+        """
+        error = None
+        for key in keys:
+            state = self._groups[key]
+            if state.pending.completed:
+                continue
+            try:
+                self.reader.wait_batch(state.pending)
+            except BaseException as exc:
+                if error is None:
+                    error = exc
+        if error is not None:
+            raise error
 
     def _issue_reserved(self, key, group, slot):
         state = _GroupState(key, group, slot)

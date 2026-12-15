@@ -495,3 +495,92 @@ def test_every_subbatch_of_a_packet_carries_the_same_scope(io, monkeypatch,
     assert captured[0].scope.index == 2, 'no transitions, so the scope stands'
     list(m.finish())
     m.close()
+
+
+def test_partial_group_pressure_cannot_retry_or_release_the_read_owner(io, monkeypatch, mixed_packet):
+    from psana.gpu.gpu_budget import GpuMemoryPressureError
+    m = build(io, monkeypatch)
+    packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
+    issue = m.gpu_reader.issue_group
+    issued = []
+    def pressure(group, **kwargs):
+        issued.append(group.group_id)
+        if len(issued) == 2:
+            raise GpuMemoryPressureError('later group exceeded estimate')
+        return issue(group, **kwargs)
+    monkeypatch.setattr(m.gpu_reader, 'issue_group', pressure)
+    monkeypatch.setattr(m, '_trim_gpu_caches',
+                        lambda: pytest.fail('partial I/O must not enter trim/retry'))
+    with pytest.raises(RuntimeError, match='after reads started'):
+        list(m._process_batch({}, {0: (packet, [])}, {}))
+    assert len(issued) == 2 and len(io.futures) == 1 and io.futures[0].gets == 0
+    assert len(m._gpu_submissions) == 1
+    owner = next(iter(m._gpu_submissions.values()))
+    assert len(owner.pending) == 1 and owner.failed
+    assert m.event_pool.reservation_active(owner.slot)
+    assert owner.hold is not None and not owner.hold.closed
+    with pytest.raises(RuntimeError, match='outstanding'):
+        m._issue_gpu_read(owner.subbatch, owner.slot.slot_id)
+    m.close()
+    assert_closed(m, io)
+    assert not m._gpu_submissions and not m.event_pool.reserved_count
+    assert len(issued) == 2  # group 1 was never reissued
+    m.close()
+    assert_closed(m, io)
+
+
+def test_failed_first_group_wait_still_collects_second_before_reader_close(io, monkeypatch, mixed_packet):
+    m = build(io, monkeypatch)
+    packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
+    io.fail_get = 0
+    with pytest.raises(RuntimeError, match='completion'):
+        list(m._process_batch({}, {0: (packet, [])}, {}))
+    assert len(io.futures) == 2 and [f.gets for f in io.futures] == [1, 1]
+    assert not m._gpu_submissions and not m.event_pool.reserved_count
+    assert m._gpu_budget._held == 0
+    m.close()
+    assert_closed(m, io)
+
+
+def test_close_drains_every_group_key_even_when_first_fails(io, monkeypatch, mixed_packet):
+    m = build(io, monkeypatch)
+    packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
+    owner_seen = []
+    def stop_before_wait(owner):
+        owner_seen.append(owner)
+        raise RuntimeError('stop before collection')
+    monkeypatch.setattr(m, '_wait_gpu_read', stop_before_wait)
+    with pytest.raises(RuntimeError, match='stop before collection'):
+        list(m._process_batch({}, {0: (packet, [])}, {}))
+    io.fail_get = 0
+    with pytest.raises(RuntimeError, match='completion'):
+        m.close()
+    assert len(io.futures) == 2 and [f.gets for f in io.futures] == [1, 1]
+    assert not m._closed
+    assert not m._gpu_submissions and not m.event_pool.reserved_count
+    assert m._gpu_budget._held == 0
+    m.close()  # completed errors do not retrieve futures twice
+    assert_closed(m, io)
+
+
+def test_group_submission_uses_its_captured_context(io, monkeypatch, mixed_packet):
+    m = build(io, monkeypatch)
+    packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
+    submit = m._submit_gpu
+    observed = []
+    def submit_with_changed_manager(subbatch, owner, envelopes):
+        saved = m._input_batch_id, m._group_schedule, m._group_inputs
+        m._input_batch_id, m._group_schedule, m._group_inputs = -1, None, None
+        assert owner.group_schedule is saved[1] and owner.group_inputs is saved[2]
+        assert owner.ready and m.event_pool.reservation_active(owner.slot)
+        try:
+            record = submit(subbatch, owner, envelopes)
+            observed.append(record.slot_id)
+            return record
+        finally:
+            m._input_batch_id, m._group_schedule, m._group_inputs = saved
+    monkeypatch.setattr(m, '_submit_gpu', submit_with_changed_manager)
+    delivered = list(m._process_batch({}, {0: (packet, [])}, {})) + list(m.finish())
+    assert [e.dgrams[0].timestamp() for e in delivered] == list(range(1000, 1012))
+    assert len(observed) > 1
+    assert_closed(m, io)

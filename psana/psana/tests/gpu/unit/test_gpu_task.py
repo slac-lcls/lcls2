@@ -370,7 +370,10 @@ def test_public_submission_queues_delivery_after_releasing_input_reservation():
     manager = GpuEventManager.__new__(GpuEventManager)
     record, calls = object(), []
     manager._submit_per_dgram_gpu = lambda *a: calls.append('submit') or record
-    manager._close_gpu_reservation = lambda: calls.append('release-hold')
+    from psana.gpu.gpu_events import _GpuSubmission
+    submission = _GpuSubmission(None, NS(slot_id=0), 0, None, ready=True)
+    manager._gpu_submissions = {0: submission}
+    manager._release_submission = lambda s: calls.append('release-hold')
     manager._output_d2h = NS(enqueue=lambda r:calls.append(('delivery',r)))
-    assert manager._submit_gpu(None,None,[]) is record
+    assert manager._submit_gpu(None,submission,[]) is record
     assert calls == ['submit','release-hold',('delivery',record)]

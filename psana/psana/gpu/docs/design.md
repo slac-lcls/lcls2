@@ -245,3 +245,39 @@ hardware scope are recorded separately in the two performance reports.
 | Task execution | [gpu_task.py](../gpu_task.py), [gpu_task_batch.py](../gpu_task_batch.py), [gpu_producer.py](../gpu_producer.py), [gpu_stream.py](../gpu_stream.py) |
 | Completion/allocations | [context.py](../context.py), [gpu_input_window.py](../gpu_input_window.py), [gpu_allocation.py](../gpu_allocation.py), [gpu_budget.py](../gpu_budget.py) |
 | Output delivery | [gpu_d2h.py](../gpu_d2h.py) |
+
+## Submission ownership groundwork (issue #308, stage one)
+
+The controller now represents an admitted subbatch with a `_GpuSubmission` owner.
+It captures the subbatch and its `StepScope`, batch identity, grouped-input context,
+execution-slot reservation, admission hold, pending reads and completed read result.
+The owner is registered before I/O and remains live after read completion until
+execution submission transfers the inputs into the existing execution leases.
+
+`EventPool.reserve_slot()` claims an empty slot without a CUDA wait. Tokens are
+checked by identity; stale or foreign tokens cannot submit or cancel another
+owner's slot. Reservations are distinct from occupied executions: `reserved_count`
+reports them, while `active_count`, producer retirement and `flush()` describe
+submitted executions. The controller drains reserved reads separately before
+closing the input-group pool, parser or reader. Direct submission cannot bypass a
+reservation, and cancelling the ring head does not advance submission order.
+
+Successful submission consumes the token into its execution slot. A clean
+submission failure leaves the token cancellable and the ring unchanged. If CUDA
+completion is unknown, the existing failed execution owns the slot in quarantine;
+the token is consumed and the controller returns only the unused hold remainder.
+Registered consumers and quarantined allocations retain their existing lifetimes.
+
+Pre-I/O admission failure cancels its record before pressure recovery can flush,
+trim and recompute a reservation. A failure after any group read starts retains
+that record for cleanup and cannot enter the admission retry path, even when the
+exception is a memory-pressure error. Read cleanup attempts every outstanding key
+before raising; unknown completion retains both the reservation and hold for a
+retry. Cache trimming requires no occupied executions, reserved slots or read
+records, so it cannot invalidate an outstanding growth estimate.
+
+This is ownership groundwork, not the concurrency scheduler. The manager still
+allows only one unsubmitted subbatch: issue, wait, submit, then advance. Submission,
+public event/transition delivery and retirement remain ordered, and the existing
+CUDA submission barriers remain. Filling multiple slots with pending reads,
+readiness-driven submission and removing avoidable barriers are stage-two work.
