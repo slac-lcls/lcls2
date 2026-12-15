@@ -654,6 +654,7 @@ class Smd0(object):
             self.logger.debug(f"TIMELINE 2.2 SMD0STEPHISTUPDATED {time.monotonic()}")
 
             # Prevent race condition by making a copy of data
+            requests[rankreq[0] - 1].Wait()
             repack_smds[rankreq[0]] = self.smdr_man.smdr.repack_parallel(
                 missing_step_views,
                 rankreq[0],
@@ -707,6 +708,7 @@ class Smd0(object):
             else:
                 self._request_rank(rankreq)
             missing_step_views = self.step_hist.get_buffer(rankreq[0], smd0=True)
+            requests[rankreq[0] - 1].Wait()
             repack_smds[rankreq[0]] = self.smdr_man.smdr.repack_parallel(
                 missing_step_views,
                 rankreq[0],
