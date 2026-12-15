@@ -114,9 +114,14 @@ batched user callbacks.
 
 `KvikioGpuReader.wait_batch()` waits every submitted future, validates byte counts,
 retains errors, and releases pending file references only after draining the
-futures. The current source also synchronizes the CUDA null stream at execution
-submission. Consequently the pipeline permits overlap but is not entirely
-nonblocking on the host. KvikIO can use direct GDS or CPU fallback; availability
+futures. This host join establishes raw-byte readiness before parsing.
+Execution submission does not synchronize the CUDA null stream: parser config,
+gather routing and input-window producers have explicit readiness events, and
+production task constants finish their budgeted setup uploads before use.
+Internal unbudgeted `RequestedConstants` callers must establish upload completion
+before handing arrays to another stream. Retirement, read completion and blocking
+publication fallback still mean the pipeline is not entirely nonblocking on the
+host. KvikIO can use direct GDS or CPU fallback; availability
 logging is not proof of direct I/O for every read. Accepted measurements use
 explicit CPU fallback.
 

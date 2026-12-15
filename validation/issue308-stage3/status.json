@@ -1,0 +1,15 @@
+{
+  "phase": "device-validation-pending",
+  "base": "0db670846",
+  "branch": "fix/gpu-stream-readiness-308",
+  "plan_commit": "84754f6cdd669e50536d9a5e0ca71a0216c81d0a",
+  "round_limit": 3,
+  "unresolved": [],
+  "checks": [
+    "source unit: 1489 passed, 1 slow deselected",
+    "installed unit: 1489 passed, 1 slow deselected",
+    "baseline: both new host cases fail on old null-stream joins"
+  ],
+  "artifacts": "../stage3",
+  "plan_review": "pass"
+}

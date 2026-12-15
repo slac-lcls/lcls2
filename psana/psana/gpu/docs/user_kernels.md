@@ -24,9 +24,11 @@ task = GpuTask(
 
 The string requests a dense input; the tuple requests generic device field
 descriptors. Declare only what the algorithm needs. Declaration is host-only;
-constructors of callable objects should defer CUDA work until the assigned
-worker invokes them. `gpu_fn` accepts a `GpuTask`, not a bare callable. All
-referenced detectors must be selected with `gpu_det` or `hybrid_det`.
+both `factory()` and callable/worker constructors must avoid CUDA allocations
+and launches. Create persistent worker state in `begin_run` through `ctx.state`,
+or create callback data on the supplied stream during the callback. `gpu_fn`
+accepts a `GpuTask`, not a bare callable. All referenced detectors must be selected
+with `gpu_det` or `hybrid_det`.
 
 | Callback access | Meaning |
 | --- | --- |
@@ -46,7 +48,19 @@ referenced detectors must be selected with `gpu_det` or `hybrid_det`.
 The context is valid only during the callback. Keep algorithm parameters and
 compiled kernels in your callable if useful, but do not cache borrowed input,
 constant or context handles for later execution. All submitted GPU work must
-use the supplied stream; it is also CuPy's current stream during the call.
+use the supplied stream; psana enters `with stream:` before calling either a
+function or a worker's `process()`. Ordinary CuPy operations therefore use that
+stream without another `with stream:` in user code. Psana restores the caller's
+current stream when the callback returns.
+
+Submission does not synchronize unrelated default-stream work. A helper that
+explicitly switches streams must establish producer-readiness and consumer-done
+dependencies and retain its storage; publishing or retaining an array alone does
+not establish cross-stream ordering. Prefer keeping work on the supplied stream.
+Task declarations and worker constructors remain host-only. Create persistent
+worker device state in `begin_run` through `ctx.state`, and submit its work on the
+supplied stream. Do not capture device arrays allocated at module initialization
+in a task declaration.
 
 ## Inputs and constants
 
@@ -134,9 +148,23 @@ remain available for parsed input fields during their event lifetime.
 
 Output staging defaults to 64 MiB pinned host memory per BD. Set
 `gpu_d2h_pinned_bytes` to change the cap; zero, oversized groups or exhausted
-capacity use synchronous ordinary-host copies. Full-image batches can exceed
-the cap even if one image fits. The cap excludes user device allocations,
-metadata staging and retained NumPy results. See [memory ownership](design.md#memory-ownership-and-backpressure).
+capacity use synchronous ordinary-host copies. These automatic publication
+copies are scheduled after the callback and before the next subbatch submission,
+even when user code never accesses `.on_cpu`. The blocking fallback waits for A's
+producer and copy before submitting B, which can remove their compute overlap.
+
+To avoid this fallback, allow enough pinned capacity for the page-rounded output
+groups outstanding across all publication names and execution slots, including
+unmaterialized results held by retained events. Full-image batches can exceed the
+cap even if one image fits. Blocks stay cached until run cleanup; reuse selects
+a free block large enough for the group, without eviction or coalescing. Mixed
+output sizes can leave the cap occupied by small blocks that cannot serve a later
+large group, even when the live output bytes alone would fit. Account for that
+allocation history as well as peak outstanding outputs. Increasing
+`gpu_d2h_pinned_bytes` permits asynchronous copies when suitable capacity is
+available; it does not guarantee kernel overlap. The cap is per BD and excludes
+user device allocations, metadata staging and retained NumPy results. See
+[memory ownership](design.md#memory-ownership-and-backpressure).
 
 ## Configuration and cleanup
 
@@ -211,8 +239,9 @@ task = GpuTask(factory=partial(Cube, 'jungfrau'), inputs=['jungfrau.raw'],
 
 **Instances.** `factory()` is called once per CUDA execution stream at run
 setup, after requested constants are uploaded and before any event is
-admitted. Each instance owns its mutable arrays; only immutable configuration
-is shared. A new run instance gets new instances. `ctx.run_instance` is
+admitted. The factory/constructor is host-only; allocate persistent device state
+in `begin_run` through `ctx.state`, not in `__init__`. Each instance owns its
+mutable arrays; only immutable configuration is shared. A new run instance gets new instances. `ctx.run_instance` is
 `RunInstance(expt, runnum, begin_run_ts, ordinal)`, identical on every BD.
 
 **State.** `ctx.state.zeros/empty(shape, dtype)` allocates device memory

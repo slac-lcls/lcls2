@@ -251,9 +251,8 @@ class EventPool:
                 f"EventPool slot {slot} was submitted before retirement finished"
             )
         stream = self._streams[slot]
-        null = getattr(cp.cuda.Stream, 'null', None)
-        if null is not None:
-            null.synchronize()
+        # Parser/config, gather routing and input windows carry readiness
+        # dependencies. Do not join unrelated default-stream work here.
 
         owned_window = None
         if input_windows is None:

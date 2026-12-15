@@ -40,7 +40,18 @@ for run in ds.runs():
             print(evt.timestamp, evt.gpu.get("pixel_sum").on_cpu)
 ```
 
-The callback runs on the supplied CUDA stream before public event delivery.
+The callback runs with the supplied CUDA stream already current, before public
+event delivery. Ordinary CuPy operations in `process()` or a function callback
+do not need an additional `with stream:`. Keep task declarations, factories and
+constructors host-only (no CUDA allocations or launches); allocate persistent
+worker device state in `begin_run` through `ctx.state`. Submission does not join unrelated default-stream work. Helpers that
+explicitly use another stream must manage dependencies and storage lifetimes.
+
+Automatic result copies use `gpu_d2h_pinned_bytes` (64 MiB per BD by default).
+Allow enough reusable pinned capacity for outstanding publication groups to avoid
+a blocking copy that delays the next subbatch. Retained events and cached block
+sizes also affect capacity; see [output staging](docs/user_kernels.md#publish-and-consume-results).
+
 `batch_size` defaults to **20 with GPU routing** (`gpu_det` or `hybrid_det`),
 with or without a `GpuTask`, and **1000 for CPU-only runs**. An explicit value
 overrides the default. This setting applies to the entire DataSource, including

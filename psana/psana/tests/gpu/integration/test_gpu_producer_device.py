@@ -305,3 +305,49 @@ def test_sparse_mixed_publication_groups_and_shared_consumer_completion():
     pool.finish_retire_next()
     np.testing.assert_array_equal(copy.get(),expected[2])
     assert window.released and not rec.publication_batches
+
+
+def test_two_slots_inherit_current_stream_and_consume_cross_stream_inputs():
+    """No callback-local stream context is needed for CuPy arithmetic."""
+    import cupy as cp
+
+    parser, camera, budget, specs, expected, window = fixture(cp, ((1, 0), (0,)))
+    preparer = DenseInputPreparer(camera.det_shape, camera.binding,
+                                 n_slots=2, budget=budget)
+    preparer.configure_gather(parser.handle_indices)
+    pool = EventPool(n=2, budget=budget)
+    seen = []
+
+    def callback(batch, stream):
+        seen.append(cp.cuda.get_current_stream().ptr)
+        assert seen[-1] == stream.ptr
+        raw = batch.input('camera.raw')
+        result = cp.empty_like(raw)
+        batch.publish('plus_one', result)
+        cp.add(raw, cp.uint16(1), out=result)  # inherits dispatch's stream
+
+    task = GpuTask(callback, inputs=['camera.raw'])
+    caller = cp.cuda.Stream(non_blocking=True)
+    records = []
+    try:
+        with caller:
+            for _ in range(2):
+                records.append(pool.submit(
+                    NS(iter_events=lambda: iter(specs)), None, envelopes(specs),
+                    {'camera.raw': preparer}, input_windows=(window,), batch_id=7,
+                    task=task, detector_bindings=bindings(parser, camera)))
+                assert cp.cuda.get_current_stream().ptr == caller.ptr
+        assert seen == [s.ptr for s in pool.streams]
+        assert len(set(seen)) == 2 and caller.ptr not in seen
+        assert pool.active_count == 2
+        assert not window.close()
+        target = np.asarray(expected, dtype=np.uint16) + np.uint16(1)
+        from contextlib import closing
+        with closing(pool.flush()) as retiring:
+            for index, record in enumerate(retiring):
+                assert record is records[index]
+                np.testing.assert_array_equal(record.publication_batches[0].array.get(), target)
+        assert window.released
+    finally:
+        list(pool.flush())
+        window.close()

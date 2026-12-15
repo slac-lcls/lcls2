@@ -38,3 +38,8 @@
 - I308-S3-PLAN-05: accepted. Document cached, page-rounded blocks, first-fit reuse,
   no eviction/coalescing, and mixed-size history as another cause of fallback even
   if current live output bytes fit. Capacity enables overlap, never guarantees it.
+
+Re-review at 84754f6cd passed. The reviewer withdrew the setup-join request after
+checking the existing host-only contracts. The remaining low-priority wording
+clarification is implemented in the declaration paragraph, Instances paragraph
+and README; no plan findings are deferred.

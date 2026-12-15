@@ -1678,3 +1678,67 @@ class TestDescTableDensity:
     def test_empty_batch_passes_density_check(self):
         gv = GpuBatchView(self._batch([], [], n_desc=0), validate=True)
         assert gv.has_work is False
+
+
+@pytest.mark.parametrize('preparsed', [False, True])
+def test_event_pool_submits_two_slots_without_host_stream_joins(monkeypatch, preparsed):
+    """Input events order GPU work; only retirement may join execution streams."""
+    from psana.gpu.gpu_input_window import InputWindow
+    from psana.gpu.gpu_kvikio_read import DESC_NCOLS
+
+    class Stream(_FakeStream):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.waited = []
+
+        def wait_event(self, event):
+            self.waited.append(event)
+
+    class Ready(_FakeEvent):
+        def __init__(self):
+            super().__init__()
+            self.done = False
+            self.synchronize_calls = 0
+
+        def synchronize(self):
+            self.synchronize_calls += 1
+            self.done = True
+
+    Stream.null = Stream()
+    monkeypatch.setitem(sys.modules, 'cupy', SimpleNamespace(
+        cuda=SimpleNamespace(Stream=Stream, Event=_FakeEvent)))
+    pool = EventPool(n=2)
+    windows, records, readiness = [], [], []
+    try:
+        for slot in range(2):
+            ready = Ready()
+            readiness.append(ready)
+            window = InputWindow(1, slot, SimpleNamespace(n_dgrams=0, walk_done=ready),
+                                 np.empty((0, DESC_NCOLS), dtype=np.uint64))
+            windows.append(window)
+            class Parser:
+                def parse_window(self, read, stream, *, batch_id):
+                    assert stream is pool.streams[slot]
+                    return window
+            kwargs = (dict(input_windows=(window,)) if preparsed
+                      else dict(xtc_parser=Parser()))
+            records.append(pool.submit(None, None, [slot], **kwargs))
+            assert not window.close()  # execution lease still owns the input
+        assert pool.active_count == 2
+        assert Stream.null.synchronize_calls == 0
+        for stream, ready in zip(pool.streams, readiness):
+            assert stream.non_blocking
+            assert stream.waited == [ready]
+            assert ready.synchronize_calls == 0
+            assert stream.synchronize_calls == 0
+        with pytest.raises(RuntimeError, match='before retirement finished'):
+            pool.submit(None, None, [2])
+        assert pool.begin_retire_next() is records[0]
+        assert pool.streams[0].synchronize_calls == 1
+        assert pool.streams[1].synchronize_calls == 0
+        pool.finish_retire_next()
+        assert windows[0].released and not windows[1].released
+    finally:
+        list(pool.flush())
+        for window in windows:
+            window.close()

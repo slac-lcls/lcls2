@@ -27,7 +27,9 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
   psana GPU processing, preserving ordered scheduling and delivery while making
   partial-read failure cleanup explicit. Bounded read admission fills free slots
   before waiting, with parser-buffer reservations matching each allocation estimate.
-  CUDA barrier replacement remains a follow-up.
+  Execution submission now uses existing producer-readiness dependencies without
+  an unconditional CUDA default-stream synchronization. Documented current-stream
+  callback behavior and pinned-output capacity requirements for asynchronous copies.
   @monarin [#308](https://github.com/slac-lcls/lcls2/issues/308)
 
 - @msdubrovin [#324](https://github.com/slac-lcls/lcls2/pull/324) epix_deploy_constants - add loop over segments for constants merging

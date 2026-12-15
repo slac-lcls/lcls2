@@ -137,7 +137,7 @@ def timed_statements(source, kind):
     tree = Ranges().visit(tree)
     expected = {
         'read_submit': {'read.pread_loop': 1},
-        'pool_submit': {'sync.pool_submit': 2},  # null stream plus exception drain
+        'pool_submit': {'sync.pool_submit': 1},  # exception drain only
         'pool_flush': {'sync.pool_flush': 1, 'retire.consumer_join': 1},
         'producer_retire': {'sync.producer_retire': 1},
         'consumer_release': {'retire.consumer_join': 1},
