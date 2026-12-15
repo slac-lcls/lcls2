@@ -44,6 +44,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 - Changed control's BeginRun phase 1 timeout from 6 s to 12 s, since fetching calibration constants can take several seconds. @rclaus2 [#269](https://github.com/slac-lcls/lcls2/pull/269)
 - Changed the DAQ and psana tests to run on every push to a PR. @mavaylon1 [#267](https://github.com/slac-lcls/lcls2/pull/267)
 - Changed an event builder write that stays blocked to fail after 30 s instead of 300 s, and to abort, naming the peer, where carrying on would lose a transition buffer. @rclaus2 [#313](https://github.com/slac-lcls/lcls2/pull/313)
+- Update builds to allow DRP-algos in offline env
 
 ### Deprecated
 

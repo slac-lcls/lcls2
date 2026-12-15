@@ -79,6 +79,14 @@ fi
 # Avoid 'plugin needed to handle lto object' with static libraries
 export AR=gcc-ar
 
+# Temporary for DRP-algos CUDA guard when building for the offline env
+if [[ "${ENV_TYPE:-}" == "ana" ]] && ! command -v nvcc >/dev/null 2>&1 \
+   && [ -x /usr/local/cuda/bin/nvcc ]; then
+  echo "Found /usr/local/cuda: building DRP-algos for the psana env"
+  export CUDA_ROOT=/usr/local/cuda
+  export PATH="$CUDA_ROOT/bin:$PATH"
+fi
+
 # Have to clear LDFLAGS set by conda if we are compiling the cuda parts too
 if command -v nvcc >/dev/null 2>&1; then
   export LDFLAGS_OLD="$LDFLAGS"

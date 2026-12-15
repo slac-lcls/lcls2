@@ -305,7 +305,8 @@ if cuda_dep.found()
     ],
   )
 
-  DrpAlgos_dep = dependency('DrpAlgos', fallback: ['DRP-algos', 'DrpAlgos_dep'])
+  # Defined in top-level meson.build as needed in both DAQ and offline envs
+  # DrpAlgos_dep = dependency('DrpAlgos', fallback: ['DRP-algos', 'DrpAlgos_dep'])
 
   DrpAlgosReducer_lib = shared_library('DrpAlgosReducer',
     'DrpAlgosReducer.cu',

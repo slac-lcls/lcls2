@@ -116,6 +116,9 @@ if cuda_dep.found()
   # 6/16/26: Comment these out as they produce lots of warnings
   #cusz_proj = cmake.subproject('cusz', options: cmk_opts)
   #cuszp_proj = cmake.subproject('cuszp', options: cmk_opts)
+
+  # DRP-algos needed for both the DAQ and psana/offline builds
+  DrpAlgos_dep = dependency('DrpAlgos', fallback: ['DRP-algos', 'DrpAlgos_dep'])
 endif
 
 if get_option('build_daq')
