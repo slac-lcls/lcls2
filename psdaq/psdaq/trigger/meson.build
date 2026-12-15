@@ -82,8 +82,8 @@ tmoTeb_lib = shared_library('tmoTeb',
   install: true,
   install_rpath: libdir_install_rpath,
 )
-cuda_compiler = find_program('nvcc', required: false)
-if cuda_compiler.found()
+
+if cuda_dep.found()
   cuda_args = [
     '-forward-unknown-to-host-compiler',
     '-gencode=arch=compute_86,code=sm_86',

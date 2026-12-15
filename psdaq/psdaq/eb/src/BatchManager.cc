@@ -2,6 +2,8 @@
 
 #include "utilities.hh"
 
+#include "psdaq/service/EbDgram.hh"
+
 #include <new>
 #include <memory>
 #include <stdlib.h>
@@ -54,6 +56,7 @@ int BatchManager::initialize(size_t maxEntrySize, unsigned maxEntries, unsigned 
     fprintf(stderr, "Allocated %.1f GB region for %u %u entry batches of %zu B\n",
             double(regSize)/1e9, numBatches, maxEntries, maxEntrySize);
   }
+  memset(_region, 0, _regSize);         // A reused region starts each Configure clean
 
   _mask         = ~uint64_t(maxEntries - 1);
   _maxEntrySize = maxEntrySize;
@@ -62,14 +65,26 @@ int BatchManager::initialize(size_t maxEntrySize, unsigned maxEntries, unsigned 
   return 0;
 }
 
-void BatchManager::shutdown()
-{
-  if (_region)  memset(_region, 0, _regSize);
-}
-
 void BatchManager::dump() const
 {
   fprintf(stderr, "\nBatchManager dump:\n");
   fprintf(stderr, "  Region base %p  size %zd  maxBatchSize %zd  maxEntrySize %zd\n",
           _region, _regSize, _maxBatchSize, _maxEntrySize);
+}
+
+void Pds::Eb::dumpEntries(const void* first, size_t entrySize, unsigned count,
+                          const void* begin, const void* end, unsigned firstIdx)
+{
+  auto     entry  = static_cast<const char*>(first);
+  if ((entry < begin) || (entry >= end))  return;
+  uint64_t pidPrv = 0;
+  for (unsigned i = 0; (i < count) && (entry + entrySize <= end); ++i, entry += entrySize)
+  {
+    auto dg  = reinterpret_cast<const EbDgram*>(entry);
+    auto pid = dg->pulseId();
+    fprintf(stderr, "  [%8u] pid %014lx, %-10s src %2u%s%s\n", firstIdx + i, pid,
+            XtcData::TransitionId::name(dg->service()), dg->xtc.src.value(),
+            dg->isEOL() ? ", EOL" : "", (i && (pid <= pidPrv)) ? "  <-- pid did not advance" : "");
+    pidPrv = pid;
+  }
 }

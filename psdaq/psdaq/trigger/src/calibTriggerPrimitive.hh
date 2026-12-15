@@ -19,7 +19,7 @@ namespace Pds {
                    XtcData::Xtc&       xtc,
                    const void*         bufEnd) override;
       int    event(cudaStream_t           stream,
-                   unsigned* const        state,
+                   unsigned  const* const state,
                    float     const* const calibBuffers,
                    size_t    const        calibBufsCnt,
                    uint32_t* const        outBuffers,

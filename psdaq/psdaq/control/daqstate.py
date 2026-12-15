@@ -121,7 +121,8 @@ def main():
         # print current state
         transition, state, config_alias, recording, platform, bypass_activedet, \
             experiment_name, run_number, last_run_number = control.getStatus()
-        print('last transition: %s  state: %s  configuration alias: %s  recording: %s  bypass_activedet: %s  experiment_name: %s  run_number: %d  last_run_number: %d' %\
+        # getStatus() returns 'error' for every field when control does not answer
+        print('last transition: %s  state: %s  configuration alias: %s  recording: %s  bypass_activedet: %s  experiment_name: %s  run_number: %s  last_run_number: %s' %\
               (transition, state, config_alias, recording, bypass_activedet, experiment_name, run_number, last_run_number))
 
 if __name__ == '__main__':

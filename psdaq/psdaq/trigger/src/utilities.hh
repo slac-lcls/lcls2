@@ -5,7 +5,10 @@
 #include <nlohmann/json.hpp>
 #include "psalg/utils/SysLog.hh"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <sstream>
 #include <string>
 
 #include "rapidjson/document.h"
@@ -18,6 +21,33 @@ namespace Pds {
                       const std::string&   configAlias,
                       const std::string&   section,
                       rapidjson::Document& top);
+
+    // The TEB and the DRPs must agree on this: buildAll, or the alias minus its _<N>
+    // segment suffix is one of buildDets' names, separated by commas and/or whitespace
+    inline bool contributes(const nlohmann::json& top, const std::string& alias)
+    {
+      using logging = psalg::SysLog;
+
+      auto found = alias.rfind('_');
+      if ((found == std::string::npos) || (found + 1 == alias.size()) ||
+          (alias.find_first_not_of("0123456789", found + 1) != std::string::npos))
+      {
+        logging::critical("Alias '%s' doesn't end in _<N>", alias.c_str());
+        abort();
+      }
+
+      if (top.contains("buildAll") && (top["buildAll"] == 1))  return true;
+      if (!top.contains("buildDets"))  return false;
+
+      const auto detName{alias.substr(0, found)};
+      auto list{top["buildDets"].get<std::string>()};
+      std::replace(list.begin(), list.end(), ',', ' ');
+      std::istringstream dets{list};
+      std::string name;
+      while (dets >> name)
+        if (name == detName)  return true;
+      return false;
+    }
 
     template <typename T>
     class Factory

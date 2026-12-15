@@ -28,3 +28,6 @@ subprojects/cuszp/
 subprojects/lc/
 subprojects/pfpl/
 subprojects/sleek/
+subprojects/DRP-algos/
+subprojects/packagecache/
+subprojects/pybind11*

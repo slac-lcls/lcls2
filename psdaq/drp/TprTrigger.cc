@@ -4,6 +4,7 @@
 #undef NDEBUG
 #endif
 
+#include <memory>
 #include <getopt.h>
 #include "drp.hh"
 #include "psdaq/service/kwargs.hh"
@@ -51,6 +52,12 @@ TprApp::TprApp(TprParameters& para) :
     CollectionApp(para.collectionHost, para.partition, "tpr", para.alias),
     m_para(para)
 {
+}
+
+// A signal can end run() while connected: the worker must be joined before it's destroyed
+TprApp::~TprApp()
+{
+    _disconnect();
 }
 
 void TprApp::_disconnect()
@@ -248,6 +255,14 @@ int main(int argc, char* argv[])
     para.detName = para.alias;
     para.detSegment = 0;
 
+    // Report an uncaught exception from any thread, not just its type name
+    initExceptionReporting(para.alias);
+
+    // Set up signal handler
+    initShutdownSignals(para.alias);
+
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::TprApp> app;
     try {
         get_kwargs(kwargs_str, para.kwargs);
         for (const auto& kwargs : para.kwargs) {
@@ -256,7 +271,8 @@ int main(int argc, char* argv[])
             return 1;
         }
 
-        Drp::TprApp(para).run();
+        app = std::make_unique<Drp::TprApp>(para);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }

@@ -1,3 +1,4 @@
+#include <memory>
 #include <getopt.h>
 #include <iostream>
 #include <algorithm>
@@ -167,6 +168,9 @@ int main(int argc, char* argv[])
             // useGpu is deliberately absent: the DRP type decides it, not the .cnf
             if (kwargs.first == "isEmulator")        continue;
         }
+        // For debugging with devGui -- NOT FOR NORMAL USE!!
+        if (kwargs.first == "parkOnJump")            continue;
+
         logging::critical("Unrecognized kwarg '%s=%s'\n",
                           kwargs.first.c_str(), kwargs.second.c_str());
         return 1;
@@ -181,14 +185,16 @@ int main(int argc, char* argv[])
     Pds::setThreadPinning(para.kwargs, Pds::DRP_HOT_THREADS, para.nworkers);
 
     // Set up signal handler
-    initShutdownSignals(para.alias, [](){ exit(0); });
+    initShutdownSignals(para.alias);
 
     para.batchSize = 32; // Must be a power of 2
     para.maxTrSize = 8 * 1024 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::PGPDetectorApp> app;
     try {
-        Drp::PGPDetectorApp app(para);
-        app.initialize();
-        app.run();
+        app = std::make_unique<Drp::PGPDetectorApp>(para);
+        app->initialize();
+        app->run();
         logging::info("End of drp main");
         return 0;
     }

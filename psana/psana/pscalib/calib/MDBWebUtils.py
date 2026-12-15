@@ -71,6 +71,39 @@ import json as jsonmet
 import psana.detector.Utils as ut
 #import psana.detector.utils_psana as up # dict_filter
 
+# Detector types whose psana interfaces never use calibration constants.
+# Looking them up costs one or more calib DB requests per detector at each
+# BeginRun. Their uniqueids are often generic (e.g. 'pv_' for every scalar
+# drp_pva PV), so the detector-DB fallback in calib_constants_of_missing_types
+# can also match another detector's constants (e.g. 'pv_' -> 'pv_000001').
+# Area detectors, including PVA cameras recorded with -D epics2d/axis/archon,
+# are deliberately not listed.
+NOCALIB_DETTYPES = frozenset((
+    # scalar drp_pva PVs (pv_raw_1_0_0) and drp_pva/epicsArch info detectors
+    'pv', 'pvdetinfo', 'epicsinfo',
+    # env stores
+    'epics', 'scan',
+    # timing
+    'ts', 'triginfo',
+    # BLD
+    'ebeam', 'ebeamh', 'gmd', 'xgmd', 'gasdet', 'pcav', 'pcavh',
+    'hpsex', 'hpscp', 'bmmon', 'usdusb', 'feespec', 'scbld',
+    # encoders and other scalar detectors
+    'encoder', 'hrencoder', 'justafloat',
+    # digitizers and diodes
+    'wave8', 'wave8he', 'hsd',
+    # timetool fex (tt_raw_2_0_0); 'ttdet' is not listed, it has a calib collection
+    'tt',
+    # raw xtc container
+    'generic',
+    # config-only hardware detectors
+    'epixuhrhw',
+))
+
+def dettype_uses_calib(dettype):
+    """False if detectors of this type never use calibration constants (see NOCALIB_DETTYPES)."""
+    return dettype not in NOCALIB_DETTYPES
+
 def has_kerberos_ticket():
     """dynamically check if user has a valid Kerberos ticket."""
     try:
@@ -252,7 +285,7 @@ def request(url, query=None, timeout=180, **kwa):
     #logger.debug('CONSUMED TIME by request %.3f sec\n  for url=%s  query=%s' % (dt, url, str(query)))
     logger.debug(f'ZZZZ request for url: {url}  query: {str(query)}')
     if r.ok:
-        logger.debug(f'request resp is ok: {str(r.content)[:100]}')
+        logger.debug(f'request resp is ok: {str(r.content[:100])}')
         return r
     s = f'get url: {url} query: {str(query)}\n  response status: {r.ok} status_code: {r.status_code} reason: {r.reason}'
     s += f'\nTry command: curl -s "{url}"'
@@ -363,6 +396,24 @@ def select_doc_in_run_range(docs, rnum):
     return None # if no matching found
 
 
+def select_doc_for_run(docs, run, query):
+    """Document selection contract used by calib_constants_all_types:
+       - run 0 or None (no recorded run, e.g. non-recording shared-memory
+         BeginRun; MDBUtils.dbnames_collection_query maps these to 9999 in the
+         DB query) - "latest available" lookup:
+         returns the most recently inserted candidate (select_latest_doc),
+         i.e. the behavior before commit 6561fcf9c8 (June 2025).
+         The validity range is intentionally NOT used: a range check against
+         run 0 excludes newer constants valid from a positive run and selects
+         stale run-0 constants (github issue #316). Substituting 9999 is not
+         equivalent either, since newer constants may have a finite run_end.
+       - positive run - validity-range selection (select_doc_in_run_range).
+    """
+    if run in (0, None):
+        return select_latest_doc(docs, query)
+    return select_doc_in_run_range(docs, run)
+
+
 # curl -s "https://pswww.slac.stanford.edu/calib_ws/cdb_cxic0415/cspad_0001/5b6893e81ead141643fe4344"
 def get_doc_for_docid(dbname, colname, docid, **kwa):
     """Returns document for docid."""
@@ -410,10 +461,13 @@ def get_data_for_doc(dbname, doc, **kwa):
 def dbnames_collection_query(detname, exp=None, ctype='pedestals', run=None, time_sec=None, vers=None, dtype=None, dbsuffix='', **kwa):
     """wrapper for MDBUtils.dbnames_collection_query,
        - which should receive short detector name, othervice uses direct interface to DB
+       - **kwa
+         - shortname - is used if provided othervise pro_detector_name(detname)
     """
-    logger.debug('dbnames_collection_query input pars:\n' +\
-                f'   detname:{detname} exp:{exp} ctype:{ctype} run:{str(run)} time_sec:{str(time_sec)} vers:{vers} dtype:{str(dtype)} dbsuffix:{dbsuffix} kwa:{str(kwa)}')
-    short = pro_detector_name(detname)
+    logger.debug('dbnames_collection_query input pars:\n'\
+                f'   detname:{detname} exp:{exp} ctype:{ctype} run:{str(run)} time_sec:{str(time_sec)}'\
+                f' vers:{vers} dtype:{str(dtype)} dbsuffix:{dbsuffix} kwa:{str(kwa)}')
+    short = kwa.get('shortname', pro_detector_name(detname))
     logger.debug(f'dbnames_collection_query detname: {detname}  short: {short}  dbsuffix: {dbsuffix}  exp: {exp}')
     resp = list(mu.dbnames_collection_query(short, exp, ctype, run, time_sec, vers, dtype))
     logger.debug(f'mu.dbnames_collection_query resp: {str(resp)}')
@@ -452,7 +506,7 @@ def calib_constants_of_missing_types(resp, det, time_sec=None, vers=None, **kwa)
     dbname = db_det
     docs = find_docs(dbname, colname, query)
     #logger.debug('find_docs: number of docs found: %d' % len(docs))
-    if docs is None: return None
+    if docs is None: return resp # keep constants already found in the experiment DB
 
     ctypes = set([d.get('ctype',None) for d in docs])
     ctypes.discard(None)
@@ -500,10 +554,25 @@ def calib_constants_all_types(det, exp=None, run=None, time_sec=None, vers=None,
     #print('time 2: %.6f sec - find docs for query in DB %s' % (time()-t0_sec, dbname))
 
     logger.debug(f'calib_constants_all_types longname: {longname}  exp: {exp}  run: {str(run)}  time_sec: {time_sec}  vers: {vers}'\
-               +f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
-               +'\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
+                +f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
+                +'\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
+
+    if docs is None or len(docs)==0: # try to find constants for old style detector name
+        short = pro_detector_oldname(det)
+        logger.warning(f'calib_constants_all_types CONSTANTS NOT FOUND for db_exp: {db_exp} colname: {colname}  query: {query}'
+                       f'\n    PLAN B: try to find constants for old style detector short name: {short} for detname: {det}')
+        db_det, db_exp, colname, query = dbnames_collection_query(det, exp, ctype, run, time_sec, vers, shortname=short, dtype=None, dbsuffix=dbsuffix)
+        dbname = db_det if dbsuffix or (exp is None) else db_exp
+
+        docs = find_docs(dbname, colname, query)
+        #print('time 2: %.6f sec - find docs for query in DB %s' % (time()-t0_sec, dbname))
+
+        logger.info(f'calib_constants_all_types longname: {longname}  exp: {exp}  run: {str(run)}  time_sec: {time_sec}  vers: {vers}'\
+                    f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
+                    '\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
 
     resp = {}
+
     if docs is not None:
 
         ctypes = set([d.get('ctype', None) for d in docs])
@@ -514,8 +583,8 @@ def calib_constants_all_types(det, exp=None, run=None, time_sec=None, vers=None,
             docs_for_type = [d for d in docs if d.get('ctype',None)==ct]
             #print_docs_for_ctype(docs_for_type, ct, detname_short='epix100_000002')
 
-            doc = select_doc_in_run_range(docs_for_type, run)
-            #doc = select_latest_doc(docs_in_run_range, query)
+            # run 0/None (non-recording) -> latest doc, positive run -> validity range
+            doc = select_doc_for_run(docs_for_type, run, query)
 
             if doc is None: continue
             resp[ct] = (get_data_for_doc(dbname, doc), doc)
@@ -811,16 +880,25 @@ def _short_detector_name(detname, dbname=cc.DETNAMESDB, add_shortname=False):
     return short_name
 
 
-def pro_detector_name(detname, add_shortname=False, **kwa): # DEPRECATED: maxsize=cc.MAX_DETNAME_SIZE
-    """Returns short detector name"""
+def pro_detector_name(detname, add_shortname=False, **kwa):
+    """Returns short detector name in format <dettype>_<6-dogit-number>, i.e. archon_000001"""
     if detname is None: return None
     assert isinstance(detname, str), f'non-string detname: {str(detname)}'
     short = _short_detector_name(detname, add_shortname=add_shortname)
-
     logger.debug(f'pro_detector_name detname: {detname} short: {short} add_shortname: {add_shortname}')
-
     return short
-    #return detname if len(detname)<maxsize else _short_detector_name(detname, add_shortname=add_shortname)
+
+
+def pro_detector_oldname(detname, maxsize=cc.MAX_DETNAME_SIZE, add_shortname=False, **kwa):
+    """DEPRECATED old version of pro_detector_name limited by maxsize.
+       USE IT for the backward compatability,
+       othervise constants needs to be re-calibrated/re-deployed for unified style of the detector short name.
+       Since 2026-09-03 any length detector name is replaced by the short name in format <dettype>_<6-dogit-number>
+       Returns short detector name if its length exceeds cc.MAX_DETNAME_SIZE chars.
+    """
+    if detname is None: return None
+    assert isinstance(detname,str), 'unexpected detname: %s' % str(detname)
+    return detname if len(detname)<maxsize else _short_detector_name(detname, add_shortname=add_shortname)
 
 
 def delete_database(dbname, **kwa):

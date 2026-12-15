@@ -298,9 +298,10 @@ def epixuhr3x2_connectionInfo(base, alloc_json_str):
     # Ensure everyone is stopped and has fresh register values
     manager.Stop()
 
-    # After initial setup, all processes (supervisor and workers) perform ReadAll
-    # to sync their local shadow memories with the hardware state
-    manager.ReadAll()
+    # Do not perform a full ReadAll here - causes issues if you dealloc/realloc
+    # - After the CONFIGURE all the devices are enabled, and ReadAll ends up
+    #   queueing enough reads which slow down and time out later reads.
+    # manager.ReadAll()
 
     rxId = manager.RxId
     logger.info(f"Using TxId: {txId:x}. Reminder -- RxId: {rxId:x}")

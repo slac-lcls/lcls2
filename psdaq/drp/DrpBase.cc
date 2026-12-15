@@ -1,3 +1,4 @@
+#include <Python.h>
 #include <unistd.h>                     // gethostname(), sysconf()
 #include <stdlib.h>                     // posix_memalign()
 #include <iostream>
@@ -37,7 +38,6 @@ static json createFileReportMsg(std::string path, std::string absolute_path,
                                 unsigned run_num, std::string hostname);
 static json createChunkRequestMsg();
 
-static const unsigned EvtCtrMask = 0xffffff;
 
 namespace Drp {
 
@@ -155,12 +155,17 @@ void MemPool::_initialize(const Parameters& para)
     size_t maxL1ASize = para.kwargs.find("pebbleBufSize") == para.kwargs.end() // Allow overriding the Pebble size
                       ? __builtin_popcount(para.laneMask) * m_dmaSize
                       : std::stoul(para.kwargs.at("pebbleBufSize"));
+    // A TEB returns an epoch's results only once an event of its next epoch, up to MAX_TEBS
+    // epochs later, completes; a pebble that can't hold that many epochs deadlocks at high rates
+    unsigned maxInFlight = Pds::Eb::MAX_TEBS * Pds::Eb::MAX_ENTRIES;
+    unsigned minBuffers  = std::max(m_nDmaBuffers, nextPowerOf2(maxInFlight + 1));
     m_nbuffers        = para.kwargs.find("pebbleBufCount") == para.kwargs.end() // Allow overriding the Pebble count
-                      ? m_nDmaBuffers
+                      ? minBuffers
                       : std::stoul(para.kwargs.at("pebbleBufCount"));
-    if (m_nbuffers < m_nDmaBuffers) {
-        logging::critical("nPebbleBuffers (%u) must be >= nDmaBuffers (%u)",
-                          m_nbuffers, m_nDmaBuffers);
+    if (m_nbuffers < minBuffers || (m_nbuffers & (m_nbuffers - 1))) {
+        logging::critical("nPebbleBuffers (%u) must be a power of 2 >= %u, the larger of "
+                          "nDmaBuffers (%u) and more than %u TEBs x %u batch entries", m_nbuffers,
+                          minBuffers, m_nDmaBuffers, Pds::Eb::MAX_TEBS, Pds::Eb::MAX_ENTRIES);
         abort();
     }
     auto nTrBuffers = m_transitionBuffers.size();
@@ -479,6 +484,7 @@ PgpReader::PgpReader(const Parameters& para, MemPool& pool, unsigned maxRetCnt, 
     m_nNoTrDgrams (0),
     m_nLaneStalls (0),
     m_nStaleEvents(0),
+    m_staleEvtCtr (0),
     m_stallPid    (0),
     m_stallChecks (0),
     m_stallReported(false),
@@ -592,9 +598,10 @@ const Pds::TimingHeader* PgpReader::handle(Detector* det, unsigned current)
         auto other = det->getTimingHeader(event->buffers[__builtin_ctz(event->mask)].index);
         if (other->pulseId() != timingHeader->pulseId()) [[unlikely]] {
             if (m_nStaleEvents++ < 5) {
-                logging::error("PGPReader: Discarding stale partial event at evtCounter %u (pulseId %014lx, lanes 0x%02x)",
-                               evtCounter, other->pulseId(), event->mask);
+                logging::error("PGPReader: Discarding stale partial event at evtCounter %u (pulseId %014lx, lanes 0x%02x) for pulseId %014lx",
+                               evtCounter, other->pulseId(), event->mask, timingHeader->pulseId());
             }
+            m_staleEvtCtr = other->evtCounter & EvtCtrMask;
             freeDma(event);             // Leaves event mask = 0
         }
     }
@@ -670,6 +677,37 @@ const Pds::TimingHeader* PgpReader::handle(Detector* det, unsigned current)
                     }
                 }
                 ++m_nPgpJumps;
+                /// NOTE: Do NOT use this for normal running!!!!
+                ///       Add kwarg -k parkOnJump=yes or 1 to enable this feature
+                ///       to keep the devGui running in cases of Jumping L1s etc.
+                ///       Parks the reader thread forever - it never returns and ignores shutdown.
+                ///       DMAs are drained and discarded so the device stays usable.
+                ///       Use kill -9 to exit.
+                static const bool parkOnJump = [this] {
+                    auto it = m_para.kwargs.find("parkOnJump");
+                    return it != m_para.kwargs.end() && (it->second == "1" || it->second == "yes");
+                }();
+                if (parkOnJump) [[unlikely]] {
+                    logging::critical("PGPReader: DEBUG parking reader after evtCounter jump %u -> %u",
+                                      m_lastComplete, evtCounter);
+                    uint64_t nDrained = 0;
+                    while (true) {
+                        m_tmo = 100;                 // force interrupt mode - block in poll(), don't spin a core
+                        int32_t n = read();          // poll + dmaReadBulkIndex (+ back-off when empty)
+                        if (n <= 0)  continue;
+
+                        if (nDrained < 20 || m_para.verbose) {   // rate-limited peek at what keeps arriving
+                            for (int32_t i = 0; i < n; ++i) {
+                                auto th = det->getTimingHeader(dmaIndex[i]);
+                                logging::info("DEBUG drain: lane %u  evtCtr %u  pid %014lx  %s  size %d  err 0x%x",
+                                              (dest[i] >> 8) & 7, th->evtCounter & EvtCtrMask, th->pulseId(),
+                                              TransitionId::name(th->service()), dmaRet[i], dmaErrors[i]);
+                            }
+                        }
+                        dmaRetIndexes(m_pool.fd(), n, dmaIndex.data());   // give buffers back to the f/w
+                        nDrained += n;
+                    }
+                }
                 // Try to handle out-of-sequence events
             } else if (transitionId != TransitionId::Configure) { // m_lastTid == Unconfigure
                 freeDma(event);         // Leaves event mask = 0
@@ -1644,17 +1682,11 @@ int DrpBase::setupTriggerPrimitives(const json& body)
     const std::string triggerConfig = body["trigger_config"];
     const json&       top           = body["trigger_body"];
 
-    bool buildAll = (top.find("buildAll") != top.end()) && (top["buildAll"] == 1);
-
-    std::string buildDets("---");
-    if (top.find("buildDets") != top.end())
-        buildDets = top["buildDets"];
-
     // In the following, _0 is added in prints to show the required segment number
-    if (!(buildAll || buildDets.find(m_para.detName) != std::string::npos)) {
+    if (!Pds::Trg::contributes(top, m_para.alias)) {
         logging::info("This DRP is not contributing trigger input data: "
-                      "buildAll is False and '%s' was not found in ConfigDb %s/%s/%s_0",
-                      m_para.detName.c_str(), m_para.instrument.c_str(), configAlias.c_str(), triggerConfig.c_str());
+                      "buildAll is False and %s's detector is not in buildDets of ConfigDb %s/%s/%s_0",
+                      m_para.alias.c_str(), m_para.instrument.c_str(), configAlias.c_str(), triggerConfig.c_str());
         m_tPrms.contractor = 0;    // This DRP won't provide trigger input data
         m_triggerPrimitive = nullptr;
         m_tPrms.maxInputSize = sizeof(Pds::EbDgram); // Revisit: 0 is bad
@@ -1918,6 +1950,12 @@ json Drp::createPulseIdMsg(uint64_t pulseId)
     body["pulseId"] = pulseId;
     msg["body"] = body;
     return msg;
+}
+
+void Drp::stopPyrogueRoots()
+{
+    if (PyRun_SimpleString("from psdaq.configdb import pyrogue_roots; pyrogue_roots.stop_all()"))
+        logging::warning("Failed to stop pyrogue Roots: exit may hang");
 }
 
 static json createChunkRequestMsg()

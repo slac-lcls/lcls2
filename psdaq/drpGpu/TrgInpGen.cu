@@ -56,8 +56,22 @@ TrgInpGen::TrgInpGen(const Parameters&                  para,
   m_lastComplete    (0),
   m_lastTid         (TransitionId::Unconfigure),
   m_lastData        {0, 0, 0, 0, 0, 0},
+  m_breakEvery      (0),
+  m_nBreakable      (0),
   m_para            (para)
 {
+  auto it = para.kwargs.find("breakEvery");
+  if (it != para.kwargs.end()) {
+    size_t pos{0};
+    long value{0};
+    try { value = std::stol(it->second, &pos); } catch (const std::logic_error&) {}
+    if (pos != it->second.size() || value < 1 || value > long(UINT32_MAX)) {
+      logging::critical("-k breakEvery=%s: must be a count from 1 to %u", it->second.c_str(), UINT32_MAX);
+      abort();
+    }
+    m_breakEvery = unsigned(value);
+  }
+
   // Gather up the device readerQueuers in a device array
   auto& readerQueues = m_reader->readerQueues();
   chkError(cudaMalloc(&m_readerQueues_d, m_reader->nReaders() * sizeof(*m_readerQueues_d)));
@@ -119,7 +133,7 @@ TrgInpGen::TrgInpGen(const Parameters&                  para,
 
 TrgInpGen::~TrgInpGen()
 {
-  chkError(cudaGraphExecDestroy(m_graphExec));
+  if (m_graphExec)  chkError(cudaGraphExecDestroy(m_graphExec));
 
   if (m_metrics.rcvWtCtr) {
     chkError(hostFree(m_metrics.rcvWtCtr));
@@ -202,9 +216,6 @@ int TrgInpGen::setupMetrics(const std::shared_ptr<MetricExporter> exporter,
                 [&](){return m_metrics.dmaSize;});
   exporter->add("drp_th_latency", labels, MetricType::Gauge,
                 [&](){return m_metrics.latency;});
-  m_metrics.nDmaErrors = 0;
-  exporter->add("drp_num_dma_errors", labels, MetricType::Gauge,
-                [&](){return m_metrics.nDmaErrors;});
   m_metrics.nNoComRoG = 0;
   exporter->add("drp_num_no_common_rog", labels, MetricType::Gauge,
                 [&](){return m_metrics.nNoComRoG;});
@@ -295,13 +306,6 @@ void _trgInpGenRcv(unsigned*      const        __restrict__ state,
   }
 }
 
-// Stands in for a TriggerPrimitive's kernel when this DRP provides no TEB input
-static __global__
-void _noTrgInp(unsigned* const __restrict__ state)
-{
-  if (*state == 1)  *state = 2;
-}
-
 // This will re-launch the current graph
 static __global__
 void _trgInpGenLoop(unsigned*      const  __restrict__ state,
@@ -313,6 +317,7 @@ void _trgInpGenLoop(unsigned*      const  __restrict__ state,
                     StageHist*     const  __restrict__ hist,
                     cuda::std::atomic<unsigned> const& terminate)
 {
+  if (*state == 1)  *state = 2;         // The primitive's kernels are done, by graph order
   if (*state == 2) {
     DBG(*stateMon = 10;)
     if (hist)  stageHistWorkDone(hist);
@@ -396,9 +401,6 @@ cudaGraph_t TrgInpGen::_recordGraph(cudaStream_t stream)
       return 0;
     }
   }
-  else {                    // This DRP doesn't provide TEB input
-    _noTrgInp<<<1, 1, 0, stream>>>(m_state_d);
-  }
 
   // Post the buffer to the host and relaunch
   _trgInpGenLoop<<<1, 1, 0, stream>>>(m_state_d,
@@ -473,6 +475,7 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
   const auto     hostWrtBufs    = m_pool.hostWrtBufs(); // When no error, hdrs in all are the same
   const auto     hostWrtBufsCnt = m_pool.hostWrtBufsSize() / sizeof(*hostWrtBufs);
   const uint32_t bufferMask     = m_pool.nbuffers() - 1;
+  uint64_t       nPidErrors{0};
 
   // Spin until the queue has been empty for spinTime, then back off; rates above 1 kHz never sleep
   constexpr std::chrono::milliseconds spinTime{1};
@@ -499,8 +502,19 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
                p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[10], p[11]); // Skip TH.opaques
       }
 
+      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
+      // code in the last word of the event's buffer and we do the reporting.
+      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
+                                         eventStatusIndex(hostWrtBufsCnt)];
+
+      // The rest of this event's header is stale: running on would record it
+      if (evtStatus == EventStatusNoEvent) [[unlikely]] {
+        logging::critical("Reader _event did not run for pebble index %u", index);
+        abort();
+      }
+
       uint64_t pid = timingHeader->pulseId();
-      if (pid <= m_lastPid) [[unlikely]]
+      if (pid <= m_lastPid && nPidErrors++ < 5) [[unlikely]] // Limit prints at rate
         logging::error("%s: PulseId did not advance: %014lx <= %014lx", __PRETTY_FUNCTION__, pid, m_lastPid);
       m_lastPid = pid;
 
@@ -543,10 +557,6 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
         }
       }
 
-      // The Reader's verdict on this event.  A kernel can't log, so it hands us a
-      // code in the last word of the event's buffer and we do the reporting.
-      const auto evtStatus = hostWrtBufs[index * hostWrtBufsCnt +
-                                         eventStatusIndex(hostWrtBufsCnt)];
       if (evtStatus != EventStatusOk) [[unlikely]] {
         if (m_metrics.nEvtStatusError++ < 5) { // Limit prints at rate
           switch (evtStatus) {
@@ -588,14 +598,10 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
       // Check whether the DMA is reporting an error
       if (dmaDsc->header ^ ~dmaDsc->errorMask()) [[unlikely]] {
       // @todo: KCU: if (dmaDsc->header & dmaDsc->errorMask()) [[unlikely]] {    // Ignore SOF for KCU usage
-        // Assume we can recover from non-overflow DMA errors
-        if (m_metrics.nDmaErrors++ < 5) {   // Limit prints at rate
-          logging::error("DMA error 0x%08x", dmaDsc->header);
-        }
-        // This assumes the DMA succeeded well enough that evtCounter is valid
-        handleBrokenEvent(*event);
-        m_reader->freeDma(event);       // Leaves event mask = 0
-        break;
+        // The CPU DRP drops the event and goes on, trusting evtCounter.  Here dropping it
+        // leaves a hole in the pebble indices, and passing it on trusts the whole header.
+        logging::critical("DMA error 0x%08x at index %u", dmaDsc->header, index);
+        abort();
       }
 
       TransitionId::Value transitionId = timingHeader->service();
@@ -621,10 +627,8 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
             logging::error("lastData: %08x %08x %08x %08x %08x %08x  (%s)",
                            m_lastData[0], m_lastData[1], m_lastData[2], m_lastData[3], m_lastData[4], m_lastData[5], TransitionId::name(m_lastTid));
           }
-          handleBrokenEvent(*event);
-          m_reader->freeDma(event);     // Leaves event mask = 0
+          // The CPU DRP goes on.  Here it isn't known whether the lost DMAs used staging buffers.
           abort();
-          break;                        // Throw away out-of-sequence events
         } else if (transitionId != TransitionId::Configure) {
           m_reader->freeDma(event);     // Leaves event mask = 0
           break;                        // Drain
@@ -634,17 +638,34 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
       m_lastTid = transitionId;
       memcpy(m_lastData, data, 24);
 
+      // Test hook: strip a readout group from every Nth L1Accept or SlowUpdate, for the
+      // checks below to find
+      if (m_breakEvery && (transitionId == TransitionId::L1Accept ||
+                           transitionId == TransitionId::SlowUpdate)) [[unlikely]] {
+        if (++m_nBreakable % m_breakEvery == 0) {
+          uint16_t others = uint16_t(m_para.rogMask) & ~(1u << m_para.partition);
+          bool     su     = transitionId == TransitionId::SlowUpdate;
+          timingHeader->env &= ~(1u << (su && others ? __builtin_ctz(others) : m_para.partition));
+        }
+      }
+
+      // The CPU DRP drops broken events before they get a pebble.  Here the staging
+      // buffer is the pebble, so they are passed on and freed in order.
+      bool broken = false;
       auto rogs = timingHeader->readoutGroups();
       if ((rogs & (1 << m_para.partition)) == 0) {
+        // control sends every other transition to all groups (only a hand-inserted one lacks it)
+        if (transitionId != TransitionId::L1Accept && transitionId != TransitionId::SlowUpdate) [[unlikely]] {
+          logging::critical("%s without the common readout group (%u) in env 0x%08x",
+                            TransitionId::name(transitionId), m_para.partition, timingHeader->env);
+          abort();
+        }
         logging::debug("%s @ %u.%09u (%014lx) without common readout group (%u) in env 0x%08x",
                        TransitionId::name(transitionId),
                        timingHeader->time.seconds(), timingHeader->time.nanoseconds(),
                        timingHeader->pulseId(), m_para.partition, timingHeader->env);
-        ++m_lastComplete;
-        handleBrokenEvent(*event);
-        m_reader->freeDma(event);       // Leaves event mask = 0
         ++m_metrics.nNoComRoG;
-        break;
+        broken = true;
       }
       if (transitionId == TransitionId::SlowUpdate) {
         uint16_t missingRogs = m_para.rogMask & ~rogs;
@@ -653,13 +674,11 @@ void TrgInpGen::_receiver(SPSCQueue<unsigned>& collectorQueue)
                          TransitionId::name(transitionId),
                          timingHeader->time.seconds(), timingHeader->time.nanoseconds(),
                          timingHeader->pulseId(), missingRogs, timingHeader->env);
-          ++m_lastComplete;
-          handleBrokenEvent(*event);
-          m_reader->freeDma(event);     // Leaves event mask = 0
           ++m_metrics.nMissingRoGs;
-          break;
+          broken = true;
         }
       }
+      m_pool.brokenEvents[index] = broken;
 
       if (transitionId != TransitionId::L1Accept) {
         if (transitionId != TransitionId::SlowUpdate) {

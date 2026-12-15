@@ -83,12 +83,21 @@ class QSFPStatus(object):
         self._nlinks= nLinks
 
     def update(self):
-        return  ##  Until C1100 QSFP readout works
+        ImageName = self._xpm.AxiPcieCore.AxiVersion.ImageName.get()
+        isxpmKcu = 'Kcu1500' in ImageName
+        if not isxpmKcu:
+            return ##  Until C1100 QSFP readout works
 
         j = self._link % 2
-        QSFP = self._xpm.AxiPcieCore.QSFP(j)
-        rxp = QSFP.getRxPwr()
-        txp = QSFP.getTxBiasI()
+        try:
+            QSFP = self._xpm.AxiPcieCore._QSFP(j)
+            rxp = QSFP.getRxPwr()
+            txp = QSFP.getTxPwr()
+        except Exception as e:
+            # Missing or unreadable QSFP: report NaN rather than stall the cycle
+            logging.debug(f'QSFP{j} read failed: {e}')
+            rxp = txp = (float('nan'),)*4
+
         for lane in range(4):
             self._value['TxPower'][4*self._link+lane] = txp[lane]
             self._value['RxPower'][4*self._link+lane] = rxp[lane]

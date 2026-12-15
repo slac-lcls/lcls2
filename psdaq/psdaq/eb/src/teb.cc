@@ -31,6 +31,7 @@
 #include <bitset>
 #include <atomic>
 #include <vector>
+#include <mutex>
 #include <cassert>
 #include <iostream>
 #include <sstream>
@@ -102,7 +103,9 @@ namespace Pds {
       void     _post(const EbBatch& batch);
       uint64_t _receivers(unsigned rogs) const;
     private:
+      std::mutex                   _l3LinksMtx; // Guards _l3Links for the metrics
       std::vector<EbLfCltLink*>    _l3Links;
+      unsigned                     _sweepIdx{0};
       EbLfServer                   _mrqTransport;
       std::vector<EbLfSvrLink*>    _mrqLinks;
       BatchManager                 _batMan;
@@ -237,8 +240,11 @@ void Teb::disconnect()
   for (auto link : _mrqLinks)  _mrqTransport.disconnect(link);
   _mrqLinks.clear();
 
-  for (auto link : _l3Links)  _l3Transport.disconnect(link);
-  _l3Links.clear();
+  {
+    std::lock_guard<std::mutex> lock(_l3LinksMtx);
+    for (auto link : _l3Links)  _l3Transport.disconnect(link);
+    _l3Links.clear();
+  }
 
   EbAppBase::disconnect();
 
@@ -250,7 +256,6 @@ void Teb::unconfigure()
 {
   if (!_l3Links.empty())              // Avoid dumping again if already done
     _batMan.dump();
-  _batMan.shutdown();
 
   EbAppBase::unconfigure();
 }
@@ -300,13 +305,24 @@ int Teb::_setupMetrics(const std::shared_ptr<MetricExporter> exporter)
   exporter->add("TEB_BtEnt",  labels, MetricType::Gauge,   [&](){ return _entries;               });
   for (unsigned i = 0; i < _monBufLists.size(); ++i)
     exporter->add("TEB_MBufCt" + std::to_string(i), labels, MetricType::Gauge, [&, i](){ return _monBufLists[i].count(); });
+  exporter->add("TEB_TxErCt", labels, MetricType::Counter, [&](){ return txFailures(_l3LinksMtx, _l3Links); });
+  for (unsigned i = 0; i < _prms.addrs.size(); ++i)
+  {
+    auto lbls{labels};
+    lbls["drp"] = std::to_string(i);
+    exporter->add("TEB_TxOut" + std::to_string(i), lbls, MetricType::Gauge,
+                  [&, i](){ return txOutstanding(_l3LinksMtx, _l3Links, i); });
+  }
 
   return 0;
 }
 
 int Teb::connect(const MetricExporter_t exporter)
 {
-  _l3Links .resize(_prms.addrs.size());
+  {
+    std::lock_guard<std::mutex> lock(_l3LinksMtx);
+    _l3Links.resize(_prms.addrs.size());
+  }
   _mrqLinks.resize(_prms.numMrqs);
 
   for (unsigned i = 0; i < _prms.numMrqs; ++i)
@@ -326,7 +342,12 @@ int Teb::connect(const MetricExporter_t exporter)
   rc = EbAppBase::connect(maxEvBufs, maxTrBufs, exporter);
   if (rc)  return rc;
 
-  rc = linksConnect(_l3Transport, _l3Links, _prms.addrs, _prms.ports, _prms.id, "DRP");
+  std::vector<EbLfCltLink*> links(_prms.addrs.size());
+  rc = linksConnect(_l3Transport, links, _prms.addrs, _prms.ports, _prms.id, "DRP");
+  {
+    std::lock_guard<std::mutex> lock(_l3LinksMtx);
+    _l3Links = std::move(links);        // Even on failure, so disconnect() frees them
+  }
   if (rc)  return rc;
 
   return 0;
@@ -366,6 +387,20 @@ int Teb::configure(Trigger* trigger)
   if (rc)  return rc;
 
   // Code added here involving the links must be coordinated with the other side
+
+  // The contract was rebuilt from the trigger config; index sources must be in it
+  uint64_t idxSrcs = _prms.indexSources & _prms.contractors[_prms.partition];
+  if (!idxSrcs)
+  {
+    std::string names;
+    for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
+      names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
+    logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
+                   names.c_str());
+    return 1;
+  }
+  setContract(_prms.contractors, idxSrcs);
+  logging::info("Index sources: 0x%016lx", idxSrcs);
 
   // Each rogReserved entry holds the number of buffers to be reserved for
   // events that include contributions from (a) "slow" readout group(s) in order
@@ -467,17 +502,20 @@ void Teb::run()
       {
         if (_trCount > 1)  _queueMrqBuffers(); // Avoid polling too early
 
+        for (auto link : _l3Links)  link->progress(); // Nothing else will while idle
+
         rc = 0;
       }
       else if (rc == -FI_ENOTCONN)
       {
+        if (awaitShutdownSignal())  break;
         logging::critical("TEB thread lost connection with a DRP");
-        throw "Receiver thread lost connection with a DRP";
+        abort();
       }
       else if (rc == rcPrv)
       {
         logging::critical("TEB thread aborting on repeating fatal error: %d", rc);
-        throw "Repeating fatal error";
+        abort();
       }
     }
     rcPrv = rc;
@@ -576,6 +614,7 @@ void Teb::process(EbEvent* event)
                         __PRETTY_FUNCTION__, pid);
       // return, if we could know this PID had been fixed up before
     }
+    for (auto ctrb = event->begin(); ctrb != event->end(); ++ctrb)  dumpNeighbors(*ctrb);
     abort();                            // Can't recover from non-split events
   }
   _pidPrv = pid;
@@ -721,6 +760,10 @@ void Teb::_tryPost(const EbDgram* dgram, uint64_t dsts, unsigned eventIdx)
   // On wrapping, post the batch at the end of the region, if any
   if (dgram == _batMan.batchRegion())  flush();
 
+  // A batch must not span an index gap left by a bypassed input, as receivers walk its
+  // Results contiguously; TebContributor::process() flushes its Inputs batch likewise
+  if (_batch.start && ((const char*)dgram != (const char*)_batch.end + _trigger->size()))  flush();
+
   // The batch start is the first dgram seen
   if (!_batch.start)  _batch = {dgram, dsts, eventIdx};
 
@@ -862,6 +905,14 @@ void Teb::_post(const EbBatch& batch)
       //printf("%s:  link->post() to %u returned %d, trimmed = %016lx\n",
       //       __PRETTY_FUNCTION__, dst, rc, _trimmed);
     }
+  }
+
+  progressNext(_l3Links, _sweepIdx);    // Another DRP may get nothing more for a while
+
+  if (!batch.end->isEvent())            // Ends in a transition: may be followed by nothing
+  {
+    for (uint64_t dsts = batch.dsts; dsts; dsts &= dsts - 1)
+      _l3Links[__builtin_ctzll(dsts)]->drain("DRP");
   }
 
   ++_batchCount;
@@ -1035,21 +1086,14 @@ void TebApp::_buildContract(const json& top)
 {
   const json& body = _connectMsg["body"];
 
-  bool buildAll = (top.find("buildAll") != top.end()) && (top["buildAll"] == 1);
   _prms.contractors.fill(0);
-
-  std::string buildDets("---");
-  if (top.find("buildDets") != top.end())
-    buildDets = top["buildDets"];
 
   for (auto it : body["drp"].items())
   {
-    unsigned    drpId   = it.value()["drp_id"];
-    std::string alias   = it.value()["proc_info"]["alias"];
-    size_t      found   = alias.rfind('_');
-    std::string detName = alias.substr(0, found);
+    unsigned    drpId = it.value()["drp_id"];
+    std::string alias = it.value()["proc_info"]["alias"];
 
-    if (buildAll || buildDets.find(detName) != std::string::npos)
+    if (Pds::Trg::contributes(top, alias))
     {
       unsigned group(it.value()["det_info"]["readout"]);
       _prms.contractors[group] |= 1ull << drpId;
@@ -1064,7 +1108,7 @@ int TebApp::_setupTrigger(const json& body, Trigger*& trigger)
   const std::string triggerConfig{body["trigger_config"]};
   const json&       top          {body["trigger_body"]};
 
-  if (!triggerConfig.empty())  _buildContract(top);
+  _buildContract(top);                  // As DrpBase::setupTriggerPrimitives() does
 
   if (top.find("soname") == top.end()) {
     logging::error("Key 'soname' was not found in configDb %s/%s/%s_0",

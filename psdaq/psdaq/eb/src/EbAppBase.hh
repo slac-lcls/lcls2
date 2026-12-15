@@ -63,7 +63,11 @@ namespace Pds {
       // Lets an application refuse a contribution, e.g., to an index it never handed out
       virtual bool     accepting(unsigned src, unsigned idx, const Pds::EbDgram*) { return true; }
       void             slotDump()  const { _slots.dump(_pfx.c_str()); }
+      void             dumpNeighbors(const Pds::EbDgram* contrib) const;
       bool             slotCheck() const { return _slotCheck; }
+      // connect() sets these for every DRP; an application can narrow them at Configure
+      void             setContract(const u64arr_t& contract, uint64_t idxSrcs)
+                       { _contract = contract;  _idxSrcs = idxSrcs; }
     private:
       int              _setupMetrics(const MetricExporter_t);
       int              _linksConfigure(const EbParams&            prms,

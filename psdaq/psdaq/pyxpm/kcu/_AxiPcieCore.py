@@ -63,6 +63,13 @@ class QSFPMonitor(pr.Device):
         ))
 
         self.add(pr.RemoteVariable(
+            name      = 'TxPwrBlock',
+            offset    = (50<<2),
+            bitSize   = 32*8,
+            mode      = 'RO'
+        ))
+
+        self.add(pr.RemoteVariable(
             name      = 'BaseIdBlock',
             offset    = (128<<2),
             bitSize   = 32*3,
@@ -113,6 +120,19 @@ class QSFPMonitor(pr.Device):
                 
         return (pwr(0),pwr(1),pwr(2),pwr(3))
 
+    def getTxPwr(self):  #mW
+        #self.page.set(0)
+        v = self.TxPwrBlock.get()
+
+        def word(a,o):
+            return (a >> (32*o))&0xff
+        def tou16(a,o):
+            return struct.unpack('H',struct.pack('BB',word(a,o+1),word(a,o)))[0]
+        def pwr(lane,v=v):
+            p = tou16(v,2*lane)
+            return p * 0.0001
+                
+        return (pwr(0),pwr(1),pwr(2),pwr(3))
 
     def getTxBiasI(self):  #mA
         #self.page.set(0)
@@ -253,7 +273,7 @@ class AxiPcieCore(pr.Device):
 
     def _QSFP(self,index):
         if self.boardType == 'Kcu1500':
-            self.I2cMux.set((1<<4) if index==0 else (1<<j))
+            self.I2cMux.set((1<<4) if index==0 else (1<<index))
             return self.QSFP
         if self.boardType == 'C1100':
             return getattr(self,f'Qsfp[{index}]')

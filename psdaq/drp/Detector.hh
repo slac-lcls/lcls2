@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 static XtcData::NameIndex _noName;
@@ -101,6 +102,17 @@ public:
             return it->second(para, pool);
         }
         return nullptr;
+    }
+
+    // The registered names, sorted, for an error message
+    std::string names() const
+    {
+        std::vector<std::string> sorted;
+        for (const auto& entry : m_create_funcs)  sorted.push_back(entry.first);
+        std::sort(sorted.begin(), sorted.end());
+        std::string list;
+        for (const auto& name : sorted)  list += (list.empty() ? "" : ", ") + name;
+        return list;
     }
 
 private:

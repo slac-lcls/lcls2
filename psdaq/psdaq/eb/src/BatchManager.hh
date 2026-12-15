@@ -16,7 +16,6 @@ namespace Pds {
       ~BatchManager();
     public:
       int    initialize(size_t maxEntrySize, unsigned maxEntries, unsigned numBatches);
-      void   shutdown();
       void*  fetch(unsigned idx) const;
       void*  batchRegion() const;
       size_t batchRegionSize() const;
@@ -30,6 +29,10 @@ namespace Pds {
       size_t   _maxEntrySize; // Space reserved for a batch entry
       size_t   _maxBatchSize; // Max batch size rounded up by page size
     };
+
+    // Print up to count entries from first, numbering them from firstIdx; nothing outside [begin, end)
+    void dumpEntries(const void* first, size_t entrySize, unsigned count,
+                     const void* begin, const void* end, unsigned firstIdx);
   };
 };
 

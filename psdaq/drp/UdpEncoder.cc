@@ -4,6 +4,7 @@
 #undef NDEBUG
 #endif
 
+#include <memory>
 #include <getopt.h>
 #include <cassert>
 #include <bitset>
@@ -1208,6 +1209,7 @@ UdpApp::~UdpApp()
     // Try to take things down gracefully when an exception takes us off the normal path
     handleReset(json({}));
 
+    stopPyrogueRoots();
     Py_Finalize();
 }
 
@@ -1569,6 +1571,8 @@ int main(int argc, char* argv[])
     para.detSegment = std::stoi(para.alias.substr(found+1, para.alias.size()));
 
     para.maxTrSize = 256 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::UdpApp> app;
     try {
         get_kwargs(kwargs_str, para.kwargs);
         for (const auto& kwargs : para.kwargs) {
@@ -1600,10 +1604,10 @@ int main(int argc, char* argv[])
         Pds::setThreadPinning(para.kwargs, 3, 0);
 
         // Set up signal handler
-        initShutdownSignals(para.alias, [](){ exit(0); });
+        initShutdownSignals(para.alias);
 
-        Drp::UdpApp app(para);
-        app.run();
+        app = std::make_unique<Drp::UdpApp>(para);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }

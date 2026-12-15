@@ -43,6 +43,7 @@ struct TebReceiverMetrics
   uint64_t reducedBytes    {0};         // Reduced payload, headers excluded
   uint64_t reducerInBytes  {0};         // What the detector sent for those events
   uint64_t freeCtr         {0};
+  uint64_t reducerVetoed   {0};         // Vetoed events dispatched for algo book-keeping
 };
 
 using ResultTuple = std::tuple<unsigned, const Pds::Eb::ResultDgram*>;
@@ -61,6 +62,8 @@ protected:
                    std::map<std::string, std::string>& labels) override;
   void complete(unsigned index, const Pds::Eb::ResultDgram&) override;
 private:
+  enum class Reduce { None, Data, Vetoed };
+  Reduce _reduce(const Pds::Eb::ResultDgram& result, bool broken) const;
   void _recorder(cudaExecutionContext_t green_ctx);
   void _writeDgram(XtcData::Dgram*, void* devPtr);
 private:
@@ -72,6 +75,7 @@ private:
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
   SPSCQueue<ResultTuple>           m_recordQueue;
+  std::vector<uint8_t>             m_bypassResults; // ResultDgram copies, by pebble index
   std::shared_ptr<TrgInpGen>       m_trgInpGen;
   std::thread                      m_recorderThread;
   const Parameters&                m_para;
@@ -103,10 +107,13 @@ public:
   void freeBuffers(unsigned idx);
   void reducerDump() const
     { m_reducer->dump(); }
+  bool reducerWantsVetoed() const
+    { return m_reducer->wantsVetoed(); }
 private:
   int _setupMetrics(const std::shared_ptr<Pds::MetricExporter>);
   void _setupGreenContexts(MemPoolGpu& memPool);
   void _collector();
+  uint32_t _hdrWord(unsigned index, size_t (*slot)(size_t)) const;
 private:
   const Parameters&            m_para;
   Detector&                    m_det;

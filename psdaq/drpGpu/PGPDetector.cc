@@ -33,11 +33,8 @@ struct tr_domain{ static constexpr char const* name{"TebReceiver"}; };
 using tr_scoped_range = nvtx3::scoped_range_in<tr_domain>;
 
 
-// Whether to open the output file with O_DIRECT, mirroring the CPU DRP's copy of this
-// in drp/TebReceiver.cc.  cuFile takes either: the flag has been optional since CUDA
-// 12.2, whatever the stale note in cufile.h says, and in compatibility mode cuFileWrite
-// is pwrite underneath.  Selectable because a file system that cannot do aligned direct
-// I/O needs it off, and the CPU and GPU DRPs need not be writing to the same one.
+// Whether to open the output file with O_DIRECT, as drp/TebReceiver.cc does.  cuFile
+// takes either, despite cufile.h; a file system without aligned direct I/O needs it off.
 static bool getDioFlag(const Parameters& para)
 {
   return para.kwargs.find("directIO") != para.kwargs.end()
@@ -55,23 +52,18 @@ TebReceiver::TebReceiver(const Parameters&        para,
   m_stream       (0),
   m_worker       (0),
   m_recordQueue  (drp.pool.nbuffers()),
+  m_bypassResults(drp.pool.nbuffers() * sizeof(ResultDgram)),
   m_para         (para)
 {
 }
 
 TebReceiver::~TebReceiver()
 {
-  printf("*** TebRcvr::dtor: 1\n");
-
   if (m_stream) {
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
-
-  printf("*** TebRcvr::dtor: 2\n");
   teardown();
-
-  printf("*** TebRcvr::dtor: 3\n");
 }
 
 //bool     lDisable{false};
@@ -92,12 +84,14 @@ int TebReceiver::setupMetrics(const std::shared_ptr<MetricExporter> exporter,
   m_metrics.reducerReceives = 0;
   m_metrics.reducerErrors = 0;
   m_metrics.freeCtr = 0;
+  m_metrics.reducerVetoed = 0;
   exporter->add("DRP_cmpCtr",    labels, MetricType::Counter, [&](){ return m_metrics.cmpCtr; });
   exporter->add("DRP_recCtr",    labels, MetricType::Counter, [&](){ return m_metrics.recCtr; });
   exporter->add("DRP_redStarts", labels, MetricType::Counter, [&](){ return m_metrics.reducerStarts; });
   exporter->add("DRP_redRcvs",   labels, MetricType::Counter, [&](){ return m_metrics.reducerReceives; });
   exporter->add("DRP_redErrors", labels, MetricType::Counter, [&](){ return m_metrics.reducerErrors; });
   exporter->add("DRP_evFrCtr",   labels, MetricType::Counter, [&](){ return m_metrics.freeCtr; });
+  exporter->add("DRP_redVetoed", labels, MetricType::Counter, [&](){ return m_metrics.reducerVetoed; });
 
   // Reduced size over input size, both excluding headers, for the events since the last scrape
   m_metrics.reducedBytes = m_metrics.reducerInBytes = 0;
@@ -125,9 +119,8 @@ void TebReceiver::setup(cudaExecutionContext_t green_ctx)
   auto bufSize = memPool.reduceBufsSize() + memPool.reduceBufsReserved();
   size_t maxBufSize = 32 * 1024 * 1024UL; // Max pinned memory size
   auto dio{getDioFlag(m_para)};
-  // Retire the previous cycle's writer before building this one, so that only one
-  // cuFile buffer registration exists at a time.  Assigning over the unique_ptr
-  // would construct the new one first and briefly hold two.
+  // Reset first: assigning would construct the new writer while the old one still
+  // holds its cuFile buffer registration.
   m_fileWriter.reset();
   m_fileWriter = std::make_unique<FileWriter>(maxBufSize, dio);
   //m_fileWriter = std::make_unique<FileWriterAsync>(maxBufSize/2, dio); // For 2 ping pong buffers
@@ -182,8 +175,26 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
     *(uint32_t*)const_cast<ResultDgram&>(result).xtc.payload() = 0;
   }
 
+  // A broken event is freed in order, but not reduced, recorded or monitored.  Its Result
+  // is the bypass path's temporary, so the recorder gets a copy.
+  const ResultDgram* rslt = &result;
+  const bool broken = m_pool.getAs<MemPoolGpu>()->brokenEvents[index]; // Read before the push frees index
+  if (broken != !(result.readoutGroups() & (1 << m_para.partition))) [[unlikely]] {
+    logging::critical("TebRcvr::complete: %s: idx %u, pid %014lx, env %08x",
+                      broken ? "broken event got a TEB Result" : "unbroken event bypassed the TEB",
+                      index, result.pulseId(), result.env);
+    abort();
+  }
+  if (broken) [[unlikely]] {
+    auto copy = new(&m_bypassResults[index * sizeof(ResultDgram)]) ResultDgram(result);
+    copy->persist(false);
+    copy->prescale(false);
+    copy->monitor(0);
+    rslt = copy;
+  }
+
   logging::debug("TebRcvr::complete: Posting  %s, pid %014lx, prescale %d, persist %d, monitor %d to Recorder",
-                 TransitionId::name(result.service()), result.pulseId(), result.prescale(), result.persist(), result.monitor());
+                 TransitionId::name(rslt->service()), rslt->pulseId(), rslt->prescale(), rslt->persist(), rslt->monitor());
 
   //static unsigned traceIndex = 0;
   //static struct Trace_t
@@ -216,29 +227,44 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
   //}
 
   // Pass parameters to the recorder thread
-  m_recordQueue.push({index, &result});
+  m_recordQueue.push({index, rslt});
   ++m_metrics.cmpCtr;
 
-  // Start up a reducer only when there is a need for its result
-  // Running the reducer on transitions is a no-op, so avoid its overhead
-  // prescale() must be included: it records an event the trigger rejected, so the
-  // reduced data is still wanted.  This condition, the one awaiting the result and the
-  // one building the Xtc must stay identical, and must cover everything the write and
-  // monitor paths in _recorder() consume.
-  if (result.isEvent() && (result.persist() || result.monitor() || result.prescale())) {
+  // The complete() and _recorder() must agree on whether the REducer runs --
+  // refer to _reduce(). Only the Reduce::Data events build Xtc.
+  const Reduce reduce { _reduce(*rslt, broken) };
+  if (reduce != Reduce::None) {
     nvtx3::mark("Reducer start", nvtx3::payload{m_worker});
-    //printf("*** TebRcvr::complete: wkr %u, idx %u\n", m_worker, index);
-    while (!static_cast<PGPDrp&>(m_drp).reducerStart(m_worker, index)) {
+    unsigned item { reduce == Reduce::Vetoed ? (index | ReducerVetoBit) : index };
+    while (!static_cast<PGPDrp&>(m_drp).reducerStart(m_worker, item)) {
       if (m_terminate.load(std::memory_order_acquire)) [[unlikely]] {
         printf("*** TebRcvr::complete: Terminating on inputQueue[%u] full for idx %u\n", m_worker, index);
         return;                         // @todo: Revisit
       }
     }
-    //tb.wkr = m_worker;
     m_worker = (m_worker + 1) % m_para.nworkers;
-    ++m_metrics.reducerStarts;
-    //lLastIndex = index;
+    if (reduce == Reduce::Vetoed) {
+      ++m_metrics.reducerVetoed;
+    } else {
+      ++m_metrics.reducerStarts;
+    }
   }
+}
+
+// Whether, and how, the Reducer runs for this result.  complete() starts a Reducer
+// exactly when this is not None, and _recorder() receives one under the same test,
+// or the results go out of step with the events.
+TebReceiver::Reduce TebReceiver::_reduce(const ResultDgram& result, bool broken) const
+{
+  if (!result.isEvent() || broken)
+    return Reduce::None;
+  // prescale() must be included: it records an event the trigger rejected, so the
+  // reduced data is still wanted
+  if (result.persist() || result.monitor() || result.prescale())
+    return Reduce::Data;
+  // Rejected L1Accepts, for algorithms that count every event (no data is reduced)
+  return static_cast<const PGPDrp&>(m_drp).reducerWantsVetoed() ? Reduce::Vetoed
+                                                                : Reduce::None;
 }
 
 void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
@@ -270,9 +296,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
   chkFatal(cudaExecutionCtxStreamCreate(&m_stream, green_ctx, cudaStreamNonBlocking, prio));
   if (m_fileWriter)  m_fileWriter->registerStream(m_stream);
 
-  // The reduce buffer-to-buffer stride: every region one comprises.  In pass-through
-  // that includes a raw block; when prescaling, raw lives in the prescale pool
-  // instead and a reduce buffer is just [hdr][reduced].
+  // Includes a raw block in pass-through; when prescaling, raw is in the prescale pool.
   auto maxSize = memPool.reduceBufsStride();
   //printf("*** TebRcvr::recorder: redBufsSz %zu + rsvdSz %zu = maxSize %zu\n", memPool.reduceBufsSize(), memPool.reduceBufsReserved(), maxSize);
 
@@ -295,6 +319,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     ++m_metrics.recCtr;
     const auto index  = std::get<0>(items);
     const auto result = std::get<1>(items);
+    // The Result's flags keep a broken L1Accept out; a broken transition is gated here
+    const bool broken = memPool.brokenEvents[index];
     nvtx3::mark("Recorder", nvtx3::payload{index});
 //    if (lDisable) {
 //      printf("*** TebRcvr::recorder: Disable T, idx %u, result->svc %u\n", index, result->service());
@@ -318,22 +344,24 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //tb.pid = result->pulseId();
     //tb.wkr = -1;
 
-    // If needed, wait for the next GPU Reducer in sequence to complete.  This must
-    // match the condition that started one, or the results go out of step with the
-    // events: a reducer started and not received leaves its result in the queue for
-    // whichever event waits next.
+    // Await the next Reducer in sequence.  The condition must match the one that
+    // started it, or results go out of step with events.
     size_t dataSize{0};
-    if (result->isEvent() && (result->persist() || result->monitor() || result->prescale())) {
+    const Reduce reduce { _reduce(*result, broken) };
+    if (reduce != Reduce::None) {
       nvtx3::mark("Recorder reducerReceive", nvtx3::payload{worker});
       lStateMon = 3;
       ReducerTuple rt;
-      while (!drp.reducerReceive(worker, &rt)) { // Block here until a result is ready from GPU
-        if (m_terminate.load(std::memory_order_acquire)) [[unlikely]] {
-          printf("*** TebRcvr::recorder: Terminating on outputQueue[%u] empty\n", worker);
-          return;                       // @todo: Revisit
-        }
+      bool received;                    // Block here until a result is ready from GPU
+      while (!(received = drp.reducerReceive(worker, &rt)) &&
+             !m_terminate.load(std::memory_order_acquire));
+      if (!received) [[unlikely]] {
+        printf("*** TebRcvr::recorder: Terminating on outputQueue[%u] empty\n", worker);
+        break;                          // The stream must be deregistered from cuFile below
       }
-      ++m_metrics.reducerReceives;
+      if (reduce == Reduce::Data) {
+        ++m_metrics.reducerReceives;
+      }
       lStateMon = 4;
       //printf("*** TebRcvr::recorder: wkr %u, rt idx %u, sz %zu\n", worker, rt.index, rt.dataSize);
       //tb.wkr = worker;
@@ -353,7 +381,6 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         //while(1)  usleep(1000000);      // Hang
         abort();
       }
-      dataSize = rt.dataSize;
 
       if (rt.retCode) [[unlikely]] {
         if (m_metrics.reducerErrors++ < MaxReducerErrorLogs)
@@ -366,15 +393,22 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
       // and payloadSize() is legitimately 0; otherwise it is the reduced payload's.
       // Keying on the mode, not on whether a raw block exists: with prescaling, a
       // raw block is reserved in BEAM too, where the reduced region is the limit.
-      auto capacity = drp.detPassthru() ? memPool.reduceBufsRaw()
-                                        : memPool.reduceBufsSize();
-      if (dataSize > capacity) {
-        logging::critical("Reducer wrote %zu B into a %zu B region for index %u: its "
-                          "payloadSize() is too small", dataSize, capacity, rt.index);
-        abort();
+      if (reduce == Reduce::Data) {
+        dataSize = rt.dataSize;
+        if (dataSize == ReducerNoSize) [[unlikely]] {
+          logging::critical("Reducer wrote no size for index %u: its graph did not run", rt.index);
+          abort();
+        }
+        auto capacity = drp.detPassthru() ? memPool.reduceBufsRaw()
+                                          : memPool.reduceBufsSize();
+        if (dataSize > capacity) {
+          logging::critical("Reducer wrote %zu B into a %zu B region for index %u: its "
+                            "payloadSize() is too small", dataSize, capacity, rt.index);
+          abort();
+        }
+        m_metrics.reducedBytes   += dataSize;
+        m_metrics.reducerInBytes += inBytes;
       }
-      m_metrics.reducedBytes   += dataSize;
-      m_metrics.reducerInBytes += inBytes;
     }
     lStateMon = 5;
 
@@ -423,17 +457,13 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     }
     lStateMon = 7;
 
-    // Where the datagram is, or will go, on the GPU.  An L1Accept's payload is
-    // already in its reduce buffer; a transition's whole datagram is copied into a
-    // buffer of its own, from the pool the CPU allocated its host-side counterpart
-    // from.  Deriving the slot from that pointer keeps one allocator: see
-    // Drp::MemPool::allocateTr() and Pebble::trBuffer().
+    // An L1Accept's payload is already in its reduce buffer; a transition is copied to
+    // the GPU buffer matching its host slot (Drp::MemPool::allocateTr()).
     uint8_t* buffer;
     size_t   bufBound;                  // What this kind of datagram must fit in
     if (dgram->isEvent()) {
       buffer   = &memPool.reduceBuffers_d()[index * maxSize];
-      // A prescaled event is reassembled in a prescale buffer below, which is the
-      // larger of the two, so bound by that when one is in use
+      // A prescaled event is reassembled below in the larger prescale buffer
       bufBound = memPool.prescaleBufCnt() ? memPool.prescaleBufsStride() : maxSize;
     } else {
       auto slot = (reinterpret_cast<uint8_t*>(dgram) - memPool.pebble.trBuffer())
@@ -444,40 +474,30 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //printf("*** TebRcvr::recorder: 3 idx %u, buf %p, bound %zu\n", index, buffer, bufBound);
     size_t cpSize, dgSize;
     size_t hdrSplit{0};                 // Nonzero when the header straddles the raw block
-    // Prescaling: the timing system marks ~1 Hz of events for raw retention, so that
-    // offline can reproduce the reduction from the raw data and verify it.  The device
-    // filled a prescale slot's raw region for exactly these events and left the slot
-    // number where this can find it.  Declared out here because the slot has to be
-    // released further below, after the write and the MEB post have read it.
+    // The prescale slot the device filled with raw data for an event the timing system
+    // marked; released below, after the write and the MEB post have read it.
     auto rawSlot  = dgram->isEvent() ? drp.rawSlot(index) : NoRawSlot;
     auto rawBytes = rawSlot != NoRawSlot ? memPool.prescaleBufsRaw() : 0;
-    // Must match the condition that writes the datagram below, or an event is written
-    // with an Xtc that was never built and a buffer pointer never stepped back over
-    // the header
-    if (dgram->isEvent() && (result->persist() || result->monitor() || result->prescale())) {
-      // dgram must fit in the GPU buffer it will occupy, so _not_ pebble bufferSize()
-      // here.  A prescaled event goes to a prescale buffer, which is the larger.
+    // Must match the write condition below, or an event is written with an unbuilt Xtc
+    const bool built = dgram->isEvent() && (result->persist() || result->monitor() || result->prescale());
+    if (built) {
+      // Bound by the GPU buffer dgram will occupy, _not_ pebble bufferSize()
       void* bufEnd = (char*)((Dgram*)dgram) + bufBound;
       //printf("*** TebRcvr::recorder: 3 dg %p + %zu = bufEnd %p\n", (Dgram*)dgram, bufBound, bufEnd);
 
-      // Describe the raw block BEFORE the reduced payload.  Both descriptions grow
-      // the Xtc in call order while the bytes they describe sit in buffer order,
-      // which is raw first: see MemPoolGpu::createPrescaleBuffers().
+      // Describe raw BEFORE reduced: descriptions grow the Xtc in call order, and raw
+      // comes first in the buffer (MemPoolGpu::createPrescaleBuffers()).
       if (rawBytes)  drp.detRawEvent(dgram->xtc, bufEnd);
 
       drp.reducerEvent(dgram->xtc, bufEnd, dataSize);
 
-      // Measure the size of the header block.  Both payloads are on the GPU, so
-      // subtract everything the two descriptions above accounted for to find where
-      // the descriptors end and the data begins.
+      // Both payloads are on the GPU, so the header is what remains without them
       auto headerSize = (uint8_t*)dgram->xtc.next() - (uint8_t*)((Dgram*)dgram)
                       - dataSize - rawBytes;
       //printf("*** TebRcvr::recorder: 3 payloadSz %u, length %p - %p - %zu = %zd\n",
       //       dgram->xtc.sizeofPayload(), dgram->xtc.next(), (Dgram*)dgram, dataSize, headerSize);
 
-      // Make sure the header will fit in the space reserved for it on the GPU.  A
-      // prescaled event's header is split around the raw block, so each part is
-      // bounded by the space it actually occupies rather than the total by either.
+      // Bound the header by its GPU reserve; a prescaled one is split around the raw block
       auto hdrBound = rawBytes
                     ? memPool.prescaleBufsReserved() + memPool.prescaleBufsDscr()
                     : memPool.reduceBufsReserved();
@@ -488,10 +508,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
                           headerSize, rawBytes ? "prescale" : "reduce", hdrBound);
         abort();
       }
-      // Make sure the header has fit into the pebble buffer on the CPU.  A prescaled
-      // event's descriptors straddle a raw-payload-sized hole there, so what has to
-      // fit is their reach, not their summed size -- which is why this cannot just
-      // test headerSize.  The raw block itself is never written on the host.
+      // In the pebble, a prescaled event's descriptors straddle a raw-sized hole that is
+      // never written, so what must fit is their reach, not headerSize.
       if (rawBytes)  hdrSplit = memPool.prescaleBufsReserved();
       auto pblReach = hdrSplit ? hdrSplit + rawBytes + memPool.prescaleBufsDscr()
                                : size_t(headerSize);
@@ -504,14 +522,9 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
 
       cpSize  = headerSize;
       if (rawBytes) {
-        // hdrSplit, set above for the pebble check, divides the header around the raw
-        // block: the Dgram and the raw array's descriptors precede it, the reduced
-        // array's follow it.  The prescale buffer's reserve is exactly the first part.
-        //
-        // The Xtc's offsets and the buffer's must agree, or the file reads back as
-        // corrupt rather than as the wrong size: every size check above can pass while
-        // a payload sits where its own descriptors do not point.  Both are derived
-        // here, so compare them instead of trusting that they were derived alike.
+        // hdrSplit: the Dgram and raw descriptors precede the raw block, the reduced
+        // ones follow it.  If the Xtc's offsets and the buffer's disagree, every size
+        // check passes and the file reads back corrupt, so compare them.
         if (size_t(headerSize) - hdrSplit != memPool.prescaleBufsDscr()) {
           logging::critical("Prescaled header splits as %zu + %zu around the raw block, "
                             "but its second descriptor block is %zu B: the reduced "
@@ -520,28 +533,19 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
                             memPool.prescaleBufsDscr());
           abort();
         }
-        // A prescaled event is assembled in its prescale slot rather than in its
-        // reduce buffer, which holds only [hdr][reduced].  The raw block is already
-        // there; bring the reduced payload across so that header, raw and reduced are
-        // contiguous for one write.  Device to device, well under a microsecond, and
-        // only on marked events -- see NPrescaleBuffers in Reducer.cu for the budget.
+        // Assemble the event in its prescale slot, where raw already is, so header, raw
+        // and reduced are contiguous for one write (budget: NPrescaleBuffers, Reducer.cu)
         auto slot = &memPool.prescaleBuffers_d()[rawSlot * memPool.prescaleBufsStride()];
-        // The reduced payload goes after the raw block AND the descriptors that
-        // describe it, which CreateData placed between the two arrays' bytes
+        // After the raw block AND the reduced descriptors CreateData put between them
         chkError(cudaMemcpyAsync(slot + memPool.prescaleRedOffset(),
                                  &memPool.reduceBuffers_d()[index * maxSize],
                                  dataSize, cudaMemcpyDeviceToDevice, m_stream));
-        // Grow backwards from the raw block, as the reduce-buffer path does from the
-        // payload, so that the header abuts it and no reserve reaches the file.  Only
-        // the part of the header that precedes the raw block counts here; the rest of
-        // it sits beyond that block, which is what hdrSplit divides.
+        // Grow back from the raw block by the header part that precedes it, so no
+        // reserve reaches the file
         buffer  = slot + memPool.prescaleRawOffset() - hdrSplit;
       } else {
-        // Step back over the reduce buffer's own raw reserve as well as the header, so
-        // that the Dgram abuts the raw block and the whole datagram is contiguous.
-        // Non-zero only in pass-through, where every event's raw block lives there;
-        // when prescaling, the reserve is 0 and this is the plain header step-back.
-        // Nb: NOT rawBytes, which is the *prescale* block and is 0 in pass-through.
+        // Step back over the raw reserve too (non-zero only in pass-through) so the
+        // datagram is contiguous.  NOT rawBytes: that is the prescale block, 0 here.
         buffer -= memPool.reduceBufsRaw() + headerSize;  // Start of the Dgram
       }
       dgSize  = sizeof(Dgram) + dgram->xtc.sizeofPayload(); // Not *dgram, or get sizeof(EbDgram)!
@@ -564,15 +568,12 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
     //printf("\n");
 
-    if (writing() || transitionId == TransitionId::Configure) {
+    // An unbuilt L1Accept's buffer isn't stepped back: in CALIB its copy would overrun the slot
+    if ((built || (!dgram->isEvent() && !broken)) && (writing() || transitionId == TransitionId::Configure)) {
       // Copy the dgram header to the GPU if it's an L1Accept or the whole datagram when it's a transition
       if (hdrSplit) {
-        // The two arrays' descriptors straddle the raw block, on the host as well as
-        // on the device: set_array_shape() advances the Xtc over the raw payload, so
-        // the pebble buffer holds [Dgram][raw descr][raw-sized hole][reduced descr]
-        // at the very offsets the prescale buffer wants.  Hence two copies at
-        // identical source and destination offsets, skipping the hole -- the raw
-        // bytes are already on the device and the pebble's copy of them is garbage.
+        // The pebble holds [Dgram][raw descr][raw-sized hole][reduced descr] at the
+        // prescale buffer's offsets, so copy both parts and skip the hole (garbage).
         chkError(cudaMemcpyAsync(buffer, (void*)((Dgram*)dgram), hdrSplit,
                                  cudaMemcpyHostToDevice, m_stream));
         chkError(cudaMemcpyAsync(buffer + hdrSplit + rawBytes,
@@ -600,11 +601,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
 
     if (writing()) {                  // Won't ever be true for Configure
       //printf("*** TebRcvr::recorder: writing %zu bytes\n", dgSize);
-      // write event to file if it passes event builder or if it's a transition
-      // monitor() is deliberately absent: an event the TEB sent to an MEB but did not
-      // select for recording does not belong in the file.  The sites above that start
-      // the reducer, await its result and build the Xtc therefore test a *superset* of
-      // this -- they must cover monitoring, which needs the payload too.
+      // write event to file if it passes event builder or if it's a transition.
+      // Not monitor(): monitored-only events don't belong in the file.
       if (result->isEvent() && (result->persist() || result->prescale())) {
         //printf("*** TebRcvr::recorder: persist or prescale\n");
         //uint32_t* p = (uint32_t*)dgram;
@@ -613,7 +611,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         //printf("\n");
         _writeDgram(dgram, buffer);     // Only (some) L1Accepts written here
       }
-      else if (transitionId != TransitionId::L1Accept) {
+      else if (transitionId != TransitionId::L1Accept && !broken) {
         //printf("*** TebRcvr::recorder: transitionId %u\n", transitionId);
         if (transitionId == TransitionId::BeginRun) {
           offsetReset(); // reset offset when writing out a new file
@@ -622,12 +620,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
           //printf("*** TebRcvr::recorder: BeginRun 2 cfgDg %p\n", cfgDgram);
           auto cfgSize  = sizeof(*cfgDgram) + cfgDgram->xtc.sizeofPayload();
           //printf("*** TebRcvr::recorder: BeginRun 3 cfgSz %zu\n", cfgSize);
-          // Any transition buffer will do: this one is pure scratch, written from the
-          // host's cached copy on the line below and read straight back out to the
-          // file by _writeDgram().  It needs no prior contents and no stable identity,
-          // which is just as well -- the slot Configure itself used was returned to
-          // the pool when its transition was handled.  Slot 0 is free here because a
-          // BeginRun is synchronous: nothing else is in flight.
+          // Slot 0 as scratch for the cached Configure: Configure's own slot is long
+          // freed, and BeginRun is synchronous, so nothing else is in flight.
           auto cfgBuf   = memPool.transitionBuffers_d();
           //printf("*** TebRcvr::recorder: BeginRun 4 cfgBuf %p\n", cfgBuf);
           if (cfgSize > memPool.trBufsSize()) {
@@ -673,13 +667,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     if (m_mon.enabled()) {
       if (result->isEvent()) {          // L1Accept
         if (result->monitor()) {
-          // Fetch the data from the GPU and construct the dgram to send to the MEB.
-          // The payload is whatever the Xtc describes, which for a prescaled event is
-          // raw followed by reduced in its prescale slot, and for an ordinary one is
-          // the reduced payload in its reduce buffer.  Taking the source from `buffer`,
-          // which the recording path already resolved to the right one, keeps the two
-          // in step: reading reduceBuffers_d() unconditionally would overrun into the
-          // next buffer whenever raw was part of the payload.
+          // Fetch the payload from `buffer`, as resolved for recording; reading
+          // reduceBuffers_d() instead would overrun when raw is part of the payload.
           auto host = reinterpret_cast<uint8_t*>((Dgram*)dgram);
           if (hdrSplit) {
             // For prescale - layout is: [Dgram][raw shapes][raw][reduced shapes][reduced]
@@ -691,26 +680,22 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
           }
           chkError(cudaStreamSynchronize(m_stream)); // Ensure payload is on CPU before posting
           m_mon.post(dgram, result->monBufNo());
+        } else {
+          m_mon.progress();             // Unfinished writes would hold the MEB's buffers
         }
-      } else {                          // Other Transition already on the CPU
+      } else if (!broken) {             // Other Transition already on the CPU
         m_mon.post(dgram);
       }
     }
     //printf("*** TebRcvr::recorder: 7, mon %d\n", m_mon.enabled());
     lStateMon = 10;
 
-    // Release the prescale slot, now that both the file write and the MEB post have
-    // read it.  Deliberately not with freeBuffers() above, which runs before the write.
+    // Release the prescale slot only now that the write and the MEB post have read it,
+    // not in freeBuffers(), which runs before the write.
     if (dgram->isEvent() && rawSlot != NoRawSlot) {
-      // The claiming kernel compares its ticket against this to tell whether it has
-      // outrun the pool, so it must advance only once the slot is genuinely free, and
-      // with release ordering so the kernel's acquire load cannot miss it
       memPool.rawReleased()->fetch_add(1, cuda::std::memory_order_release);
 
-      // A kernel cannot abort, so it raised a flag instead.  Reaching here means a
-      // prescaled event's raw block may have been overwritten before it was recorded,
-      // which would silently corrupt the one thing prescaling exists to provide --
-      // better to stop than to leave a run whose raw data nobody can trust.
+      // The kernel's flag that prescaled raw data may have been overwritten unrecorded
       if (memPool.rawOverflow()->load(cuda::std::memory_order_acquire)) {
         logging::critical("Prescale buffers were outrun: %u slots could not keep up "
                           "with the keepRaw rate, so prescaled raw data may be "
@@ -788,20 +773,18 @@ PGPDrp::PGPDrp(Parameters&    parameters,
 
 PGPDrp::~PGPDrp()
 {
-  printf("*** PGPDrp::dtor: 1\n");
   chkError(cudaFree(m_terminate_d));
   m_terminate_d = nullptr;
-  printf("*** PGPDrp::dtor: 2\n");
 }
 
 void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)
 {
   auto gpu_device_index{memPool.context().deviceNo()};
-  chkError(cudaSetDevice(gpu_device_index));
+  chkFatal(cudaSetDevice(gpu_device_index));
 
   // Determine all available GPU SM resources
   cudaDevResource initial_SM_resources = {};
-  chkError(cudaDeviceGetDevResource(gpu_device_index,        // GPU device
+  chkFatal(cudaDeviceGetDevResource(gpu_device_index,        // GPU device
                                     &initial_SM_resources,   // Device resource to populate
                                     cudaDevResourceTypeSm)); // Resource type
 
@@ -822,20 +805,37 @@ void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)
   //logging::info("  - WQ sharing scope: %d", initial_WQ_config_resources.wqConfig.sharingScope);
 
   // Split SM resources
-  // The Reader and TrgInpGen each run a persistent graph, so each gets its own SMs
-  // rather than competing for one set.  The Reader sizes its _event grid from what its
-  // context actually gets; TrgInpGen needs only the minimum.
+  // The Reader and TrgInpGen each run a persistent graph, so each gets its own SMs.
+  // The Reader sizes its _event grid from its share; TrgInpGen needs only the minimum.
   cudaDeviceProp prop;
   chkError(cudaGetDeviceProperties(&prop, gpu_device_index));
-  const unsigned readerSMs{prop.maxThreadsPerMultiProcessor == 1536 ? 6u : 8u};
+  const unsigned nSMs = initial_SM_resources.sm.smCount;
+  auto smKwarg = [&](const char* key, unsigned dflt) {
+    auto it = m_para.kwargs.find(key);
+    if (it == m_para.kwargs.end())  return dflt;
+    size_t pos{0};
+    long value{-1};
+    try { value = std::stol(it->second, &pos); } catch (const std::logic_error&) {}
+    if (pos != it->second.size() || value < 0 || value > long(nSMs)) {
+      logging::critical("-k %s=%s: must be a count from 0 to the GPU's %u SMs",
+                        key, it->second.c_str(), nSMs);
+      abort();
+    }
+    return unsigned(value);
+  };
+  // Reader: 8 on Hopper and Blackwell (H200, RTX PRO 6000) is enough there and Blackwell's
+  // minimum partition; 6 on Ampere (A5000).  0 means the minimum partition.
+  const unsigned readerSMs   {smKwarg("readerSMs",    prop.major == 8 ? 6u : 8u)};
+  const unsigned trgInpGenSMs{smKwarg("trgInpGenSMs", 0)};
+  const unsigned reducerSMs  {smKwarg("reducerSMs",   40)};
   constexpr int nbGroups {3};
   constexpr unsigned default_split_flags {0};
   cudaDevResource remainder {};
   cudaDevResource result[nbGroups] {{}, {}, {}};
   cudaDevSmResourceGroupParams group_params[nbGroups] =  {
-    {.smCount=readerSMs, .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0},  // Reader
-    {.smCount=0,         .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0},  // TrgInpGen
-    {.smCount=40,        .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0}}; // Reducer
+    {.smCount=readerSMs,    .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0},  // Reader
+    {.smCount=trgInpGenSMs, .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0},  // TrgInpGen
+    {.smCount=reducerSMs,   .coscheduledSmCount=0, .preferredCoscheduledSmCount=0, .flags=0}}; // Reducer
   const unsigned minSMs = initial_SM_resources.sm.minSmPartitionSize;
   const unsigned align  = initial_SM_resources.sm.smCoscheduledAlignment;
   unsigned totalSMs{0};
@@ -850,17 +850,17 @@ void PGPDrp::_setupGreenContexts(MemPoolGpu& memPool)
                       totalSMs, minSMs, initial_SM_resources.sm.smCount);
     abort();
   }
-  chkError(cudaDevSmResourceSplit(&result[0], nbGroups, &initial_SM_resources, &remainder, default_split_flags, &group_params[0]));
+  chkFatal(cudaDevSmResourceSplit(&result[0], nbGroups, &initial_SM_resources, &remainder, default_split_flags, &group_params[0]));
 
   // Generate resource descriptors for each resource, the remainder going to the recorder
   cudaDevResourceDesc_t resource_desc[nbGroups+1] {{}, {}, {}, {}};
   for (unsigned i = 0; i < nbGroups; ++i)
-    chkError(cudaDevResourceGenerateDesc(&resource_desc[i], &result[i], 1));
-  chkError(cudaDevResourceGenerateDesc(&resource_desc[nbGroups], &remainder, 1));
+    chkFatal(cudaDevResourceGenerateDesc(&resource_desc[i], &result[i], 1));
+  chkFatal(cudaDevResourceGenerateDesc(&resource_desc[nbGroups], &remainder, 1));
 
   // Create green contexts
   for (unsigned i = 0; i < nbGroups+1; ++i)
-    chkError(cudaGreenCtxCreate(&m_green_ctx[i], resource_desc[i], gpu_device_index, 0));
+    chkFatal(cudaGreenCtxCreate(&m_green_ctx[i], resource_desc[i], gpu_device_index, 0));
 
   // Get all available GPU SM resources
   for (unsigned i = 0; i < nbGroups+1; ++i) {
@@ -887,11 +887,9 @@ std::string PGPDrp::configure(const json& msg)
   m_terminate.store(false, std::memory_order_release);
   chkError(cudaMemset(m_terminate_d, 0, sizeof(*m_terminate_d)));
 
-  // The CALIB config alias asks for raw, uncalibrated and unreduced recording.  This
-  // has to be known before the Reducer below, which sizes its buffers from rawSize()
-  // and picks its algorithm, both of which depend on it.  Detector::configure() runs
-  // later than that and must stay later, so that DrpBase::configure() above reaches
-  // the libfabric rendezvous without waiting on a slow detector.
+  // CALIB records raw, unreduced data; the Reducer below sizes and picks from this.
+  // Detector::configure() must stay later, so DrpBase::configure() above reaches the
+  // libfabric rendezvous without waiting on a slow detector.
   const auto& body = msg["body"];
   m_det.setPassthru(body.contains("config_alias") &&
                     body["config_alias"] == "CALIB");
@@ -996,9 +994,11 @@ unsigned PGPDrp::unconfigure()
   //printf("*** PGPDrp::unconfigure 6\n");
   // Report anything the Readers found wrong with the sub-frame layout.  The
   // DRP_ebStatus metric carries this while running; this is the end-of-run word.
-  m_reader->checkBatcher();
-  m_reader->reportHistograms();
-  m_reader.reset();
+  if (m_reader) {                       // Null unless configured: reset also unconfigures
+    m_reader->checkBatcher();
+    m_reader->reportHistograms();
+    m_reader.reset();
+  }
   //printf("*** PGPDrp::unconfigure 7\n");
 
   return 0;
@@ -1055,16 +1055,20 @@ void PGPDrp::freeBuffers(unsigned index)
   m_reader->freeDma(event);
 }
 
-unsigned PGPDrp::rawSlot(unsigned index) const
+// A word of this event's host-visible header buffer, at the slot the index function names
+uint32_t PGPDrp::_hdrWord(unsigned index, size_t (*slot)(size_t)) const
 {
   auto& memPool = *pool.getAs<MemPoolGpu>();
-  if (!memPool.prescaleBufCnt())  return NoRawSlot; // Not prescaling in this mode
-
-  // _claimRawSlot wrote it into this event's host-visible header buffer, where
-  // rawSlotIndex() says it goes
   const auto bufs = memPool.hostWrtBufs();
   const auto cnt  = memPool.hostWrtBufsSize() / sizeof(*bufs);
-  return bufs[index * cnt + rawSlotIndex(cnt)];
+  return bufs[index * cnt + slot(cnt)];
+}
+
+unsigned PGPDrp::rawSlot(unsigned index) const
+{
+  // Not prescaling in this mode; else _claimRawSlot wrote it
+  if (!pool.getAs<MemPoolGpu>()->prescaleBufCnt())  return NoRawSlot;
+  return _hdrWord(index, rawSlotIndex);
 }
 
 void PGPDrp::_collector()
@@ -1093,13 +1097,16 @@ void PGPDrp::_collector()
   m_trgInpGen->start(collectorQueue);
 
   // Run the Collector
+  auto& memPool = *pool.getAs<MemPoolGpu>();
   auto trgPrimitive = triggerPrimitive();
   const uint32_t bufferMask = pool.nbuffers() - 1;
+  const auto hdrBufs    = memPool.hostWrtBufs();
+  const auto hdrBufsCnt = memPool.hostWrtBufsSize() / sizeof(*hdrBufs);
   uint64_t lastPid = 0;
+  uint64_t nPidErrors = 0;
   uint64_t l1Count = 0;
-  unsigned bufIndex = 0;                // Staging buffer index
   while (!m_terminate.load(std::memory_order_relaxed)) {
-    drp_scoped_range loop_range{nvtx3::category{0}, nvtx3::payload{bufIndex}};
+    drp_scoped_range loop_range{nvtx3::category{0}};
 
     // Receive events, timing out a partial TEB batch before blocking
     unsigned nRet;
@@ -1114,45 +1121,45 @@ void PGPDrp::_collector()
     if (!rc)  continue;
 
     for (unsigned b = 0; b < nRet; ++b) {
-      drp_scoped_range batch_range{nvtx3::category{1}, nvtx3::payload{bufIndex}};
-      auto timingHeader = m_det.getTimingHeader(bufIndex);
-      //printf("*** PGPDrp::collector: bufIdx %u, th %p\n", bufIndex, timingHeader);
+      // The pebble index is also the staging buffer index
+      auto pebbleIndex = pool.allocate(); // This can block
+      drp_scoped_range batch_range{nvtx3::category{1}, nvtx3::payload{pebbleIndex}};
+      auto timingHeader = m_det.getTimingHeader(pebbleIndex);
+      //printf("*** PGPDrp::collector: pebbleIdx %u, th %p\n", pebbleIndex, timingHeader);
       //auto p = (const uint32_t*)timingHeader;
       //printf("*** PGPDrp::collector: th %08x %08x %08x %08x %08x %08x %08x %08x\n",
       //       p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
       auto pgpIndex = timingHeader->evtCounter & bufferMask;
       //printf("*** PGPDrp::collector: pgpIndex %u\n", pgpIndex);
       auto event = &pool.pgpEvents[pgpIndex];
-      if (event->mask == 0) {
-        printf("*** PGPDrp::collector: Broken event %p skipped, pgpIdx %u, bufIdx %u\n", event, pgpIndex, bufIndex);
-        continue;                       // Skip broken event
+      if (event->mask == 0) [[unlikely]] {
+        logging::critical("PGPDrp::collector: no DMA for pgpIdx %u, pebbleIdx %u", pgpIndex, pebbleIndex);
+        abort();
       }
       //printf("*** PGPDrp::collector: event %p\n", event);
 
       auto pid = timingHeader->pulseId();
       //printf("*** P: pid %014lx, svc %u\n", pid, timingHeader->service());
-      if (pid <= lastPid)
+      if (pid <= lastPid && nPidErrors++ < 5) // Limit prints at rate
         logging::error("%s: PulseId did not advance: %014lx <= %014lx", __PRETTY_FUNCTION__, pid, lastPid);
       lastPid = pid;
 
-      // Allocate transition datagrams before allocating the pebble buffer
-      // since pebble buffers can't be freed out of order if this fails
       TransitionId::Value transitionId = timingHeader->service();
       EbDgram* trDgram{nullptr};
       if (transitionId != TransitionId::L1Accept) {
         // Allocate a transition datagram from the pool
-        trDgram = pool.allocateTr();
-        if (!trDgram) [[unlikely]] {
-          m_reader->freeDma(event);       // Leaves event mask = 0
+        // Wait as pool.allocate() does: pebbles are freed in order, so the event can't be dropped
+        if (!(trDgram = pool.allocateTr())) [[unlikely]] {
           ++m_nNoTrDgrams;
-          continue;                       // Can happen during shutdown
+          // Post the partial TEB batch: its Results free transition buffers
+          while (!(trDgram = pool.allocateTr()) && !m_terminate.load(std::memory_order_relaxed)) {
+            tebContributor().timeout();
+            std::this_thread::yield();
+          }
+          if (!trDgram)  break;           // Shutting down
         }
       }
 
-      // Allocate a pebble buffer
-      //printf("*** Drp::collector: bufIndex %u, evtCtr %u\n", bufIndex, timingHeader->evtCounter);
-      auto pebbleIndex = pool.allocate(); // This can block
-      //printf("*** Drp::collector: pblIdx %u\n", pebbleIndex);
       event->pebbleIndex = pebbleIndex;
       Src src{m_det.nodeId};
 
@@ -1160,13 +1167,17 @@ void PGPDrp::_collector()
       // It must be an EbDgram in order to be able to send it to the MEB
       auto dgram = new(pool.pebble[pebbleIndex]) EbDgram(*timingHeader, src, m_para.rogMask);
 
-      // Prepare the trigger primitive with whatever input is needed for the TEB to make trigger decisions
-      auto l3InpBuf = tebContributor().fetch(pebbleIndex);
-      auto l3InpDg  = new(l3InpBuf) EbDgram(*dgram);
-
       if (transitionId == TransitionId::L1Accept) {
         const void* bufEnd = (char*)dgram + pool.bufferSize();
         m_det.event(*dgram, bufEnd, event, ++l1Count);
+        // A payload the Reader could not interpret was never calibrated
+        auto const hdr = &hdrBufs[event->buffers[0].index * hdrBufsCnt];
+        if (hdr[eventStatusIndex(hdrBufsCnt)] != EventStatusOk) [[unlikely]]
+          dgram->xtc.damage.increase(Damage::Corrupted);
+        dgram->xtc.damage.increase(uint16_t(hdr[eventDamageIndex(hdrBufsCnt)]));
+
+        // The TEB's input, carrying the damage; the trigger primitive's data is added below
+        auto l3InpDg = new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram);
         //const auto p = (uint32_t*)&timingHeader[1];
         //printf("*** PGPDrp::Collector: trgPrim %p, sz %zu, payload %08x %08x\n",
         //       trgPrimitive, trgPrimitive->size(), p[0], p[1]);
@@ -1178,6 +1189,8 @@ void PGPDrp::_collector()
           memcpy(buf, &timingHeader[1], tpSz);
         }
       } else {  // Transition
+        new(tebContributor().fetch(pebbleIndex)) EbDgram(*dgram); // The TEB's input
+
         // Store the empty transition dgram allocated above in the pebble
         pool.transitionDgrams[pebbleIndex] = trDgram;
 
@@ -1209,12 +1222,17 @@ void PGPDrp::_collector()
         }
       }
 
+      // Clearing the common readout group sends a broken event around the TEB
+      // (TebContributor::process())
+      if (memPool.brokenEvents[pebbleIndex]) [[unlikely]] {
+        auto l3InpDg = static_cast<EbDgram*>(tebContributor().fetch(pebbleIndex));
+        l3InpDg->env &= ~(1u << m_para.partition);
+      }
+
       // Post level-3 input datagram to the TEB
       //printf("*** P: Sending input %u (%014lx, %08x) to TEB\n", pebbleIndex, pid, dgram->env);
       tebContributor().process(pebbleIndex);
       nvtx3::mark("Sent to TEB", nvtx3::payload{pebbleIndex});
-
-      bufIndex = (bufIndex + 1) & bufferMask;
     }
   }
 

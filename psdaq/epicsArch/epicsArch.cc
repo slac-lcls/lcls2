@@ -1,5 +1,6 @@
 #include "EpicsArch.hh"
 
+#include <memory>
 #include <cassert>
 #include <bitset>
 #include <chrono>
@@ -397,6 +398,7 @@ EpicsArchApp::~EpicsArchApp()
     // normal path so that the most chance is given for prints to show up
     handleReset(json({}));
 
+    stopPyrogueRoots();
     Py_Finalize();                      // for use by configuration
 }
 
@@ -766,6 +768,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::EpicsArchApp> app;
     try {
         get_kwargs(kwargs_str, para.kwargs);
         for (const auto& kwargs : para.kwargs)
@@ -794,10 +798,10 @@ int main(int argc, char* argv[])
         Pds::setThreadPinning(para.kwargs, 2, 0);
 
         // Set up signal handler
-        initShutdownSignals(para.alias, [](){ exit(0); });
+        initShutdownSignals(para.alias);
 
-        Drp::EpicsArchApp app(para, pvCfgFile);
-        app.run();
+        app = std::make_unique<Drp::EpicsArchApp>(para, pvCfgFile);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }

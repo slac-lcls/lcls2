@@ -22,10 +22,10 @@ import os
 import sys
 import numpy as np
 import psana.detector.utils_psana as up
-from psana.detector.Utils import str_tstamp, time, get_login, info_dict, selected_record, time_sec_from_stamp, is_none  # info_command_line
+from psana.detector.Utils import str_tstamp, time, get_login, info_dict, selected_record, time_sec_from_stamp, is_none, create_directory # info_command_line
 import psana.pscalib.calib.CalibConstants as cc
 from psana.detector.NDArrUtils import info_ndarr, divide_protected, reshape_to_2d, reshape_to_3d, save_ndarray_in_textfile
-from psana.detector.RepoManager import init_repoman_and_logger, set_repoman_and_logger, fname_prefix, fname_prefix_block_results
+from psana.detector.RepoManager import init_repoman_and_logger, set_repoman_and_logger, fname_prefix, fname_prefix_block_results, fname_prefix_merge
 
 SCRNAME = sys.argv[0].rsplit('/')[-1]
 
@@ -629,9 +629,9 @@ def add_metadata_kwargs(obrun, obdet, **kwa):
     kwa['version']    = kwa.get('version', 'N/A')
     kwa['comment']    = kwa.get('comment', 'no comment')
     kwa['extpars']    = {'content':'extended parameters dict->json->str',}
-    kwa['segment_ids'] = segment_ids
+    kwa['segment_ids'] = segment_ids #['0083951616-106...',...]
     kwa['segment_inds'] = obdet.raw._sorted_segment_inds
-    kwa['segment_numbers'] = obdet.raw._segment_numbers
+    kwa['segment_numbers'] = obdet.raw._segment_numbers # [1,...]
     kwa['shape_raw'] = obdet.raw._shape_as_daq()
     kwa['shape_as_daq'] =\
     kwa['seggeo_shape'] = None if obdet.raw._seg_geo is None else obdet.raw._seg_geo.shape()
@@ -735,6 +735,20 @@ def calib_file_name(fprefix, ctype, gainmode, fmt='%s-%s-%s.data'):
     return fmt % (fprefix, ctype, gainmode)
 
 
+def find_segind(d):
+    """returns (int) segment index from the 1-st file in the directory, e.g.:
+       fname0 = epixuhr3x2_000010-s00-20261112143128-xpp102335627-r0004-pixel_gain-AHLG2.data
+       returns 0, the number from -s00-
+    """
+    ldir = os.listdir(d)
+    if len(ldir) == 0: return None
+    fname0 = ldir[0]
+    fld1 = fname0.split('-')[1]
+    segind = int(fld1.strip('s'))
+    logger.debug(f'find_segind {fname0} {fld1} {segind}')
+    return segind
+
+
 def deploy_constants_ctypes_gainmodes(ctypes, gainmodes, **kwa):
 
     from psana.pscalib.calib.MDBUtils import data_from_file
@@ -753,11 +767,13 @@ def deploy_constants_ctypes_gainmodes(ctypes, gainmodes, **kwa):
     tstamp   = kwa.get('tstamp', '2010-01-01T00:00:00')
     tsshort  = kwa.get('tsshort', '20100101000000')
     runnum   = kwa.get('run_orig', None)
-    uniqueid = kwa.get('longname', 'not-def-id')
-    shortname= kwa.get('shortname', 'not-def-shortname')
-    shape_raw= kwa.get('shape_raw', (4, 192, 384))
-    shape_as_daq = kwa.get('shape_as_daq', (4, 192, 384))
-    segind   = kwa.get('segind', 0)
+    uniqueid = kwa.get('longname', 'not-def-id') # epixuhr3x2_0083951616-10664524053085391617-...
+    shortname= kwa.get('shortname', 'not-def-shortname') # epixuhr3x2_000001
+    shape_raw= kwa.get('shape_raw', (2, 336, 576))    #(4, 192, 384) - old version for 4 ASICs
+    shape_as_daq = kwa.get('shape_as_daq', (2, 336, 576))
+    segment_numbers = kwa.get('segment_numbers', [0,])
+    segment_ids = kwa.get('segment_ids', None) #['0083951616-106...',...]
+    #segind   = kwa.get('segind', 0)
 
     fmt_peds   = kwa.pop('fmt_peds', '%.3f')
     fmt_offs   = kwa.pop('fmt_offs', '%.3f')
@@ -776,86 +792,128 @@ def deploy_constants_ctypes_gainmodes(ctypes, gainmodes, **kwa):
                  'status_extra': fmt_status,
                  'pixel_gain'  : fmt_gain}
 
+    is_epix_asics = dettype in ('epixm320', 'epixuhr')
+
     gain_state_to_factor = kwa.pop('gain_state_to_factor' ,None)
 
     repoman = set_repoman_and_logger(kwa)
 
-    segid = uniqueid.split('_')[1]
-    logger.info('\n\n\ndeploy_constants'\
-               +'\n  segment id: %s' % segid\
-               +'\n  gainmodes : %s' % str(gainmodes)
-               +'\n  shape_raw : %s' % str(shape_raw))
+    segids = uniqueid.split('_')[1:] # or segment_ids
+    segnums = segment_numbers
+    nsegs = max(segnums) + 1 # number of non-empty segments
+    dicseg_num_id = dict(zip(segnums,segids))
+
+    sep = '\n    '
+    logger.info('\n\n\ndeploy_constants for'\
+               +f'\n  segids         : {str(segids)}'\
+               +f'\n  segnums        : {str(segnums)}'\
+               +f'\n  dicseg_num_id  : {str(dicseg_num_id)}'\
+               +f'\n  nsegs          : {str(nsegs)}'\
+               +f'\n  gainmodes      : {str(gainmodes)}'\
+               +f'\n  shape_raw      : {str(shape_raw)}'\
+               +f'\n  is_epix_asics  : {str(is_epix_asics)}'\
+               +'\n')
 
     for ctype in ctypes:
 
-      dir_ct = repoman.makedir_ctype(segid, ctype)
-      fprefix = fname_prefix(shortname, segind, tsshort, expname, runnum, dir_ct)
-      logger.info('=========================== combine calib array for %s' % ctype
-                 +'\n  shortname:%s\n  tsshort:%s\n  expname:%s\n  runnum:%d\n  dir_ct:%s\n  fprefix:%s\n'%\
-                  (shortname, tsshort, expname, runnum, dir_ct, fprefix))
-      dic_nda = {}
+        lst_nda_segs = []
+        nda = None
 
-      for gm in gainmodes:
+        for segnum in range(nsegs):
 
-        fname = calib_file_name(fprefix, ctype, gm)
+            if is_epix_asics and segnum>0: continue # skip loop over ASICs for is_epix_asics
+
+            segind = segnum
+            segid = dicseg_num_id.get(segnum, 'missing_panels')
+
+            dir_ct = repoman.makedir_ctype(segid, ctype)
+            #segind = find_segind(dir_ct)
+            fprefix = fname_prefix(shortname, segind, tsshort, expname, runnum, dir_ct)
+            logger.info(f'\n=========================== combine calib array for {ctype}'\
+                       +f'\n  segid:{segid}\n  segind:{segind}'\
+                       +f'\n  shortname:{shortname}\n  tsshort:{tsshort}\n  expname:{expname}'\
+                       +f'\n  runnum:{str(runnum)}\n  dir_ct:{dir_ct}\n  fprefix:{fprefix}\n')
+
+            dic_nda = {}
+
+            for gm in gainmodes:
+
+                fname = calib_file_name(fprefix, ctype, gm)
+                fmt = CTYPE_FMT.get(ctype,'%.5f')
+                #save_ndarray_in_textfile(nda, fname, filemode, fmt)
+                #save_2darray_in_textfile(nda, fname, filemode, fmt)
+
+                logger.info(f'extract constants from repo file: {fname}')
+
+                dtype = 'ndarray'
+                kwa['iofname'] = fname
+                kwa['ctype'] = ctype
+                kwa['dtype'] = dtype
+                kwa['extpars'] = {'content':'extended parameters dict->json->str',}
+                _ = kwa.pop('exp',None) # remove parameters from kwargs - they passed as positional arguments
+                _ = kwa.pop('det',None)
+
+                try:
+                    data = data_from_file(fname, ctype, dtype, True)
+                    logger.info(info_ndarr(data, 'constants loaded from file', last=5, vfmt=fmt))
+                except AssertionError as err:
+                    logger.warning(err)
+                    shape_seg = shape_as_daq[-2:] if not is_epix_asics else shape_raw # (4, 192, 384)
+                    vtype = cc.dic_calib_name_to_dtype[ctype]
+                    logger.warning(f'using default constants for gm: {gm} ctype:{ctype} vtype:{vtype} segment shape: {str(shape_seg)}')
+
+                    if ctype == 'pixel_gain':
+                       gfactor = 1 if gain_state_to_factor is None else\
+                                 gain_state_to_factor[gm]
+                       data = np.ones(shape_seg, vtype) * gfactor
+                    else:
+                       data = np.zeros(shape_seg, vtype) # np.uint16)
+
+                    logger.info(info_ndarr(data, 'substitute array with', last=5, vfmt=fmt))
+                dic_nda[gm] = reshape_to_3d(data)
+
+            nda = np.stack([dic_nda[gm] for gm in gainmodes])
+            fname = calib_file_name(fprefix, ctype, 'comb')
+            fmt = CTYPE_FMT.get(ctype,'%.5f')
+            save_ndarray_in_textfile(nda, fname, filemode, fmt)
+            logger.info(info_ndarr(nda, f'constants combined for {ctype}'))  # shape:(3, 4, 192, 384)
+            logger.info(f'saved in file: {fname}')
+
+            lst_nda_segs.append(nda)
+
+        if is_epix_asics:
+            #if ctype == 'pixel_offset': reshape (1, 4, 192, 384) to (4, 192, 384)???
+            pass # just use nda from a single-panel epixm320
+        else:
+            nda = np.concatenate(lst_nda_segs, axis=1)
+
+        dmerge = repoman.dir_merge()
+        create_directory(dmerge, mode=dirmode)
+        fprefix = fname_prefix_merge(dmerge, shortname, tsshort, expname, runnum)
+        fname = calib_file_name(fprefix, ctype, 'merged')
         fmt = CTYPE_FMT.get(ctype,'%.5f')
-        #save_ndarray_in_textfile(nda, fname, filemode, fmt)
-        #save_2darray_in_textfile(nda, fname, filemode, fmt)
+        save_ndarray_in_textfile(nda, fname, filemode, fmt)
+        logger.info(info_ndarr(nda, f'\n=========== {ctype} constants combined for all panels')\
+                    + f'\n  saved in {fname}')
 
-        logger.info('extract constants from repo file: %s' % fname)
+        kwa['gain_modes'] = str(gainmodes).replace("'", '').replace(' ', '')
 
-        dtype = 'ndarray'
-        kwa['iofname'] = fname
-        kwa['ctype'] = ctype
-        kwa['dtype'] = dtype
-        kwa['extpars'] = {'content':'extended parameters dict->json->str',}
-        _ = kwa.pop('exp',None) # remove parameters from kwargs - they passed as positional arguments
-        _ = kwa.pop('det',None)
+        if ctype != 'pixel_gain':
+           _ = kwa.pop('gain_state_to_factor',None)
+        if not ctype in ('pedestals', 'pixel_rms', 'pixel_status', 'pixel_min', 'pixel_max'):
+           _ = kwa.pop('dark_factor',None)
 
-        try:
-          data = data_from_file(fname, ctype, dtype, True)
-          logger.info(info_ndarr(data, 'constants loaded from file', last=5, vfmt=fmt))
-        except AssertionError as err:
-          logger.warning(err)
-          shape_seg = shape_as_daq[-2:] if dettype != 'epixm320' else shape_raw # (4, 192, 384)
-          vtype = cc.dic_calib_name_to_dtype[ctype]
-          logger.warning(f'using default constants for gm: {gm} ctype:{ctype} vtype:{vtype} segment shape: {str(shape_seg)}')
-
-          if ctype == 'pixel_gain':
-             gfactor = 1 if gain_state_to_factor is None else\
-                       gain_state_to_factor[gm]
-             data = np.ones(shape_seg, vtype) * gfactor
-          else:
-             data = np.zeros(shape_seg, vtype) # np.uint16)
-
-          logger.info(info_ndarr(data, 'substitute array with', last=5, vfmt=fmt))
-        dic_nda[gm] = reshape_to_3d(data)
-
-      nda = np.stack([dic_nda[gm] for gm in gainmodes])
-      fname = calib_file_name(fprefix, ctype, 'comb')
-      fmt = CTYPE_FMT.get(ctype,'%.5f')
-      save_ndarray_in_textfile(nda, fname, filemode, fmt)
-      logger.info(info_ndarr(nda, 'constants combined for %s' % ctype))  # shape:(3, 4, 192, 384)
-      logger.info('saved in file: %s' % fname)
-
-      kwa['gain_modes'] = str(gainmodes).replace("'", '').replace(' ', '')
-
-      if ctype != 'pixel_gain':
-         _ = kwa.pop('gain_state_to_factor',None)
-      if not ctype in ('pedestals', 'pixel_rms', 'pixel_status', 'pixel_min', 'pixel_max'):
-         _ = kwa.pop('dark_factor',None)
-
-      logger.info('deployment metadata %s' % info_dict(kwa, fmt='%s: %s', sep='  ')) #fmt='%12s: %s'
-      if deploy:
-            detname = kwa['longname']
-            resp = add_data_and_two_docs(nda, expname, detname, **kwa) # url=cc.URL_KRB, krbheaders=cc.KRBHEADERS
-            if resp:
-                logger.debug('deployment id_data_exp:%s id_data_det:%s id_doc_exp:%s id_doc_det:%s' % resp)
-            else:
-                logger.info('constants are not deployed')
-                exit()
-      else:
-            logger.warning('TO DEPLOY CONSTANTS IN DB ADD OPTION -D')
+        logger.info('deployment metadata %s' % info_dict(kwa, fmt='%s: %s', sep='  ')) #fmt='%12s: %s'
+        if deploy:
+              detname = kwa['longname']
+              resp = add_data_and_two_docs(nda, expname, detname, **kwa) # url=cc.URL_KRB, krbheaders=cc.KRBHEADERS
+              if resp:
+                  logger.debug('deployment id_data_exp:%s id_data_det:%s id_doc_exp:%s id_doc_det:%s' % resp)
+              else:
+                  logger.info('constants are not deployed')
+                  exit()
+        else:
+              logger.warning('TO DEPLOY CONSTANTS IN DB ADD OPTION -D')
 
 
 def prefix_block_results(dpo, obrun, obdet, **kwa):
