@@ -1,5 +1,5 @@
 {
-  "phase": "device-validation-pending",
+  "phase": "implementation-review",
   "base": "0db670846",
   "branch": "fix/gpu-stream-readiness-308",
   "plan_commit": "84754f6cdd669e50536d9a5e0ca71a0216c81d0a",
@@ -8,8 +8,15 @@
   "checks": [
     "source unit: 1489 passed, 1 slow deselected",
     "installed unit: 1489 passed, 1 slow deselected",
-    "baseline: both new host cases fail on old null-stream joins"
+    "serial regressions: 79 passed",
+    "baseline: both new cases fail on old null-stream join",
+    "A100 job63255160: 89 passed; 9 unavailable-SDF-path failures",
+    "A100 job63255339: all 9 failed cases pass with staged-run directory translation",
+    "source/install/Git identity: pass on both GPU jobs",
+    "git diff --check: pass"
   ],
   "artifacts": "../stage3",
-  "plan_review": "pass"
+  "plan_review": "pass",
+  "code_commit": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+  "implementation_round": 1
 }

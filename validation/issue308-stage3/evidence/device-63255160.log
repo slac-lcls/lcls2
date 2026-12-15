@@ -1,0 +1,918 @@
+Tue Dec 15 16:12:29 UTC 2026
+nid001049
+0df637d1cfd24fdd40307394b27ca716c6bf548c
+
+The following have been reloaded with a version change:
+  1) cudatoolkit/13.2 => cudatoolkit/12.9
+
+source/install/Git identity: {"gpu_d2h.py": "ce1c9c0e18d96dd3cdb3c067d52f455faa707a32f802b8bcac8bf6252db15622", "gpu_detector.py": "a5ab89434e7b064b82dcc1c3468116179e174711e18449599dbe9a4f1c2bd072", "gpu_producer.py": "aaac942aa8796c5362ba391e2d241baf2eeedc34d1b3cec1e79a46094520ac87", "gpu_stream.py": "01e625dc6d694849c9a4f3e4e5a9053bdfe7f5fd442603e7841eb3d0cc52e4ad", "gpu_task.py": "94e850601408242385f096b45be71dec4a2b641bc022f8f80bd773eed9f8f0a7", "gpudgram/batch.py": "efe1d1f98d27737133e962d5046877ee1a7a6bb7c6dfec1a560c03c4d1b91539", "scripts/bulk_phase_timing.py": "a59bf65161eb140df3716bc04eee59558621b4b7910717ec0d613ea65e945a2b"}
+CuPy 13.6.0 runtime 12090
+GPU b'NVIDIA A100-SXM4-40GB'
+Installed psana: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/__init__.py
+Installed manager: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/gpu/gpu_events.py
+Installed pool: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages/psana/gpu/gpu_stream.py
+KvikIO path: CPU-fallback
+.KvikIO path: CPU-fallback
+........................[PSANA-INFO RANK:0 1797351187.694105856] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F..................................[PSANA-INFO RANK:0 1797351194.521269760] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351194.661037824] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351194.740676352] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351194.836834048] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351194.906761984] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351194.975820544] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351195.044299008] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F[PSANA-INFO RANK:0 1797351195.114934528] SerialDataSource Expected DB stream file /sdf/data/lcls/ds/prj/public01/xtc/smalldata/mfx100848724-r0051-s000-c000.smd.xtc2.inprogress not found under explicit dir=/sdf/data/lcls/ds/prj/public01/xtc; falling back to on-disk stream discovery for this directory.
+F..............................
+=================================== FAILURES ===================================
+________ test_serial_datasource_stages_dense_inputs_and_exact_constants ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc06315af0>
+
+    def test_serial_datasource_stages_dense_inputs_and_exact_constants(monkeypatch):
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+        gain = np.arange(60, dtype=np.float64).reshape(3, 10, 2)
+        def setup(run):
+            run.dsparms.calibconst = {'jungfrau': {'pixel_gain': (gain, {})}}
+        monkeypatch.setattr(Run, '_setup_run_calibconst', setup)
+        task = GpuTask(unused, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')])
+>       ds = DataSource(exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+                        # MFX defaults to one event; this checks explicit GPU batching.
+                        detectors=['jungfrau'], max_events=1, batch_size=20,
+                        gpu_det='jungfrau', gpu_fn=task)
+
+psana/psana/tests/gpu/integration/test_gpu_task_device.py:62: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc06315f10>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+__ test_serial_public_delivery_exact_keys_retained_events_and_input_access[0] __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc06315700>
+cap = 0
+
+    @pytest.mark.parametrize('cap',[0,4096])
+    def test_serial_public_delivery_exact_keys_retained_events_and_input_access(monkeypatch,cap):
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+        gain=np.array([3],np.uint32)
+        monkeypatch.setattr(Run,'_setup_run_calibconst',lambda run:setattr(run.dsparms,'calibconst',{'jungfrau':{'pixel_gain':(gain,{})}}))
+        calls=[]
+        def callback(batch,stream):
+            calls.append((batch.size,batch.step_generation))
+            raw=batch.input('jungfrau.raw')
+            batch.publish('timestamp',batch.timestamps_gpu)
+            batch.publish('count',cp.full((batch.size,),7,cp.uint32))
+            batch.publish('pixel',raw.reshape(batch.size,-1)[:,0].copy())
+            assert batch.calibconst('jungfrau','pixel_gain').shape==(1,)
+        task=GpuTask(callback,['jungfrau.raw'],[('jungfrau','pixel_gain')])
+>       ds=DataSource(exp='mfx100848724',run=51,dir='/sdf/data/lcls/ds/prj/public01/xtc',
+                      detectors=['jungfrau'],max_events=7,batch_size=3,gpu_det='jungfrau',gpu_fn=task,
+                      gpu_d2h_pinned_bytes=cap,n_gpu_streams=2)
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:149: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc06298c40>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_ test_serial_public_delivery_exact_keys_retained_events_and_input_access[4096] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc05aceb80>
+cap = 4096
+
+    @pytest.mark.parametrize('cap',[0,4096])
+    def test_serial_public_delivery_exact_keys_retained_events_and_input_access(monkeypatch,cap):
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+        gain=np.array([3],np.uint32)
+        monkeypatch.setattr(Run,'_setup_run_calibconst',lambda run:setattr(run.dsparms,'calibconst',{'jungfrau':{'pixel_gain':(gain,{})}}))
+        calls=[]
+        def callback(batch,stream):
+            calls.append((batch.size,batch.step_generation))
+            raw=batch.input('jungfrau.raw')
+            batch.publish('timestamp',batch.timestamps_gpu)
+            batch.publish('count',cp.full((batch.size,),7,cp.uint32))
+            batch.publish('pixel',raw.reshape(batch.size,-1)[:,0].copy())
+            assert batch.calibconst('jungfrau','pixel_gain').shape==(1,)
+        task=GpuTask(callback,['jungfrau.raw'],[('jungfrau','pixel_gain')])
+>       ds=DataSource(exp='mfx100848724',run=51,dir='/sdf/data/lcls/ds/prj/public01/xtc',
+                      detectors=['jungfrau'],max_events=7,batch_size=3,gpu_det='jungfrau',gpu_fn=task,
+                      gpu_d2h_pinned_bytes=cap,n_gpu_streams=2)
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:149: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc06376f10>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_______ test_serial_public_early_close_releases_task_owners[explicit-0] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc06282880>
+cap = 0, exit_kind = 'explicit'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc090759a0>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+______ test_serial_public_early_close_releases_task_owners[explicit-8192] ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc05fcf790>
+cap = 8192, exit_kind = 'explicit'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc063109a0>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_________ test_serial_public_early_close_releases_task_owners[break-0] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc063790d0>
+cap = 0, exit_kind = 'break'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc063109a0>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_______ test_serial_public_early_close_releases_task_owners[break-8192] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc062fbbb0>
+cap = 8192, exit_kind = 'break'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc0902b640>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_________ test_serial_public_early_close_releases_task_owners[error-0] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc06282be0>
+cap = 0, exit_kind = 'error'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc0902b370>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+_______ test_serial_public_early_close_releases_task_owners[error-8192] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fdc05ad88e0>
+cap = 8192, exit_kind = 'error'
+
+    @pytest.mark.parametrize('cap', [0, 8192])
+    @pytest.mark.parametrize('exit_kind', ['explicit', 'break', 'error'])
+    def test_serial_public_early_close_releases_task_owners(monkeypatch, cap, exit_kind):
+        from contextlib import closing
+        import cupy as cp
+        from psana import DataSource
+        from psana.psexp.run import Run
+    
+        gain = np.array([3], np.uint32)
+        monkeypatch.setattr(Run, '_setup_run_calibconst', lambda run:
+                            setattr(run.dsparms, 'calibconst', {'jungfrau': {'pixel_gain': (gain, {})}}))
+        refs, calls = [], []
+        def callback(batch, stream):
+            calls.append(batch.size)
+            scratch = cp.empty((batch.size,), cp.uint32)
+            batch.keepalive(scratch)
+            output = cp.empty((batch.size,), cp.uint32)
+            batch.publish('count', output)
+            batch.publish('timestamp', batch.timestamps_gpu)
+            constant = batch.calibconst('jungfrau', 'pixel_gain')
+            refs.extend(weakref.ref(a) for a in (scratch, output, constant))
+            scratch.fill(1)
+            cp.add(scratch, constant, out=output)
+    
+>       ds = DataSource(
+            exp='mfx100848724', run=51, dir='/sdf/data/lcls/ds/prj/public01/xtc',
+            detectors=['jungfrau'], max_events=7, batch_size=3, gpu_det='jungfrau',
+            gpu_fn=GpuTask(callback, ['jungfrau.raw'], [('jungfrau', 'pixel_gain')]),
+            gpu_d2h_pinned_bytes=cap, n_gpu_streams=2,
+        )
+
+psana/psana/tests/gpu/integration/test_gpu_d2h_device.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+install_psana/lib/python3.9/site-packages/psana/datasource.py:212: in DataSource
+    return SerialDataSource(*args, **kwargs)
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:27: in __init__
+    self._setup_run()
+install_psana/lib/python3.9/site-packages/psana/psexp/serial_ds.py:53: in _setup_run
+    super()._setup_run_files(runnum)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psana.psexp.serial_ds.SerialDataSource object at 0x7fdc0902b640>
+runnum = 51
+
+    def _setup_run_files(self, runnum):
+        """
+        Generate list of smd and xtc files given a run number.
+    
+        Allowed extentions include .xtc2 and .xtc2.inprogress.
+        """
+        if self.live:
+            file_info = self._get_file_info_from_db_with_retry(runnum)
+        else:
+            file_info = self._get_file_info_from_db(runnum)
+    
+        # If we get the list of stream ids from db, these streams take
+        # priority over what is found on disk. In live mode the DB stream
+        # list is required; non-live mode keeps the disk fallback for old
+        # test data that is not registered in the db.
+        if file_info:
+            # Builds a list of expected smd files
+            xtc_files_from_db = file_info["xtc_files"]
+            smd_files = [
+                os.path.join(
+                    self.xtc_path,
+                    "smalldata",
+                    os.path.splitext(xtc_file_from_db)[0] + ".smd.xtc2",
+                )
+                for xtc_file_from_db in xtc_files_from_db
+            ]
+    
+            self.current_retry_no = 0
+            for i_smd, smd_file in enumerate(smd_files):
+                flag_found, true_xtc_file = self._check_file_exist_with_retry(smd_file)
+                if not flag_found:
+                    if self.dir and not self.live:
+                        self.logger.info(
+                            "Expected DB stream file %s not found under explicit dir=%s; falling back to on-disk stream discovery for this directory.",
+                            true_xtc_file,
+                            self.xtc_path,
+                        )
+                        smd_files = self._scan_run_files_on_disk(runnum)
+                        break
+                    raise self._missing_xtc_files_error()
+                smd_files[i_smd] = true_xtc_file
+    
+        else:
+            if self.live:
+                raise self._missing_file_info_error(runnum)
+            smd_files = self._scan_run_files_on_disk(runnum)
+    
+        self.n_files = len(smd_files)
+>       assert self.n_files > 0, f"No smalldata files found from this path: {os.path.join(self.xtc_path, 'smalldata')}"
+E       AssertionError: No smalldata files found from this path: /sdf/data/lcls/ds/prj/public01/xtc/smalldata
+
+install_psana/lib/python3.9/site-packages/psana/psexp/ds_base.py:770: AssertionError
+=============================== warnings summary ===============================
+gpu/integration/test_gpu_concurrent_admission_device.py: 2 warnings
+gpu/integration/test_gpu_group_schedule_device.py: 4 warnings
+gpu/integration/test_gpu_group_ownership_device.py: 14 warnings
+  /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/tests/gpu/integration/gpu_group_fixture.py:77: UserWarning: KvikioGpuReader: kvikio is using the CPU-fallback path (NVMe → CPU DRAM → GPU VRAM).  True GDS (NVMe → GPU VRAM direct) is not available — possible causes: Lustre/GPFS filesystem, cuFile driver not loaded, or KVIKIO_COMPAT_MODE=1.  Performance will be limited by both NVMe read speed AND PCIe CPU→GPU transfer bandwidth.
+    m.gpu_reader = KvikioGpuReader(n_slots=2020, budget=budget)
+
+gpu/integration/test_gpu_concurrent_admission_device.py::test_two_read_owners_before_collection_with_exact_device_fields[False]
+  /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/tests/gpu/integration/test_gpu_concurrent_admission_device.py:21: UserWarning: KvikioGpuReader: kvikio is using the CPU-fallback path (NVMe → CPU DRAM → GPU VRAM).  True GDS (NVMe → GPU VRAM direct) is not available — possible causes: Lustre/GPFS filesystem, cuFile driver not loaded, or KVIKIO_COMPAT_MODE=1.  Performance will be limited by both NVMe read speed AND PCIe CPU→GPU transfer bandwidth.
+    m.gpu_reader = KvikioGpuReader(n_slots=2, budget=m._gpu_budget, bulk_read=False)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED psana/psana/tests/gpu/integration/test_gpu_task_device.py::test_serial_datasource_stages_dense_inputs_and_exact_constants
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_delivery_exact_keys_retained_events_and_input_access[0]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_delivery_exact_keys_retained_events_and_input_access[4096]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[explicit-0]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[explicit-8192]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[break-0]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[break-8192]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[error-0]
+FAILED psana/psana/tests/gpu/integration/test_gpu_d2h_device.py::test_serial_public_early_close_releases_task_owners[error-8192]
+9 failed, 89 passed, 21 warnings in 35.27s

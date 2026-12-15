@@ -1,0 +1,126 @@
+Python: /global/u2/m/monarin/.conda-envs/psana-build/bin/python 3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) 
+[GCC 13.3.0]
+Manager: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_events.py
+Pool: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/psana/psana/gpu/gpu_stream.py
+Native fallback: /global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_event_pool_submits_two_slots_without_host_stream_joins[False] ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11e04c3940>
+preparsed = False
+
+    @pytest.mark.parametrize('preparsed', [False, True])
+    def test_event_pool_submits_two_slots_without_host_stream_joins(monkeypatch, preparsed):
+        """Input events order GPU work; only retirement may join execution streams."""
+        from psana.gpu.gpu_input_window import InputWindow
+        from psana.gpu.gpu_kvikio_read import DESC_NCOLS
+    
+        class Stream(_FakeStream):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
+                self.waited = []
+    
+            def wait_event(self, event):
+                self.waited.append(event)
+    
+        class Ready(_FakeEvent):
+            def __init__(self):
+                super().__init__()
+                self.done = False
+                self.synchronize_calls = 0
+    
+            def synchronize(self):
+                self.synchronize_calls += 1
+                self.done = True
+    
+        Stream.null = Stream()
+        monkeypatch.setitem(sys.modules, 'cupy', SimpleNamespace(
+            cuda=SimpleNamespace(Stream=Stream, Event=_FakeEvent)))
+        pool = EventPool(n=2)
+        windows, records, readiness = [], [], []
+        try:
+            for slot in range(2):
+                ready = Ready()
+                readiness.append(ready)
+                window = InputWindow(1, slot, SimpleNamespace(n_dgrams=0, walk_done=ready),
+                                     np.empty((0, DESC_NCOLS), dtype=np.uint64))
+                windows.append(window)
+                class Parser:
+                    def parse_window(self, read, stream, *, batch_id):
+                        assert stream is pool.streams[slot]
+                        return window
+                kwargs = (dict(input_windows=(window,)) if preparsed
+                          else dict(xtc_parser=Parser()))
+                records.append(pool.submit(None, None, [slot], **kwargs))
+                assert not window.close()  # execution lease still owns the input
+            assert pool.active_count == 2
+>           assert Stream.null.synchronize_calls == 0
+E           AssertionError: assert 2 == 0
+E            +  where 2 = <test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream object at 0x7f11e04c36d0>.synchronize_calls
+E            +    where <test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream object at 0x7f11e04c36d0> = <class 'test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream'>.null
+
+psana/psana/tests/gpu/unit/test_core.py:1728: AssertionError
+______ test_event_pool_submits_two_slots_without_host_stream_joins[True] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11e0617c10>
+preparsed = True
+
+    @pytest.mark.parametrize('preparsed', [False, True])
+    def test_event_pool_submits_two_slots_without_host_stream_joins(monkeypatch, preparsed):
+        """Input events order GPU work; only retirement may join execution streams."""
+        from psana.gpu.gpu_input_window import InputWindow
+        from psana.gpu.gpu_kvikio_read import DESC_NCOLS
+    
+        class Stream(_FakeStream):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
+                self.waited = []
+    
+            def wait_event(self, event):
+                self.waited.append(event)
+    
+        class Ready(_FakeEvent):
+            def __init__(self):
+                super().__init__()
+                self.done = False
+                self.synchronize_calls = 0
+    
+            def synchronize(self):
+                self.synchronize_calls += 1
+                self.done = True
+    
+        Stream.null = Stream()
+        monkeypatch.setitem(sys.modules, 'cupy', SimpleNamespace(
+            cuda=SimpleNamespace(Stream=Stream, Event=_FakeEvent)))
+        pool = EventPool(n=2)
+        windows, records, readiness = [], [], []
+        try:
+            for slot in range(2):
+                ready = Ready()
+                readiness.append(ready)
+                window = InputWindow(1, slot, SimpleNamespace(n_dgrams=0, walk_done=ready),
+                                     np.empty((0, DESC_NCOLS), dtype=np.uint64))
+                windows.append(window)
+                class Parser:
+                    def parse_window(self, read, stream, *, batch_id):
+                        assert stream is pool.streams[slot]
+                        return window
+                kwargs = (dict(input_windows=(window,)) if preparsed
+                          else dict(xtc_parser=Parser()))
+                records.append(pool.submit(None, None, [slot], **kwargs))
+                assert not window.close()  # execution lease still owns the input
+            assert pool.active_count == 2
+>           assert Stream.null.synchronize_calls == 0
+E           AssertionError: assert 2 == 0
+E            +  where 2 = <test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream object at 0x7f11e0617190>.synchronize_calls
+E            +    where <test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream object at 0x7f11e0617190> = <class 'test_core.test_event_pool_submits_two_slots_without_host_stream_joins.<locals>.Stream'>.null
+
+psana/psana/tests/gpu/unit/test_core.py:1728: AssertionError
+=========================== short test summary info ============================
+FAILED psana/psana/tests/gpu/unit/test_core.py::test_event_pool_submits_two_slots_without_host_stream_joins[False]
+FAILED psana/psana/tests/gpu/unit/test_core.py::test_event_pool_submits_two_slots_without_host_stream_joins[True]
+2 failed, 82 deselected in 0.50s
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error
+    ERROR: auth.munge: Failed to encode MUNGE. Socket communication error

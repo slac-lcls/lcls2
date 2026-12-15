@@ -1,0 +1,295 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 8cb1ce04c..930f3de95 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -27,7 +27,9 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
+   psana GPU processing, preserving ordered scheduling and delivery while making
+   partial-read failure cleanup explicit. Bounded read admission fills free slots
+   before waiting, with parser-buffer reservations matching each allocation estimate.
+-  CUDA barrier replacement remains a follow-up.
++  Execution submission now uses existing producer-readiness dependencies without
++  an unconditional CUDA default-stream synchronization. Documented current-stream
++  callback behavior and pinned-output capacity requirements for asynchronous copies.
+   @monarin [#308](https://github.com/slac-lcls/lcls2/issues/308)
+ 
+ - @msdubrovin [#324](https://github.com/slac-lcls/lcls2/pull/324) epix_deploy_constants - add loop over segments for constants merging
+diff --git a/psana/psana/gpu/README.md b/psana/psana/gpu/README.md
+index 9cf8eb25f..ac4274aa3 100644
+--- a/psana/psana/gpu/README.md
++++ b/psana/psana/gpu/README.md
+@@ -40,7 +40,18 @@ for run in ds.runs():
+             print(evt.timestamp, evt.gpu.get("pixel_sum").on_cpu)
+ ```
+ 
+-The callback runs on the supplied CUDA stream before public event delivery.
++The callback runs with the supplied CUDA stream already current, before public
++event delivery. Ordinary CuPy operations in `process()` or a function callback
++do not need an additional `with stream:`. Keep task declarations, factories and
++constructors host-only (no CUDA allocations or launches); allocate persistent
++worker device state in `begin_run` through `ctx.state`. Submission does not join unrelated default-stream work. Helpers that
++explicitly use another stream must manage dependencies and storage lifetimes.
++
++Automatic result copies use `gpu_d2h_pinned_bytes` (64 MiB per BD by default).
++Allow enough reusable pinned capacity for outstanding publication groups to avoid
++a blocking copy that delays the next subbatch. Retained events and cached block
++sizes also affect capacity; see [output staging](docs/user_kernels.md#publish-and-consume-results).
++
+ `batch_size` defaults to **20 with GPU routing** (`gpu_det` or `hybrid_det`),
+ with or without a `GpuTask`, and **1000 for CPU-only runs**. An explicit value
+ overrides the default. This setting applies to the entire DataSource, including
+diff --git a/psana/psana/gpu/docs/design.md b/psana/psana/gpu/docs/design.md
+index 9a65289b2..724c383f8 100644
+--- a/psana/psana/gpu/docs/design.md
++++ b/psana/psana/gpu/docs/design.md
+@@ -114,9 +114,14 @@ batched user callbacks.
+ 
+ `KvikioGpuReader.wait_batch()` waits every submitted future, validates byte counts,
+ retains errors, and releases pending file references only after draining the
+-futures. The current source also synchronizes the CUDA null stream at execution
+-submission. Consequently the pipeline permits overlap but is not entirely
+-nonblocking on the host. KvikIO can use direct GDS or CPU fallback; availability
++futures. This host join establishes raw-byte readiness before parsing.
++Execution submission does not synchronize the CUDA null stream: parser config,
++gather routing and input-window producers have explicit readiness events, and
++production task constants finish their budgeted setup uploads before use.
++Internal unbudgeted `RequestedConstants` callers must establish upload completion
++before handing arrays to another stream. Retirement, read completion and blocking
++publication fallback still mean the pipeline is not entirely nonblocking on the
++host. KvikIO can use direct GDS or CPU fallback; availability
+ logging is not proof of direct I/O for every read. Accepted measurements use
+ explicit CPU fallback.
+ 
+diff --git a/psana/psana/gpu/docs/user_kernels.md b/psana/psana/gpu/docs/user_kernels.md
+index 1f3ca23d6..56e49389b 100644
+--- a/psana/psana/gpu/docs/user_kernels.md
++++ b/psana/psana/gpu/docs/user_kernels.md
+@@ -24,9 +24,11 @@ task = GpuTask(
+ 
+ The string requests a dense input; the tuple requests generic device field
+ descriptors. Declare only what the algorithm needs. Declaration is host-only;
+-constructors of callable objects should defer CUDA work until the assigned
+-worker invokes them. `gpu_fn` accepts a `GpuTask`, not a bare callable. All
+-referenced detectors must be selected with `gpu_det` or `hybrid_det`.
++both `factory()` and callable/worker constructors must avoid CUDA allocations
++and launches. Create persistent worker state in `begin_run` through `ctx.state`,
++or create callback data on the supplied stream during the callback. `gpu_fn`
++accepts a `GpuTask`, not a bare callable. All referenced detectors must be selected
++with `gpu_det` or `hybrid_det`.
+ 
+ | Callback access | Meaning |
+ | --- | --- |
+@@ -46,7 +48,19 @@ referenced detectors must be selected with `gpu_det` or `hybrid_det`.
+ The context is valid only during the callback. Keep algorithm parameters and
+ compiled kernels in your callable if useful, but do not cache borrowed input,
+ constant or context handles for later execution. All submitted GPU work must
+-use the supplied stream; it is also CuPy's current stream during the call.
++use the supplied stream; psana enters `with stream:` before calling either a
++function or a worker's `process()`. Ordinary CuPy operations therefore use that
++stream without another `with stream:` in user code. Psana restores the caller's
++current stream when the callback returns.
++
++Submission does not synchronize unrelated default-stream work. A helper that
++explicitly switches streams must establish producer-readiness and consumer-done
++dependencies and retain its storage; publishing or retaining an array alone does
++not establish cross-stream ordering. Prefer keeping work on the supplied stream.
++Task declarations and worker constructors remain host-only. Create persistent
++worker device state in `begin_run` through `ctx.state`, and submit its work on the
++supplied stream. Do not capture device arrays allocated at module initialization
++in a task declaration.
+ 
+ ## Inputs and constants
+ 
+@@ -134,9 +148,23 @@ remain available for parsed input fields during their event lifetime.
+ 
+ Output staging defaults to 64 MiB pinned host memory per BD. Set
+ `gpu_d2h_pinned_bytes` to change the cap; zero, oversized groups or exhausted
+-capacity use synchronous ordinary-host copies. Full-image batches can exceed
+-the cap even if one image fits. The cap excludes user device allocations,
+-metadata staging and retained NumPy results. See [memory ownership](design.md#memory-ownership-and-backpressure).
++capacity use synchronous ordinary-host copies. These automatic publication
++copies are scheduled after the callback and before the next subbatch submission,
++even when user code never accesses `.on_cpu`. The blocking fallback waits for A's
++producer and copy before submitting B, which can remove their compute overlap.
++
++To avoid this fallback, allow enough pinned capacity for the page-rounded output
++groups outstanding across all publication names and execution slots, including
++unmaterialized results held by retained events. Full-image batches can exceed the
++cap even if one image fits. Blocks stay cached until run cleanup; reuse selects
++a free block large enough for the group, without eviction or coalescing. Mixed
++output sizes can leave the cap occupied by small blocks that cannot serve a later
++large group, even when the live output bytes alone would fit. Account for that
++allocation history as well as peak outstanding outputs. Increasing
++`gpu_d2h_pinned_bytes` permits asynchronous copies when suitable capacity is
++available; it does not guarantee kernel overlap. The cap is per BD and excludes
++user device allocations, metadata staging and retained NumPy results. See
++[memory ownership](design.md#memory-ownership-and-backpressure).
+ 
+ ## Configuration and cleanup
+ 
+@@ -211,8 +239,9 @@ task = GpuTask(factory=partial(Cube, 'jungfrau'), inputs=['jungfrau.raw'],
+ 
+ **Instances.** `factory()` is called once per CUDA execution stream at run
+ setup, after requested constants are uploaded and before any event is
+-admitted. Each instance owns its mutable arrays; only immutable configuration
+-is shared. A new run instance gets new instances. `ctx.run_instance` is
++admitted. The factory/constructor is host-only; allocate persistent device state
++in `begin_run` through `ctx.state`, not in `__init__`. Each instance owns its
++mutable arrays; only immutable configuration is shared. A new run instance gets new instances. `ctx.run_instance` is
+ `RunInstance(expt, runnum, begin_run_ts, ordinal)`, identical on every BD.
+ 
+ **State.** `ctx.state.zeros/empty(shape, dtype)` allocates device memory
+diff --git a/psana/psana/gpu/gpu_stream.py b/psana/psana/gpu/gpu_stream.py
+index d077398cb..9c5a9bdcc 100644
+--- a/psana/psana/gpu/gpu_stream.py
++++ b/psana/psana/gpu/gpu_stream.py
+@@ -251,9 +251,8 @@ class EventPool:
+                 f"EventPool slot {slot} was submitted before retirement finished"
+             )
+         stream = self._streams[slot]
+-        null = getattr(cp.cuda.Stream, 'null', None)
+-        if null is not None:
+-            null.synchronize()
++        # Parser/config, gather routing and input windows carry readiness
++        # dependencies. Do not join unrelated default-stream work here.
+ 
+         owned_window = None
+         if input_windows is None:
+diff --git a/psana/psana/gpu/scripts/bulk_phase_timing.py b/psana/psana/gpu/scripts/bulk_phase_timing.py
+index dd4a2d651..8ea5fe3b1 100644
+--- a/psana/psana/gpu/scripts/bulk_phase_timing.py
++++ b/psana/psana/gpu/scripts/bulk_phase_timing.py
+@@ -137,7 +137,7 @@ def timed_statements(source, kind):
+     tree = Ranges().visit(tree)
+     expected = {
+         'read_submit': {'read.pread_loop': 1},
+-        'pool_submit': {'sync.pool_submit': 2},  # null stream plus exception drain
++        'pool_submit': {'sync.pool_submit': 1},  # exception drain only
+         'pool_flush': {'sync.pool_flush': 1, 'retire.consumer_join': 1},
+         'producer_retire': {'sync.producer_retire': 1},
+         'consumer_release': {'retire.consumer_join': 1},
+diff --git a/psana/psana/tests/gpu/integration/test_gpu_producer_device.py b/psana/psana/tests/gpu/integration/test_gpu_producer_device.py
+index 43d06cfc9..8f29c508d 100644
+--- a/psana/psana/tests/gpu/integration/test_gpu_producer_device.py
++++ b/psana/psana/tests/gpu/integration/test_gpu_producer_device.py
+@@ -305,3 +305,49 @@ def test_sparse_mixed_publication_groups_and_shared_consumer_completion():
+     pool.finish_retire_next()
+     np.testing.assert_array_equal(copy.get(),expected[2])
+     assert window.released and not rec.publication_batches
++
++
++def test_two_slots_inherit_current_stream_and_consume_cross_stream_inputs():
++    """No callback-local stream context is needed for CuPy arithmetic."""
++    import cupy as cp
++
++    parser, camera, budget, specs, expected, window = fixture(cp, ((1, 0), (0,)))
++    preparer = DenseInputPreparer(camera.det_shape, camera.binding,
++                                 n_slots=2, budget=budget)
++    preparer.configure_gather(parser.handle_indices)
++    pool = EventPool(n=2, budget=budget)
++    seen = []
++
++    def callback(batch, stream):
++        seen.append(cp.cuda.get_current_stream().ptr)
++        assert seen[-1] == stream.ptr
++        raw = batch.input('camera.raw')
++        result = cp.empty_like(raw)
++        batch.publish('plus_one', result)
++        cp.add(raw, cp.uint16(1), out=result)  # inherits dispatch's stream
++
++    task = GpuTask(callback, inputs=['camera.raw'])
++    caller = cp.cuda.Stream(non_blocking=True)
++    records = []
++    try:
++        with caller:
++            for _ in range(2):
++                records.append(pool.submit(
++                    NS(iter_events=lambda: iter(specs)), None, envelopes(specs),
++                    {'camera.raw': preparer}, input_windows=(window,), batch_id=7,
++                    task=task, detector_bindings=bindings(parser, camera)))
++                assert cp.cuda.get_current_stream().ptr == caller.ptr
++        assert seen == [s.ptr for s in pool.streams]
++        assert len(set(seen)) == 2 and caller.ptr not in seen
++        assert pool.active_count == 2
++        assert not window.close()
++        target = np.asarray(expected, dtype=np.uint16) + np.uint16(1)
++        from contextlib import closing
++        with closing(pool.flush()) as retiring:
++            for index, record in enumerate(retiring):
++                assert record is records[index]
++                np.testing.assert_array_equal(record.publication_batches[0].array.get(), target)
++        assert window.released
++    finally:
++        list(pool.flush())
++        window.close()
+diff --git a/psana/psana/tests/gpu/unit/test_core.py b/psana/psana/tests/gpu/unit/test_core.py
+index ac23e56d1..f621b460e 100644
+--- a/psana/psana/tests/gpu/unit/test_core.py
++++ b/psana/psana/tests/gpu/unit/test_core.py
+@@ -1678,3 +1678,67 @@ class TestDescTableDensity:
+     def test_empty_batch_passes_density_check(self):
+         gv = GpuBatchView(self._batch([], [], n_desc=0), validate=True)
+         assert gv.has_work is False
++
++
++@pytest.mark.parametrize('preparsed', [False, True])
++def test_event_pool_submits_two_slots_without_host_stream_joins(monkeypatch, preparsed):
++    """Input events order GPU work; only retirement may join execution streams."""
++    from psana.gpu.gpu_input_window import InputWindow
++    from psana.gpu.gpu_kvikio_read import DESC_NCOLS
++
++    class Stream(_FakeStream):
++        def __init__(self, **kwargs):
++            super().__init__(**kwargs)
++            self.waited = []
++
++        def wait_event(self, event):
++            self.waited.append(event)
++
++    class Ready(_FakeEvent):
++        def __init__(self):
++            super().__init__()
++            self.done = False
++            self.synchronize_calls = 0
++
++        def synchronize(self):
++            self.synchronize_calls += 1
++            self.done = True
++
++    Stream.null = Stream()
++    monkeypatch.setitem(sys.modules, 'cupy', SimpleNamespace(
++        cuda=SimpleNamespace(Stream=Stream, Event=_FakeEvent)))
++    pool = EventPool(n=2)
++    windows, records, readiness = [], [], []
++    try:
++        for slot in range(2):
++            ready = Ready()
++            readiness.append(ready)
++            window = InputWindow(1, slot, SimpleNamespace(n_dgrams=0, walk_done=ready),
++                                 np.empty((0, DESC_NCOLS), dtype=np.uint64))
++            windows.append(window)
++            class Parser:
++                def parse_window(self, read, stream, *, batch_id):
++                    assert stream is pool.streams[slot]
++                    return window
++            kwargs = (dict(input_windows=(window,)) if preparsed
++                      else dict(xtc_parser=Parser()))
++            records.append(pool.submit(None, None, [slot], **kwargs))
++            assert not window.close()  # execution lease still owns the input
++        assert pool.active_count == 2
++        assert Stream.null.synchronize_calls == 0
++        for stream, ready in zip(pool.streams, readiness):
++            assert stream.non_blocking
++            assert stream.waited == [ready]
++            assert ready.synchronize_calls == 0
++            assert stream.synchronize_calls == 0
++        with pytest.raises(RuntimeError, match='before retirement finished'):
++            pool.submit(None, None, [2])
++        assert pool.begin_retire_next() is records[0]
++        assert pool.streams[0].synchronize_calls == 1
++        assert pool.streams[1].synchronize_calls == 0
++        pool.finish_retire_next()
++        assert windows[0].released and not windows[1].released
++    finally:
++        list(pool.flush())
++        for window in windows:
++            window.close()
