@@ -31,3 +31,39 @@ timeline criteria; independent plan and final implementation review. Do not clai
 device correctness, absence of waits or overlap without executing/inspecting the
 profiles. This request prepares the experiment; GPU profiling may be left for the
 user to launch. No native build, production edits, commit push or large job.
+
+## Review clarifications
+
+Copy each output only inside pool.flush()'s yielded record: flush synchronizes
+that record's producer stream before yielding, and the generator remains open
+until the check finishes. The kernel writes raw[300]+1 after its delay. Each pair
+retires both records and drains its background before the next pair. Scratch is
+retained for the entire experiment. Background uses explicit Stream.null.
+
+Pin the legacy-default environment, record stream handles/environment and derive
+approximate clock64 ticks from device clockRate (kHz). Actual kernel durations
+come from Nsight, not that frequency estimate. Warm both kernels and both slots.
+Disable cyclic GC during capture. Use a minimal psana package __path__ source shim
+with a named native fallback (same proven isolation method as stage-one tests).
+Export every psana source file from Git; verify hashes of every imported psana
+Python file and native extension, and require both arms to match except
+psana.gpu.gpu_stream. Check the actual submit AST for the null barrier too.
+This is explicitly not a test of installed psana package initialization.
+
+For each pair, require background_pending_before_slot1=true and exact results.
+A: slot-1 submit contains legacy-stream cudaStreamSynchronize spanning the
+remaining background work, and slot-1 kernel starts after background finishes.
+B: neither submit contains a host stream/event/device synchronize; slot-1 kernel
+starts on a distinct stream before the background ends. Separately require a
+positive intersection of the slot-0 and slot-1 kernel intervals to claim overlap.
+Match kernel launches to JSON stream handles via CUDA API correlation (Nsight's
+stream row IDs are not necessarily the numeric stream pointers).
+
+Check the critical submission interval (slot-0 submit through slot-1 return)
+for cudaMalloc/cudaFree/cudaHostAlloc/cuModuleLoad/JIT or other blocking work.
+If present, mark the pair inconclusive and investigate; do not call it a barrier
+pass. Expected retirement/diagnostic-copy/background-drain waits later in the
+capture are allowed and labeled. This deliberately narrows review suggestion
+NSIGHT-PLAN-02's whole-capture prohibition: the experiment needs those labeled
+terminal joins, but none can occur before slot-1 submission. No elapsed-time
+threshold in pytest and no host-duration-only overlap claim.

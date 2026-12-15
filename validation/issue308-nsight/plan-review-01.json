@@ -1,0 +1,67 @@
+{
+  "reviewed_commit": "302c6debbce0c6e7aa4990c9e9dfb68c8a424c10",
+  "verdict": "changes_requested",
+  "summary": "The Nsight A/B plan is well set up. Comparing A=0db670846 and B=0df637d1c isolates exactly one change in production Python: the three-line `Stream.null.synchronize()` removal in `EventPool.submit` (stage-three change.diff lines 145-153). Both EventPool streams are `non_blocking=True` (`gpu_stream.py:88`). So in A, a legacy default-stream delay should block the host in slot-1 submission while slot-0 work continues, and in B slot 1 should be enqueued during the delay. This matches the scope. The plan also handles these points correctly: a default-stream synchronize is a host wait, not a device-wide join; the GPU launch is left to the user; constructors stay host-only.\n\nTwo gaps should be fixed before implementation:\n1. **Output copy ordering is unspecified.** The plan does not say on which stream outputs are copied \"after both submissions\", or after which wait. A copy on the legacy null stream does not wait for non-blocking slot streams, so the output check could race.\n2. **Pass/fail timeline criteria are not fixed in advance.** They are only qualitative, and the plan does not exclude implicitly synchronizing CUDA calls inside the capture range.\n\nThe remaining findings are small clarifications. No implementation, profile or test results exist yet, so device behaviour is unverified.",
+  "checks": [
+    "Read validation/issue308-nsight/scope.md at the reviewed checkout. It is the only file in that directory: no prior nsight plan-review record, so finding IDs are new.",
+    "Read psana/psana/gpu/gpu_stream.py. EventPool creates non_blocking slot streams (line 88). submit() contains no default-stream join, only a comment (lines 254-255). Input readiness is via window.wait_ready(stream) (line 283). result_ready is recorded on the slot stream (lines 376-377). Retirement and flush synchronize only the record's stream (lines 192, 451). The failure path synchronizes only the slot stream (line 419).",
+    "Read validation/issue308-stage3/evidence/change.diff. Between A and B, the only production code change is removing `null.synchronize()` in EventPool.submit. The other changes are docs, an expected-count tweak in bulk_phase_timing.py, and tests. This supports attributing A/B differences to the barrier, as long as the same native extensions are used.",
+    "Read validation/issue308-stage3/scope.md and design.md lines 254-314 for the stage-two/three context and the remaining host waits: read completion, retirement, and the blocking publication fallback.",
+    "Read the test_gpu_producer_device.py fixture (lines 1-45) and the stage-three two-slot test in the diff. The fixture is a pre-parsed InputWindow on a separately synchronized non_blocking producer stream that can be reused across submissions, and the callback pattern publishes then computes on the inherited stream. The plan's 'existing tiny synthetic parsed-XTC fixture' is consistent with this.",
+    "Read scripts/stage1_regression/callback_fixture.py (a larger Jungfrau-shaped fixture, not the tiny one) to confirm which fixture is meant.",
+    "Checked gpu_input.py lines 620-670 and context.py lines 95-124. They default to Stream.null only for consumer views, not on the submission path, so they do not confound the submission A/B."
+  ],
+  "limitations": [
+    "Review covers plan only. No driver, batch wrapper, JSON provenance or Nsight report exists yet. Nothing was executed; device behaviour, host waits and overlap are unverified.",
+    "Git history could not be inspected directly (read-only file tools, no commands). The A/B production delta is taken from the committed stage-three change.diff evidence, not from `git diff 0db670846 0df637d1c`.",
+    "The installed native extensions and Python environment on Perlmutter were not inspected, so the 'same native extensions' claim and the import-overlay mechanism cannot be checked yet.",
+    "Internals of dispatch_task, BatchInputContext/_MetadataUpload pinned allocation, and the CuPy memory pool were not fully traced. The warmup sufficiency concern below rests on general CUDA semantics, not a full audit of those paths."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-PLAN-01",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 17,
+      "evidence": "The plan says 'Copy outputs only after both submissions' and 'validate exact outputs while each record is owned', but does not say which stream performs the copy or what dependency precedes it. The slot streams are non_blocking (gpu_stream.py:88). A `.get()` issued on the harness's current stream (legacy null by default) has no implicit ordering with those streams, so it could read the uint32 result before the slot's delay kernel finishes. Only begin_retire_next()/flush() establish completion, by synchronizing record.stream (gpu_stream.py:192, 451).",
+      "requested_change": "Specify that each record's output is copied only after begin_retire_next() or flush() has yielded that record (stream synchronized), or with an explicit copy on record.stream. Do this before finish_retire_next() releases storage. Never copy on the null stream without a wait_event on result_ready. Also make the delay kernel write the result after spinning, derived from the input, so exact-output checks would catch a missing dependency."
+    },
+    {
+      "id": "NSIGHT-PLAN-02",
+      "severity": "medium",
+      "blocking": true,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 29,
+      "evidence": "Acceptance requires 'explicit timeline criteria'. The plan only states qualitative expectations: A should host-wait, B should enqueue while background is pending. It defines no pass/fail predicates, and does not rule out other implicitly synchronizing calls inside the capture range that could mimic or mask the barrier. Examples: cudaMalloc/cudaFree from memory-pool growth or trimming, cudaHostAlloc for metadata/pinned staging, module load/JIT, gc-driven frees.",
+      "requested_change": "Write the per-pair criteria into the plan/README before running. (a) A: the slot-1 submit NVTX range contains a cudaStreamSynchronize on the legacy stream, lasting about as long as the remaining background time, and the slot-1 callback kernel starts at or after the background kernel ends. (b) B: no stream/device synchronize inside the submit ranges, and the slot-1 kernel starts on a different stream row before the background kernel ends. (c) Both: no cudaMalloc/cudaFree/cudaHostAlloc/cuModuleLoad or other device-synchronizing API inside the capture range, and slot 0/slot 1 kernels run on the two distinct EventPool stream IDs recorded in JSON. Record any violation as an inconclusive pair rather than a pass."
+    },
+    {
+      "id": "NSIGHT-PLAN-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 13,
+      "evidence": "Background work is 'drained', but the plan does not say when relative to the next pair. In A, the next pair's slot-0 submit calls null.synchronize(). If the previous background kernel is still pending, slot 0 also waits, which contaminates attribution.",
+      "requested_change": "State that each pair's background kernel is synchronized and its storage released (or retained explicitly) before the next pair's slot-0 submission. Also state that both records are retired FIFO before the next pair, so every pair starts from an idle device."
+    },
+    {
+      "id": "NSIGHT-PLAN-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 13,
+      "evidence": "The 'default-stream delay' is assumed to be on the legacy null stream, the same one stage two synchronizes via cp.cuda.Stream.null. Environment settings such as CUPY_CUDA_PER_THREAD_DEFAULT_STREAM, or launching under a different current stream, could put the background somewhere else and invalidate the A/B.",
+      "requested_change": "Launch the background explicitly under `with cp.cuda.Stream.null:`. Record its stream handle and the relevant CuPy/CUDA env variables in the JSON provenance. Include the background kernel and NVTX/profiler start in warmup, and calibrate the clock64 cycle count against the measured clock rate."
+    },
+    {
+      "id": "NSIGHT-PLAN-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/scope.md",
+      "line": 3,
+      "evidence": "The plan says 'same native extensions' with frozen A/B Python sources and verified hashes, but gives no import mechanism. psana is one package that mixes .py files and compiled extensions, so a naive PYTHONPATH snapshot can either miss the .so files or silently import the installed (B) gpu_stream.py or its cached .pyc.",
+      "requested_change": "Document the overlay method, e.g. a per-variant copied package tree sharing identical extension binaries with only the snapshotted .py files replaced. Have the driver record the file path and SHA-256 of the imported gpu_stream module and of each native extension, and fail if A's gpu_stream lacks the null.synchronize() lines or B's contains them."
+    }
+  ]
+}
