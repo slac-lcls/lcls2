@@ -1,0 +1,62 @@
+{
+  "reviewed_commit": "fdb7c9c705ae126ec8142c1b095287894ced5e9f",
+  "verdict": "pass",
+  "summary": "The preparation-only Nsight A/B at fdb7c9c meets the agreed scope. I found no blocking issues.\n\n**Plan findings.** Both resolved blocking plan findings are correctly implemented:\n- **NSIGHT-PLAN-01 (output copy timing):** outputs are copied only inside the record yielded by `pool.flush()`, after both submissions (`probe.py:194-198`). `flush` synchronizes `record.stream` before it yields and releases storage only in its `finally` (`gpu_stream.py:445-468`).\n- **NSIGHT-PLAN-02 (timeline criteria):** the per-pair A/B timeline criteria, the separate overlap test and the critical-interval contamination check are all in `README.md:111-136`.\n- **NSIGHT-PLAN-06** is addressed in `README.md:125-128`.\n- **NSIGHT-PLAN-07** is addressed by importing the unchanged `test_batched_gather.py`. `compare.py` asserts that this file has the same hash in both snapshots, and `host-preflight.json` shows the same hash for both loaded copies.\n\n**Lifetime and ordering.** I traced the unexecuted GPU path against the current production APIs. The stage-three `change.diff` shows A and B differ only by the `null.synchronize()` block in `gpu_stream.py`, so this trace applies to both arms. Calls and objects checked:\n- `submit` with `input_windows`/`task`/`detector_bindings`; `from_windows` with `batch_id=7` and event index 7.\n- `select_task_events` with the callable timestamp, the `aligned=True` dense prepare, and `BatchInputContext.input`.\n- `dispatch_task`, which enters `with stream:`, and `ProducerContext.publish` for a (1,) uint32 array, then `_PublicationRow.array`.\n\nLifetime and ordering checks:\n- The record is released in FIFO order.\n- The background kernel runs on the explicit `Stream.null`, its scratch buffer is retained, and it is drained every pair.\n- Two warmup pairs run before `profilerStart`; GC is disabled during capture.\n- A `finally` block drains and closes on failure.\n- The callback asserts that it inherits the slot stream.\n\n**Source isolation and evidence.** Source isolation, the AST barrier check, import-hash equality except `gpu_stream`, and the negative checks are consistent with the evidence. `validation.md` correctly says that device correctness, the pending queries, hidden stalls, capture behaviour and overlap are all unverified. It makes no overclaims.\n\nFour low, non-blocking clarity/evidence items remain (NSIGHT-IMPL-01 to -04). The full GPU path of `probe.py` has never been executed, as the scope allows. Any runtime surprise (nvtx, profiler, clockRate, nsys output naming) will first show up when the user launches it.",
+  "checks": [
+    "Read probe.py, compare.py, run.sbatch and README.md under psana/psana/gpu/scripts/issue308_nsight, plus scope.md, plan-review-01/02, plan-response-01/02, status.json, validation.md and every file in evidence/.",
+    "Confirmed the A/B delta from validation/issue308-stage3/evidence/change.diff:141-156. The only production change is removing `null = getattr(cp.cuda.Stream,'null'); null.synchronize()`. The probe's AST predicate (a Call whose func is the Attribute 'synchronize' on the Name 'null', probe.py:108-114) matches that exact form.",
+    "Traced EventPool.submit and flush (gpu_stream.py:224-468). Slot streams are non_blocking (line 88). flush synchronizes before yield and releases in finally, so the in-yield `cp.asnumpy` copy plus the exact check is ownership-safe and FIFO. closing() covers early exit.",
+    "Traced the fixture path. _setup/_input (test_batched_gather.py:31-100) return (pool, detector, dtype). The probe uses `initial.det_shape` and `initial.binding`, which exist (gpu_detector.py:173-174). InputWindow(7,0,...) matches desc row event index 7 and ts 100. from_windows checks n_desc=1 (gpu_input.py:171-202). The reference raw[300] is canonical row 1 (segment 4), giving value 4, so reference=5.",
+    "Traced the callback path. GpuTask accepts a callable instance (gpu_task.py:146-150). dispatch_task enters `with stream:` (gpu_producer.py:254). publish accepts a contiguous (1,) uint32 array and maps it to ts 100 (gpu_producer.py:182-224). A dense-only task uploads no metadata (gpu_task_batch.py:109-164). Kernel argument types match: uint16* raw, uint32* out, np.uint64 ticks.",
+    "Warmup coverage: the slot_work and default_background RawKernels, the gather kernel, the per-slot gather-map pinned/device buffers (allocated only when growing, gpu_detector.py:69-74), the slot input buffers and the CuPy pool blocks for `out` are all first touched in the two warmup pairs before profiler.start. The canonical gather plan's ready-event stream wait happens once per stream during warmup.",
+    "Source isolation: the shim puts the runtime tree before native in __path__ (probe.py:56-62). imported_sources rejects any .py file outside the runtime tree or with a mismatched manifest hash, and any extension outside the named native prefix. It runs again after the measured run, so lazily imported modules (gpu_producer, gpu_task_batch, etc.) are also verified. compare.py requires equal import keys and hashes except psana.gpu.gpu_stream, and requires gpu_stream to differ.",
+    "Launch commands: the repo default parents[5] resolves correctly. The output directory is rejected if it already exists. The env pins CUPY_CUDA_PER_THREAD_DEFAULT_STREAM=0, CUDA_LAUNCH_BLOCKING=0, empty PYTHONPATH and PYTHONNOUSERSITE. The nsys options match the README. run.sbatch follows the module and environment pattern already used in validation/issue308-stage3/run_device.sbatch and forwards \"$@\" (e.g. --order BA).",
+    "Criteria and claims: README A/B predicates match the accepted scope. The overlap predicate is max(start)<min(end) with API-correlation matching. Host timings are labeled diagnostic, and timeline_verdict stays 'uninspected'. validation.md marks all device behaviour UNVERIFIED and does not claim a GPU run.",
+    "Evidence: host-preflight.json shows 56 verified modules per arm, identical native .so hashes, the same test_batched_gather hash, differing gpu_stream hashes, and null_barrier true for A and false for B. host-negative-checks.txt lists 4 PASS lines covering source tamper, barrier mismatch, existing output and invalid arguments. summary.json shows a BA prepare-only run with profiled=false."
+  ],
+  "limitations": [
+    "Read-only review. No commands, tests, prepare-only runs or GPU jobs were executed. All test results are taken from validation.md and evidence/.",
+    "The full non-imports-only path of probe.py (NVTX, cudaProfilerStart/Stop, getDeviceProperties clockRate, kernel launches, flush checks) has never been executed according to the evidence. Its correctness rests on static tracing only. Per the agreed scope, GPU launch is left to the user.",
+    "Reading ../nsight/host-preflight-final was denied (outside the restricted working directory). The full local preflight artifacts, including the AB-order run, were not inspected.",
+    "The frozen A/B Git trees could not be read directly. The API trace used the current checkout, which the stage-three change.diff indicates differs from A only by the removed null.synchronize block, and from B only in non-production validation files.",
+    "The Perlmutter environment, the nsys version and output-naming behaviour with an existing sibling directory named A/ or B/, the availability of cupy.cuda.nvtx and cupy.cuda.profiler in CuPy 13.6, and the installed native extensions were not inspected."
+  ],
+  "findings": [
+    {
+      "id": "NSIGHT-IMPL-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/README.md",
+      "line": 124,
+      "evidence": "Criterion 5 tells the inspector to treat 'unexpected legacy-stream work' in the critical interval (slot-0 submit to slot-1 return) as contamination. It exempts only the injected kernel and A's barrier. However, the harness itself issues a legacy-stream cudaStreamQuery inside that interval (`background_pending_before_slot1 = not cp.cuda.Stream.null.done`, probe.py:185). Normal submit work also issues cudaEventCreate/Record, cudaStreamWaitEvent and pinned-source cudaMemcpyAsync gather-map uploads (gpu_detector.py:104). Separately, in the retirement range the first `cp.asnumpy` runs on the current legacy stream, so it host-waits for the background kernel. As a result the background wait will appear inside `retire/ordered_and_check`, not `drain/default_background`. None of this affects the A/B predicates, but a strict reading could mark valid pairs inconclusive or misattribute the wait.",
+      "requested_change": "In README criterion 5 and the range description, list the expected non-blocking calls in the critical interval: the legacy cudaStreamQuery from the pending probe, the background cudaLaunchKernel, event create/record, stream-wait-event, and pinned H2D cudaMemcpyAsync. Also note that the background wait normally shows up in retire/ordered_and_check because the diagnostic D2H runs on the legacy stream. Alternatively, run the diagnostic copy on record.stream."
+    },
+    {
+      "id": "NSIGHT-IMPL-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/compare.py",
+      "line": 94,
+      "evidence": "README criterion 1 makes a pair invalid unless background_pending_before_slot1 is true. probe.py records this flag (line 185) but neither probe.py nor compare.py checks or summarizes it. summary.json only copies the raw per-pair lists, so a pair that fails this precondition could pass unnoticed into manual timeline inspection.",
+      "requested_change": "In summary.json, add a per-arm and per-pair 'precondition_valid' field (background_pending_before_slot1 is true, there are two distinct streams, and outputs match the reference). Optionally also report background_pending_after_slot1 next to it as the expected A=false/B=true diagnostic. Do not assert it as a pass criterion."
+    },
+    {
+      "id": "NSIGHT-IMPL-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/probe.py",
+      "line": 47,
+      "evidence": "UserCallback is passed as GpuTask(function=...), and on its first call it caches a cp.RawKernel on the shared callable. The GpuTask docstring says the declaration should stay picklable and host-only and that 'CUDA state belongs inside the assigned worker, not in the declaration' (gpu_task.py:113-119). The README presents this as 'the actual callback' (README.md:18-34). This is benign in the single-process probe, where CuPy caches modules per device anyway, but users may copy the pattern.",
+      "requested_change": "Note in the README that the lazy kernel cache is a probe convenience, not the recommended pattern, and point to GpuTask(factory=...) or a module-level kernel for real code. Alternatively, define the RawKernel at module level so the callable stays host-only."
+    },
+    {
+      "id": "NSIGHT-IMPL-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-nsight/validation.md",
+      "line": 4,
+      "evidence": "validation.md says compare.py --prepare-only passed in both AB and BA order. The compact evidence only contains a BA-order summary.json (order 'BA') and an order-agnostic host-preflight.json. The full artifacts are said to be at ../nsight/host-preflight-final, which is outside the repository and could not be read in this review.",
+      "requested_change": "Commit the AB-order summary.json (or a one-line order/result record for each run) under validation/issue308-nsight/evidence, so that both order claims are backed by in-repo evidence."
+    }
+  ]
+}

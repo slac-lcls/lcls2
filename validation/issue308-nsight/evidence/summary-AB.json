@@ -1,0 +1,15 @@
+{
+  "prepared": true,
+  "profiled": false,
+  "order": "AB",
+  "revisions": {
+    "A": "0db67084677502afd81e6e2b0eb8809106d8a8cf",
+    "B": "0df637d1cfd24fdd40307394b27ca716c6bf548c"
+  },
+  "native": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/implementation/install_psana/lib/python3.9/site-packages",
+  "timeline_verdict": "uninspected; see README criteria",
+  "observations": {
+    "A": [],
+    "B": []
+  }
+}

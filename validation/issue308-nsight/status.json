@@ -1,9 +1,17 @@
 {
   "scope": "prepare Nsight default-stream A/B",
-  "phase": "implementation-review-pending",
+  "phase": "preparation-complete",
   "plan_review_sha": "610aab1bcc10fb7d8eb0ba8722c02afde41f6a14",
   "plan_verdict": "pass",
   "round_limit": 3,
-  "device_profile": "not run",
-  "unresolved_blocking": []
+  "device_profile": "not run; launch instructions prepared",
+  "unresolved_blocking": [],
+  "implementation_review_sha": "fdb7c9c705ae126ec8142c1b095287894ced5e9f",
+  "implementation_verdict": "pass",
+  "implementation_round": 1,
+  "deferred_nonblocking": [
+    "NSIGHT-IMPL-01",
+    "NSIGHT-IMPL-02",
+    "NSIGHT-IMPL-03"
+  ]
 }
