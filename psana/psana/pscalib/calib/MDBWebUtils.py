@@ -69,6 +69,7 @@ import psana.pyalgos.generic.Utils as gu
 from subprocess import call
 import json as jsonmet
 import psana.detector.Utils as ut
+from concurrent.futures import ThreadPoolExecutor
 #import psana.detector.utils_psana as up # dict_filter
 
 # Detector types whose psana interfaces never use calibration constants.
@@ -119,6 +120,8 @@ jwt = os.getenv('CALIB_JWT', None)
 has_jwt = bool(jwt)
 
 USE_QUERY_STR = not has_jwt # True - for old version with kerberos
+cfw = (os.getenv('CALIB_FETCH_WORKERS', 0))
+CALIB_FETCH_WORKERS = min(int(cfw), 8) # Max 8
 
 def path_to_pscalib_calib(path_to_conda2_bin='/sdf/group/lcls/ds/ana/sw/conda2/manage/bin', ext=''):
     """returns path to <lcls2_MMDDYY>/psana/psana/pscalib/calib/ in release lcls2_MMDDYY
@@ -496,6 +499,17 @@ def calib_constants(det, exp=None, ctype='pedestals', run=None, time_sec=None, v
         return None
     return (get_data_for_doc(dbname, doc), doc)
 
+def get_docs_parallel(dbname, docs):
+    """Multithreaded fetch of calib data."""
+
+    def fetch_item(doc):
+        data = get_data_for_doc(dbname, doc)
+        return data, doc
+
+    with ThreadPoolExecutor(max_workers=CALIB_FETCH_WORKERS) as ex:
+        results = ex.map(fetch_item, docs.values())
+
+    return dict(zip(docs.keys(), results))
 
 def calib_constants_of_missing_types(resp, det, time_sec=None, vers=None, **kwa):
     """ try to add constants of missing types in resp using detector db."""
@@ -517,11 +531,17 @@ def calib_constants_of_missing_types(resp, det, time_sec=None, vers=None, **kwa)
 
     logger.debug('calib_constants_missing_types - found additional ctypes: %s' % str(_ctypes))
 
+    selected = {}
     for ct in _ctypes:
         docs_for_type = [d for d in docs if d.get('ctype',None)==ct]
         doc = select_latest_doc(docs_for_type, query)
         if doc is None: continue
-        resp[ct] = (get_data_for_doc(dbname, doc), doc)
+        if CALIB_FETCH_WORKERS > 1:
+            selected[ct] = doc
+        else:
+            resp[ct] = (get_data_for_doc(dbname, doc), doc)
+    if selected:
+        resp.update(get_docs_parallel(dbname, selected))
 
     return resp
 
@@ -579,6 +599,7 @@ def calib_constants_all_types(det, exp=None, run=None, time_sec=None, vers=None,
         ctypes.discard(None)
         logger.debug('calib_constants_all_types - found ctypes: %s' % str(ctypes))
 
+        selected = {}
         for ct in ctypes:
             docs_for_type = [d for d in docs if d.get('ctype',None)==ct]
             #print_docs_for_ctype(docs_for_type, ct, detname_short='epix100_000002')
@@ -587,11 +608,16 @@ def calib_constants_all_types(det, exp=None, run=None, time_sec=None, vers=None,
             doc = select_doc_for_run(docs_for_type, run, query)
 
             if doc is None: continue
-            resp[ct] = (get_data_for_doc(dbname, doc), doc)
+            if CALIB_FETCH_WORKERS > 1:
+                selected[ct] = doc
+            else:
+                resp[ct] = (get_data_for_doc(dbname, doc), doc)
             #print('        %.6f sec - get data for ctype: %s' % (time()-t0_sec, ct))
 
         #print('time 3: %.6f sec - get data for docs total' % (time()-t0_sec))
 
+        if selected:
+            resp.update(get_docs_parallel(dbname, selected))
     resp = calib_constants_of_missing_types(resp, det, time_sec, vers)
     #print('time 4: %.6f sec - check for missing types in the det DB' % (time()-t0_sec))
 
