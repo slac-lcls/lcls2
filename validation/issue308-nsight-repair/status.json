@@ -1,0 +1,20 @@
+{
+  "phase": "complete",
+  "implementation_review_sha": "3e9e4a36ffacb200862d5442269cb2ba60c2d5f2",
+  "implementation_verdict": "pass",
+  "implementation_round": 2,
+  "round_limit": 3,
+  "plan_verdict": "pass",
+  "job": 63259487,
+  "job_state": "COMPLETED",
+  "exit_code": "0:0",
+  "profiled": true,
+  "timeline_verdict": "uninspected",
+  "unresolved_blocking": [],
+  "deferred_nonblocking": [
+    "NSI-1",
+    "NSI-2"
+  ],
+  "sdf_handoff": "not needed; profiling succeeded on Perlmutter",
+  "output": "/global/u2/m/monarin/lcls2_worktree/features/psana2-gpu/notes/issue308_stage1_20261214/nsight-builds/profile-repaired-01"
+}

@@ -1,0 +1,43 @@
+{
+  "reviewed_commit": "3e9e4a36ffacb200862d5442269cb2ba60c2d5f2",
+  "verdict": "pass",
+  "summary": "NSR-6 is closed by the compact evidence in validation/issue308-nsight-repair:\n- **Job state:** sacct shows job 63259487 and all of its steps COMPLETED 0:0, in 1:52.\n- **Reports:** acceptance.json records non-empty persistent reports in profile-repaired-01: A.nsys-rep is 429977 bytes and B.nsys-rep is 426703 bytes, each with a SHA256. Both correctness_passed flags are true, and errors_found is empty across A.log, B.log and the Slurm log.\n- **Summary:** summary.json matches the job log. It shows prepared=true, profiled=true, the pinned revisions 0db67084/0df637d1, separate pair-02 installs, and nsys 2025.3.1.\n- **Ordering:** compare.py writes summary.json only after each arm's revision, correctness and .nsys-rep assertions pass and verify_cases passes (compare.py:115-125). So summary.json being there is real evidence that the provenance checks passed.\n- **Staging context:** the job log shows the node-local /tmp TMPDIR/CuPy staging and the persistent report destination, so the copy back to /global worked.\n\nThe only code change since the reviewed ca5384035 is run.sbatch:23, where realpath -m became -ms. This closes NSI-3: the final path component is no longer resolved, so mkdir without -p (line 25) rejects a dangling symlink. dangling-output-check.log shows mkdir failing with 'File exists' and the target left untouched. I found no regressions in the trap/copy/cleanup logic (lines 26-41) or in the README (lines 48-64).\n\nThe GPU run happened at the prior commit, before the one-flag path normalization change. That change does not affect profiling, staging or copy logic, so not repeating the GPU run is reasonable.\n\nThe decision to defer NSI-1 and NSI-2 is acceptable. Both are low-severity, non-blocking robustness nits that fail closed:\n- NSI-1 leaves an empty destination behind, and the README already requires a new output for each run.\n- NSI-2 can turn a cleanup failure into a nonzero exit, which never hides a runner failure.\n\nNo timeline overlap is claimed (timeline_verdict is uninspected), and the SDF fallback was correctly not used.",
+  "checks": [
+    "Read run.sbatch at 3e9e4a3. Line 23 uses `realpath -ms --`, then `mkdir -p` on the parent, then a plain `mkdir` on the destination (line 25). mktemp runs under /tmp (line 26) before trap registration (line 41). The trap preserves $? (line 28), copies the reports tree, exits 1 on copy failure and keeps the local files, and cleans up only the /tmp/gpu308-nsys.* path guarded by the prefix check. No regression from ca5384035.",
+    "NSI-3 is resolved. With -s the final component is not dereferenced, so a dangling symlink at ISSUE308_OUTPUT makes the plain mkdir fail. dangling-output-check.log:5-7 shows 'mkdir: cannot create directory ... File exists' and 'PASS: existing dangling output symlink rejected; target untouched.'",
+    "NSR-6 is closed. job-63259487-accounting.txt shows COMPLETED 0:0 for the job, batch, extern and steps 0-2. acceptance.json has A=429977 bytes and B=426703 bytes with SHA256s, correctness_passed=true for both, profiled=true, errors_found=[], and logs_checked covering A.log, B.log and the Slurm out.",
+    "job-63259487.log shows host nid001116, TMPDIR=/tmp/gpu308-nsys.63259487.CYlzp7, CUPY_CACHE_DIR under that directory, the persistent Reports path, the nsys version, SOURCE lines for the pair-02 A and B activate.sh, and a printed summary. summary.json matches it exactly: pinned revisions, separate installs, background_pending_before_slot1=true for all pairs, and outputs [5,5].",
+    "compare.py:115-125: summary.json is written only after the revision check, the correctness_passed and .nsys-rep assertions for each arm, and verify_cases (harness/fixture hash equality, Python module hash parity except gpu_stream, gpu_stream hashes differing, native import key parity). So summary.json being present confirms the provenance checks passed.",
+    "README.md:48-64 still describes the node-local staging, the copy on exit including partial logs, copy-failure retention, the transient paths in commands.json, the forced-termination caveat and the Slurm log location. That is still accurate after the -ms change. timeline_verdict stays uninspected and no overlap is claimed (README.md:148-151, acceptance.json).",
+    "The deferrals in implementation-response-01.md were checked against the code. NSI-1 (empty destination left after an early failure) and NSI-2 (rm failure under set -e can replace the status) are still present but low-severity and fail closed. The deferral is acceptable.",
+    "Scope: this commit changes only one flag in run.sbatch plus validation artifacts. There are no changes to the probe, the algorithm or the builds. The same pinned pair-02 builds and probe were used."
+  ],
+  "limitations": [
+    "I ran no commands. The bash -n, git diff --check, dangling-symlink test and sacct results come from the coordinator-supplied evidence files and context and were not reproduced.",
+    "I did not read the persistent report directory nsight-builds/profile-repaired-01 or the original Slurm output directly: they are outside the review worktree. Report sizes, hashes and the error-log scan are taken from acceptance.json.",
+    "The GPU job ran on the launcher at ca5384035 (realpath -m), not on 3e9e4a3. The difference is a single path-normalization flag that does not affect profiling, staging or copying, so I accepted the run without a repeat.",
+    "The script behind dangling-output-check.log was not provided. I only saw its output.",
+    "realpath -s resolves '..' lexically rather than physically. That can matter only if a component before '..' in ISSUE308_OUTPUT is a symlink. I saw no evidence that this applies to the documented paths, and I did not verify it.",
+    "I did not inspect the Nsight timelines, and I make no claim about overlap or concurrency."
+  ],
+  "findings": [
+    {
+      "id": "NSI-1",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 25,
+      "evidence": "The destination is still created before mktemp (line 26) and before the trap (line 41). An early failure leaves an empty ISSUE308_OUTPUT behind, and the fresh-destination check then rejects reusing that path. implementation-response-01.md:9-10 defers this because README.md:43,61 already calls for a new output each time. This fails closed.",
+      "requested_change": "Deferred and accepted. Optionally create the destination after mktemp, or rmdir an empty destination inside the trap."
+    },
+    {
+      "id": "NSI-2",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_nsight/run.sbatch",
+      "line": 37,
+      "evidence": "`rm -rf -- \"$nsys_tmp\"` runs under set -e after `trap - EXIT`. If it fails, the shell exits with rm's status instead of the preserved $status. The response defers this because it can only make a successful run look failed, never hide a runner failure.",
+      "requested_change": "Deferred and accepted. Optionally use `rm -rf -- \"$nsys_tmp\" || printf 'warning: cleanup failed\\n' >&2`."
+    }
+  ]
+}
