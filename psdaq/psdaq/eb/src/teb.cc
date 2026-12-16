@@ -683,17 +683,19 @@ void Teb::process(EbEvent* event)
       _trigger->event(event->begin(), event->end(), *rdg); // Consume
       auto t1{fast_monotonic_clock::now(CLOCK_MONOTONIC)};
       _trgTime = std::chrono::duration_cast<ns_t>(t1 - t0).count();
+    }
+    else
+    {   // Allow trigger to return a non-default result on transitions
+        _trigger->event(event->begin(), event->end(), *rdg); // Consume
+    }
 
-      // Handle prescale
+    if (rdg->isEvent())                 // Also for the persist fallback, whose monitor vote is 0
+    {
       rdg->prescale(dgram->keepRaw());
 
       if (rdg->prescale())  _prescaleCount++;
       if (rdg->persist())   _writeCount++;
       if (rdg->monitor())   _monitor(rdg);
-    }
-    else
-    {   // Allow trigger to return a non-default result on transitions
-        _trigger->event(event->begin(), event->end(), *rdg); // Consume
     }
 
     if (_prms.verbose >= VL_EVENT) [[unlikely]] // || rdg->monitor()))

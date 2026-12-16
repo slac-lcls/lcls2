@@ -517,7 +517,7 @@ void Pds::Trg::TebPyTrig::event(const Pds::EbDgram* const* start,
   //  result = *(Pds::Eb::ResultDgram*)_resData;
 
   Pds::Eb::ResultDgram* r = (Pds::Eb::ResultDgram*)_resData;
-  memcpy((void*)&result, r, sizeof(*r)+r->xtc.sizeofPayload());
+  memcpy((void*)&result, r, sizeof(Pds::EbDgram)+r->xtc.sizeofPayload()); // The payload includes ResultDgram's fields
 }
 
 void Pds::Trg::TebPyTrig::transition(Pds::Eb::ResultDgram& result)
