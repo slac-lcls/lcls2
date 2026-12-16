@@ -83,7 +83,8 @@ namespace Pds {
       unsigned                  _numEbs;
       BatchQueue                _pending; // Time ordered list of completed batches
       CtrbBatch                 _batch;
-      uint64_t                  _previousPid;
+      uint64_t                  _previousPid;   // Of the last dgram processed, of any kind
+      unsigned                  _pidErrors;
     private:
       mutable uint64_t          _eventCount;
       mutable uint64_t          _batchCount;

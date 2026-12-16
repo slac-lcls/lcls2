@@ -51,6 +51,7 @@ TebContributor::TebContributor(const TebCtrbParams& prms,
   _pending    (numBuffers),
   _batch      {nullptr},
   _previousPid(0),
+  _pidErrors  (0),
   _eventCount (0),
   _batchCount (0),
   _latPid     (0),
@@ -185,6 +186,8 @@ int TebContributor::configure()
   const EbDgram* dg;
   while (_pending.try_pop(dg));
   _pending.startup();
+  _previousPid = 0;
+  _pidErrors   = 0;
 
   // maxInputSize becomes known during Configure, so reinitialize BatchManager now
   auto numBatches = _pending.size() / _prms.maxEntries;
@@ -260,6 +263,13 @@ void TebContributor::process(const EbDgram* dgram)
     _latPid  = dgram->pulseId();
   }
   auto rogs = dgram->readoutGroups();
+
+  // One sequence for L1Accepts and transitions alike: the mix must advance too
+  auto pid = dgram->pulseId();
+  if ((pid <= _previousPid) && (_pidErrors++ < 5)) [[unlikely]]
+    logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx for %s",
+                   __PRETTY_FUNCTION__, pid, _previousPid, TransitionId::name(dgram->service()));
+  _previousPid = pid;
 
   if (rogs & (1 << _prms.partition)) [[likely]] // Common RoG triggered
   {
@@ -395,13 +405,6 @@ void TebContributor::_post(const CtrbBatch& batch)
                    _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize());
     print = true;
   }
-  if (pid <= _previousPid) [[unlikely]]
-  {
-    logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx, ts %u.%09u",
-                   __PRETTY_FUNCTION__, pid, _previousPid, batch.start->time.seconds(), batch.start->time.nanoseconds());
-    print = true;
-  }
-  _previousPid = pid;
 
   if (print || (_prms.verbose >= VL_BATCH)) [[unlikely]]
   {
@@ -522,13 +525,6 @@ void TebContributor::_post(const EbDgram* dgram)
                       TransitionId::name(svc), dgram->xtc.sizeofPayload());
     abort();
   }
-  if (pid <= _previousPid) [[unlikely]]
-  {
-    logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx, ts %u.%09u",
-                   __PRETTY_FUNCTION__, pid, _previousPid, dgram->time.seconds(), dgram->time.nanoseconds());
-    print = true;
-  }
-  _previousPid = pid;
 
   for (auto link : _links)
   {

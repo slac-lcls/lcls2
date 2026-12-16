@@ -125,7 +125,6 @@ EbCtrbInBase::EbCtrbInBase(const TebCtrbParams& prms) :
   _missing      (0),
   _bypassCount  (0),
   _noProgCount  (0),
-  _prvNPCnt     (0),
   _newestRcvd   {},
   _rcvdFrom     {},
   _orphanCount  (0),
@@ -152,7 +151,6 @@ int EbCtrbInBase::resetCounters()
   _bypassCount = 0;
 
   _noProgCount = 0;
-  _prvNPCnt    = 0;
   _orphanCount = 0;
 
   // Not the per-TEB state: batches before an Enable still show what a TEB delivered
@@ -613,41 +611,6 @@ void EbCtrbInBase::_matchUp(TebContributor&    ctrb,
     // arrives (according to the Input), it will be handled in the proper order
     if ((results == res) && (inputs == inp))
     {
-      // Report the onset once; otherwise the log shows only the consequence,
-      // up to _numBuffers events later
-      if (_noProgCount == _prvNPCnt)
-      {
-        unsigned rIdx = ((char*)res - (char*)_region) / _maxResultSize;
-        fprintf(stderr, "*** No progress begins: res idx %u pid %014lx %s RoG %02hx%s, "
-                "inp pid %014lx %s RoG %02hx, input is %s, my RoG %02hx, defSz %zu\n",
-                rIdx, res->pulseId(), TransitionId::name(res->service()),
-                res->readoutGroups(),
-                (res->readoutGroups() & _prms.readoutGroup) ? "" : " NOMATCH",
-                inp->pulseId(), TransitionId::name(inp->service()),
-                inp->readoutGroups(),
-                inp->pulseId() == res->pulseId() ? "EQUAL" :
-                inp->pulseId() <  res->pulseId() ? "OLDER" : "NEWER",
-                _prms.readoutGroup, _deferred.size());
-      }
-      //if (_noProgCount - _prvNPCnt < 5)
-      //{
-      //  unsigned rIdx = (reinterpret_cast<const char*>(res) -
-      //                   static_cast<const char*>(_region)) / _maxResultSize;
-      //  unsigned iIdx = ctrb.index(inp);
-      //  printf("*** No progress %ld: res %u %014lx %s, inp %u %014lx %s\n",
-      //         _noProgCount - _prvNPCnt,
-      //         rIdx, res->pulseId(), TransitionId::name(res->service()),
-      //         iIdx, inp->pulseId(), TransitionId::name(inp->service()));
-      //  _dump(ctrb, results, inputs);
-      //  printf("deferred:\n");
-      //  for (const auto& batch : _deferred)
-      //  {
-      //    unsigned index = (reinterpret_cast<const char*>(batch) -
-      //                      static_cast<const char*>(_region)) / _maxResultSize;
-      //    printf("  %014lx %s:\n", batch->pulseId(), TransitionId::name(batch->service()));
-      //    dumpBatch(ctrb, batch, _maxResultSize, index);
-      //  }
-      //}
       // The trap: no progress is legitimate only while this Input's Result might
       // still arrive.  Fires at the first loss, not when the region laps.
       if (_orphaned(inp->pulseId())) [[unlikely]]
@@ -662,7 +625,6 @@ void EbCtrbInBase::_matchUp(TebContributor&    ctrb,
       ++_noProgCount;
       break;                              // Exit loop on no progress
     }
-    _prvNPCnt = _noProgCount;
   }                                       // Loop for a newer Inputs batch
   _inputs = inputs;                       // Save any remaining Inputs for next time
 }

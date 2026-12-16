@@ -74,7 +74,6 @@ namespace Pds
       uint64_t                      _missing;
       uint64_t                      _bypassCount;
       uint64_t                      _noProgCount;
-      uint64_t                      _prvNPCnt;
       // Newest batch-head pulse ID and batch count per TEB, for _orphaned()
       uint64_t                      _newestRcvd[MAX_TEBS];
       uint64_t                      _rcvdFrom[MAX_TEBS];
