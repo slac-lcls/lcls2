@@ -52,6 +52,7 @@ int EventBuilder::initialize(unsigned epochs,
   }
   _mask = ~PulseId(duration - 1).pulseId();
   _maxEntries = entries;
+  _sources    = sources;
 
   // Revisit the factor of 2: it seems like the sum of the values over all RoGs
   // may be closer to the right answer
@@ -228,6 +229,8 @@ EbEvent* EventBuilder::_event(EbEpoch*            epoch,
   if (buffer) [[likely]]
   {
     EbEvent* event = ::new(buffer) EbEvent(contract(ctrb),
+                                           inputs(ctrb),
+                                           _sources,
                                            after,
                                            ctrb,
                                            imm,

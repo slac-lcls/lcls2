@@ -104,6 +104,7 @@ void EbAppBase::disconnect()
 
   _id           = -1;
   _contract     .fill(0);
+  _inputs       .fill(0);
   _bufRegSize   .clear();
   _maxBufSize   .clear();
   _maxTrSize    .clear();
@@ -181,8 +182,8 @@ int EbAppBase::connect(unsigned maxEvBuffers, unsigned maxTrBuffers, const Metri
   _maxBufSize   .resize(nCtrbs);
   _lastPid      .resize(nCtrbs);
   _id           = _prms.id;
-  _idxSrcs      = _prms.indexSources;
   _contract     = _prms.contractors;
+  _inputs       = _prms.contractors;
 
   // Initialize the event builder
   auto duration = _prms.maxEntries;
@@ -447,7 +448,6 @@ int EbAppBase::process()
   if (_slotCheck)  _claim(src, idg, end, data);
 
   // Tr space bufSize value is irrelevant since idg has EOL set in that case
-  if ((_idxSrcs & (1ull << src)) == 0)  data = 0;
   EventBuilder::process(idg, _maxBufSize[src], data, end);
 
   ++_bufferCnt;
@@ -498,7 +498,7 @@ void EbAppBase::retiring(const EbEvent* event)
   if (!_slotCheck)  return;
 
   auto pid = event->sequence();
-  for (auto ctrb = event->begin(); ctrb != event->end(); ++ctrb)
+  auto chk = [&](const EbDgram* const* ctrb)
   {
     auto dg   = *ctrb;
     auto src  = dg->xtc.src.value();
@@ -518,7 +518,9 @@ void EbAppBase::retiring(const EbEvent* event)
       _slots.dump(_pfx.c_str());
       throw "Fatal: slot claimed by another event";
     }
-  }
+  };
+  for (auto ctrb = event->begin();  ctrb != event->end();  ++ctrb)  chk(ctrb);
+  for (auto ctrb = event->obegin(); ctrb != event->oend(); ++ctrb)  chk(ctrb);
 }
 
 void EbAppBase::post(const EbDgram* const* begin, const EbDgram** const end)
@@ -587,6 +589,14 @@ void EbAppBase::dumpNeighbors(const EbDgram* contrib) const
   dumpEntries(base + first * _maxBufSize[src], _maxBufSize[src], 2 * _maxEntries + 1, base, end, first);
 }
 
+uint64_t EbAppBase::inputs(const EbDgram* ctrb) const
+{
+  uint64_t inputs = 0;
+  for (uint16_t groups = ctrb->readoutGroups(); groups; groups &= groups - 1)
+    inputs |= _inputs[__builtin_ctz(groups)];
+  return inputs;
+}
+
 uint64_t EbAppBase::contract(const EbDgram* ctrb) const
 {
   // This method is called when the event is created, which happens when the event
@@ -612,7 +622,8 @@ uint64_t EbAppBase::contract(const EbDgram* ctrb) const
 
 void EbAppBase::fixup(EbEvent* event, unsigned srcId)
 {
-  event->damage(Damage::DroppedContribution);
+  // A missing contributor that isn't trigger input leaves the trigger decision intact
+  if (event->inputs() & (1ull << srcId))  event->damage(Damage::DroppedContribution);
 
   // Alert user to missing contribution(s) for one event only
   if (!_notifyPid)

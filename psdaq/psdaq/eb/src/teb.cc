@@ -1,6 +1,5 @@
 #include "EbAppBase.hh"
 
-#include "BatchManager.hh"
 #include "EbEvent.hh"
 
 #include "EbLfClient.hh"
@@ -67,14 +66,11 @@ namespace Pds {
 
     using MetricExporter_t = std::shared_ptr<MetricExporter>;
 
-    struct EbBatch
+    // Consecutive Results for one DRP, held in its mirror until posted
+    struct ResultSpan
     {
-      EbBatch(const EbDgram* dgram, uint64_t dsts_, unsigned idx_) :
-        start(dgram), end(dgram), dsts(dsts_), idx(idx_) {};
-      const EbDgram* start;
-      const EbDgram* end;
-      uint64_t       dsts;
-      unsigned       idx;
+      unsigned first;
+      unsigned count;
     };
 
     class Teb : public EbAppBase
@@ -86,7 +82,6 @@ namespace Pds {
       int      startConnection(std::string& tebPort, std::string& mrqPort);
       int      connect(const std::shared_ptr<MetricExporter>);
       int      configure(Trigger* object);
-      void     unconfigure();
       void     disconnect();
       void     shutdown();
       void     run();
@@ -99,8 +94,10 @@ namespace Pds {
       int      _setupMetrics(const std::shared_ptr<MetricExporter>);
       void     _queueMrqBuffers();
       void     _monitor(ResultDgram* rdg);
-      void     _tryPost(const EbDgram* dg, uint64_t dsts, unsigned idx);
-      void     _post(const EbBatch& batch);
+      void     _tryPost(const ResultDgram* rdg, const EbEvent* event);
+      void     _append(unsigned dst, unsigned idx, const ResultDgram* rdg);
+      void     _post(unsigned dst);
+      void     _postAll();
       uint64_t _receivers(unsigned rogs) const;
     private:
       std::mutex                   _l3LinksMtx; // Guards _l3Links for the metrics
@@ -108,8 +105,17 @@ namespace Pds {
       unsigned                     _sweepIdx{0};
       EbLfServer                   _mrqTransport;
       std::vector<EbLfSvrLink*>    _mrqLinks;
-      BatchManager                 _batMan;
-      EbBatch                      _batch;
+      // Each DRP's Results go at its own pebble index: the TEB writes slot i only
+      // after that DRP sent an Input from pebble i, so the slot is free to reuse
+      std::vector<char*>           _mirrors;     // Per DRP, laid out as its Results region
+      std::vector<size_t>          _mirrorSizes;
+      std::vector<ResultSpan>      _spans;
+      uint64_t                     _spanDsts;    // DRPs with an unposted span
+      uint64_t                     _batchPid;    // First pulse ID of the batch being built
+      uint64_t                     _batchMask;   // Pulse ID bits selecting a batch
+      unsigned                     _batchEntries; // Results in the batch being built
+      size_t                       _maxResultSize;
+      std::vector<char>            _result;      // Where the trigger builds each Result
       std::vector<Fifo<unsigned> > _monBufLists;
     private:
       //uint64_t                     _trimmed;
@@ -125,6 +131,7 @@ namespace Pds {
       uint64_t                     _trCount;
       uint64_t                     _splitCount;
       uint64_t                     _batchCount;
+      uint64_t                     _postCount;
       uint64_t                     _writeCount;
       uint64_t                     _monitorCount;
       uint64_t                     _nMonCount;
@@ -175,7 +182,11 @@ using namespace Pds::Eb;
 Teb::Teb(EbParams& prms) :
   EbAppBase     (prms, "TEB"),
   _mrqTransport (prms.verbose, prms.kwargs),
-  _batch        {nullptr, 0, 0},
+  _spanDsts     (0),
+  _batchPid     (0),
+  _batchMask    (0),
+  _batchEntries (0),
+  _maxResultSize(0),
   //_trimmed      (0),
   _trigger      (nullptr),
   _iMeb         (0),
@@ -187,6 +198,7 @@ Teb::Teb(EbParams& prms) :
   _trCount      (0),
   _splitCount   (0),
   _batchCount   (0),
+  _postCount    (0),
   _writeCount   (0),
   _monitorCount (0),
   _nMonCount    (0),
@@ -195,6 +207,7 @@ Teb::Teb(EbParams& prms) :
   _latPid       (0),
   _latency      (0),
   _trgTime      (0),
+  _entries      (0),
   _prms         (prms),
   _l3Transport  (prms.verbose, prms.kwargs)
 {
@@ -211,6 +224,7 @@ int Teb::resetCounters()
   _trCount       = 0;
   _splitCount    = 0;
   _batchCount    = 0;
+  _postCount     = 0;
   _writeCount    = 0;
   //_monitorCount  = 0;  // Cleared in Configure to stay in sync with MEB
   _prescaleCount = 0;
@@ -248,16 +262,12 @@ void Teb::disconnect()
 
   EbAppBase::disconnect();
 
+  for (auto mirror : _mirrors)  if (mirror)  free(mirror);
+  _mirrors.clear();
+  _mirrorSizes.clear();
+
   _monBufLists.clear();
   _iMeb = 0;                            // The next connect may have fewer MEBs
-}
-
-void Teb::unconfigure()
-{
-  if (!_l3Links.empty())              // Avoid dumping again if already done
-    _batMan.dump();
-
-  EbAppBase::unconfigure();
 }
 
 int Teb::startConnection(std::string& tebPort,
@@ -291,6 +301,7 @@ int Teb::_setupMetrics(const std::shared_ptr<MetricExporter> exporter)
   exporter->add("TEB_TrCt",   labels, MetricType::Counter, [&](){ return _trCount;               });
   exporter->add("TEB_SpltCt", labels, MetricType::Counter, [&](){ return _splitCount;            });
   exporter->add("TEB_BatCt",  labels, MetricType::Counter, [&](){ return _batchCount;            }); // Outbound
+  exporter->add("TEB_PostCt", labels, MetricType::Counter, [&](){ return _postCount;             }); // Writes to DRPs
   exporter->add("TEB_TxPdg",  labels, MetricType::Gauge,   [&](){ return _l3Transport.posting(); });
   exporter->add("TEB_WrtCt",  labels, MetricType::Counter, [&](){ return _writeCount;            });
   exporter->add("TEB_MonCt",  labels, MetricType::Counter, [&](){ return _monitorCount;          });
@@ -368,39 +379,69 @@ int Teb::configure(Trigger* trigger)
   if (rc)  return rc;
 
   // maxResultSize becomes known during Configure
-  auto maxResultSize = _trigger->size();
-  auto maxEntries    = _prms.maxEntries;
-  auto numBatches    = _prms.maxBuffers / maxEntries;
-  if (numBatches * maxEntries != _prms.maxBuffers)
+  _maxResultSize = _trigger->size();
+  _batchMask     = ~uint64_t(_prms.maxEntries - 1);
+  _result.resize(_maxResultSize);
+  _spans.assign(_l3Links.size(), {0, 0});
+  _spanDsts      = 0;
+  _batchEntries  = 0;
+  _mirrors.resize(_l3Links.size(), nullptr);
+  _mirrorSizes.resize(_l3Links.size(), 0);
+
+  // Each link's local region mirrors its DRP's Results region: one entry per pebble
+  for (auto link : _l3Links)
   {
-    logging::critical("%s:\n  maxEntries (%u) must divide evenly into maxBuffers (%u)",
-                      maxEntries, _prms.maxBuffers);
-    abort();
+    auto t0{std::chrono::steady_clock::now()};
+    auto dst  = link->id();
+    auto size = _prms.numBuffers[dst] * _maxResultSize;
+    if (size > UINT32_MAX)              // The link sends the region's size in 32 bits
+    {
+      logging::error("Results region of %zu B for DRP ID %u exceeds 4 GiB: lower its pebbleBufCount",
+                     size, dst);
+      return EINVAL;
+    }
+    // Only grow: a freed region reallocated at the same address would keep its stale MR
+    if (size > _mirrorSizes[dst])
+    {
+      if (_mirrors[dst])  free(_mirrors[dst]);
+      _mirrors[dst] = static_cast<char*>(allocRegion(size));
+      if (!_mirrors[dst])
+      {
+        logging::error("No memory found for the Results region of size %zu for DRP ID %u",
+                       size, dst);
+        _mirrorSizes[dst] = 0;
+        return ENOMEM;
+      }
+      _mirrorSizes[dst] = size;
+    }
+    rc = link->prepare(_mirrors[dst], size, "DRP");
+    if (rc)
+    {
+      logging::error("%s:\n  Failed to prepare link with DRP ID %u",
+                     __PRETTY_FUNCTION__, dst);
+      return rc;
+    }
+    auto dT = std::chrono::duration_cast<ms_t>(std::chrono::steady_clock::now() - t0).count();
+    logging::info("Outbound link with DRP ID %2u, %10p : %10p (%08zx), configured in %4lu ms",
+                  dst, _mirrors[dst], _mirrors[dst] + size, size, dT);
   }
-  _batMan.initialize(maxResultSize, maxEntries, numBatches); // TEB always batches
-
-  // This is the local Results batch region from which we'll post batches back to the DRPs
-  void*  region  = _batMan.batchRegion();
-  size_t regSize = _batMan.batchRegionSize();
-
-  rc = linksConfigure(_l3Links, region, regSize, "DRP");
-  if (rc)  return rc;
+  size_t mirrorsSize = 0;
+  for (auto size : _mirrorSizes)  mirrorsSize += size;
+  logging::info("Results regions for %zu DRPs: %.3f GB", _l3Links.size(), double(mirrorsSize)/1e9);
 
   // Code added here involving the links must be coordinated with the other side
 
-  // The contract was rebuilt from the trigger config; index sources must be in it
-  uint64_t idxSrcs = _prms.indexSources & _prms.contractors[_prms.partition];
-  if (!idxSrcs)
+  // Every event has the common readout group, so this gives each one trigger input
+  if (!_prms.contractors[_prms.partition])
   {
-    std::string names;
-    for (auto srcs = _prms.indexSources; srcs; srcs &= srcs - 1)
-      names += (names.empty() ? "" : ", ") + _prms.drps[__builtin_ctzll(srcs)];
-    logging::error("No index source DRP (%s) contributes to the TEB: add one to buildDets",
-                   names.c_str());
+    logging::error("No DRP in the common readout group (%u) contributes to the trigger: "
+                   "add one to buildDets", _prms.partition);
     return 1;
   }
-  setContract(_prms.contractors, idxSrcs);
-  logging::info("Index sources: 0x%016lx", idxSrcs);
+
+  // Every DRP in an event's readout groups contributes, so a missing one is noticed;
+  // the contractors' contributions are the trigger's input
+  setContract(_prms.receivers, _prms.contractors);
 
   // Each rogReserved entry holds the number of buffers to be reserved for
   // events that include contributions from (a) "slow" readout group(s) in order
@@ -423,7 +464,7 @@ int Teb::configure(Trigger* trigger)
     }
   }
 
-  rc = _trigger->initialize(bufferSizes(), maxResultSize);
+  rc = _trigger->initialize(bufferSizes(), _maxResultSize);
   if (rc)
   {
     logging::error("%s:\n  Failed to initialize trigger", __PRETTY_FUNCTION__);
@@ -480,10 +521,8 @@ void Teb::run()
   }
   Pds::pinHotThread("Teb");
 
-  _batch.start = nullptr;
-  _batch.end   = nullptr;
-  _batch.dsts  = 0;
-  _batch.idx   = 0;
+  _spanDsts     = 0;
+  _batchEntries = 0;
 
   for (auto& monBufList : _monBufLists)
     monBufList.clear();
@@ -615,6 +654,7 @@ void Teb::process(EbEvent* event)
       // return, if we could know this PID had been fixed up before
     }
     for (auto ctrb = event->begin(); ctrb != event->end(); ++ctrb)  dumpNeighbors(*ctrb);
+    for (auto ctrb = event->obegin(); ctrb != event->oend(); ++ctrb)  dumpNeighbors(*ctrb);
     abort();                            // Can't recover from non-split events
   }
   _pidPrv = pid;
@@ -627,22 +667,16 @@ void Teb::process(EbEvent* event)
   // "Selected" EBs respond with a Result, others simply acknowledge
   if (ImmData::flg(imm) == ImmData::Response_Buffer)
   {
-    // Dead code:
-    //if (ImmData::buf(ImmData::flg(imm)) == ImmData::Transition)
-    //{
-    //  logging::critical("%s:\n  No valid index received from %016lx for Results: "
-    //                    "pid %014lx, rem %016lx, con %016lx, imm %08x, svc %u, env %08x",
-    //                    __PRETTY_FUNCTION__, _prms.indexSources,
-    //                    pid, event->remaining(), event->contract(), imm, dgram->service(), dgram->env);
-    //  throw "No index for Results";
-    //}
-    auto idx = ImmData::idx(imm);
-    auto buf = _batMan.fetch(idx);
-    auto rdg = new(buf) ResultDgram(*dgram, _prms.id);
+    auto rdg = new(_result.data()) ResultDgram(*dgram, _prms.id);
 
     rdg->xtc.damage.increase(event->damage().value());
 
-    if (rdg->isEvent())
+    if (event->begin() == event->end()) [[unlikely]]
+    {
+      // Only possible for a fixed-up event: record it rather than guess at a trigger decision
+      rdg->persist(true);
+    }
+    else if (rdg->isEvent())
     {
       // Present event contributions to "user" code for building a result datagram
       auto t0{fast_monotonic_clock::now(CLOCK_MONOTONIC)};
@@ -662,11 +696,9 @@ void Teb::process(EbEvent* event)
         _trigger->event(event->begin(), event->end(), *rdg); // Consume
     }
 
-    // Avoid sending Results to contributors that failed to supply Input
-    uint64_t dsts = _receivers(dgram->readoutGroups()) & ~event->remaining();
-
     if (_prms.verbose >= VL_EVENT) [[unlikely]] // || rdg->monitor()))
     {
+      uint64_t    dsts = _receivers(dgram->readoutGroups()) & ~event->remaining();
       const char* svc = TransitionId::name(rdg->service());
       uint64_t    pid = rdg->pulseId();
       unsigned    ctl = rdg->control();
@@ -674,12 +706,12 @@ void Teb::process(EbEvent* event)
       unsigned    src = rdg->xtc.src.value();
       unsigned    env = rdg->env;
       uint32_t*   pld = reinterpret_cast<uint32_t*>(rdg->xtc.payload());
-      fprintf(stderr, "TEB processed %12s result [%8u] @ "
+      fprintf(stderr, "TEB processed %12s result @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, src %2u, dsts %016lx, res [%08x, %08x]\n",
-              svc, idx, rdg, ctl, pid, env, sz, src, dsts, pld[0], pld[1]);
+              svc, rdg, ctl, pid, env, sz, src, dsts, pld[0], pld[1]);
     }
 
-    _tryPost(rdg, dsts, idx);
+    _tryPost(rdg, event);
   }
   else if (ImmData::flg(imm) == ImmData::NoResponse_Transition) // "Non-selected" TEB case
   {
@@ -690,19 +722,14 @@ void Teb::process(EbEvent* event)
     // there is is flushed by the same logic batches on "selected" TEBs are
     // flushed.  It's probably done by the first SlowUpdate after a TEB becomes
     // a "non-selected" one, so this seems a bit redundant.
-    if (_batch.start)
+    if (_spanDsts)
     {
       TransitionId::Value svc     = dgram->service();
       bool                flush   = ((svc != TransitionId::L1Accept) &&
                                      (svc != TransitionId::SlowUpdate));
-      bool                expired = _batMan.expired(pid, _batch.start->pulseId());
+      bool                expired = (pid ^ _batchPid) & _batchMask;
 
-      if (expired || flush)
-      {
-        _post(_batch);                  // Flush whatever batch there is
-
-        _batch.start = nullptr;         // Start a new batch
-      }
+      if (expired || flush)  _postAll(); // Flush whatever batch there is
     }
 
     if (_prms.verbose >= VL_EVENT) [[unlikely]] // || rdg->monitor()))
@@ -718,8 +745,9 @@ void Teb::process(EbEvent* event)
               svc, idx, dgram, ctl, pid, env, sz, src, imm);
     }
 
-    // Make the transition buffer available to the contributor again
+    // Make the transition buffers available to the contributors again
     post(event->begin(), event->end());
+    post(event->obegin(), event->oend());
   }
   else
   {
@@ -742,180 +770,111 @@ void Teb::process(EbEvent* event)
 // to flush out any in-progress batch
 void Teb::flush()
 {
-  //printf("TEB::flush: start %p, end %p\n", _batch.start, _batch.end);
+  if (_spanDsts)  _postAll();
+}
 
-  if (_batch.start)
+void Teb::_tryPost(const ResultDgram* rdg, const EbEvent* event)
+{
+  // A batch holds the Results of one epoch of pulse IDs and ends with a transition
+  // other than a SlowUpdate.  Within it, each DRP gets its own Results only.
+  auto pid = rdg->pulseId();
+  if (_spanDsts && ((pid ^ _batchPid) & _batchMask))  _postAll();
+  if (!_spanDsts)  _batchPid = pid;
+  ++_batchEntries;
+
+  // Results go to the DRPs that contributed: a missing one has no index to write at
+  auto add = [&](const EbDgram* const* ctrb)
   {
-    //printf("TEB::flush:    posting %014lx - %014lx\n",
-    //       _batch.start->pulseId(), _batch.end->pulseId());
+    auto src = (*ctrb)->xtc.src.value();
+    _append(src, bufIndex(src, *ctrb), rdg);
+  };
+  for (auto ctrb = event->begin();  ctrb != event->end();  ++ctrb)  add(ctrb);
+  for (auto ctrb = event->obegin(); ctrb != event->oend(); ++ctrb)  add(ctrb);
 
-    _post(_batch);
-
-    _batch.start = nullptr;             // Start a new batch
+  auto svc = rdg->service();
+  if ((svc != TransitionId::L1Accept) && (svc != TransitionId::SlowUpdate))
+  {
+    logging::info("Teb       sent %12s @ %u.%09u (%014lx), dst %016lx",
+                  TransitionId::name(svc), rdg->time.seconds(), rdg->time.nanoseconds(),
+                  pid, _receivers(rdg->readoutGroups()) & ~event->remaining());
+    _postAll();
   }
 }
 
-void Teb::_tryPost(const EbDgram* dgram, uint64_t dsts, unsigned eventIdx)
+void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg)
 {
-  // On wrapping, post the batch at the end of the region, if any
-  if (dgram == _batMan.batchRegion())  flush();
-
-  // A batch must not span an index gap left by a bypassed input, as receivers walk its
-  // Results contiguously; TebContributor::process() flushes its Inputs batch likewise
-  if (_batch.start && ((const char*)dgram != (const char*)_batch.end + _trigger->size()))  flush();
-
-  // The batch start is the first dgram seen
-  if (!_batch.start)  _batch = {dgram, dsts, eventIdx};
-
-  TransitionId::Value svc     = dgram->service();
-  bool                flush   = ((svc != TransitionId::L1Accept) &&
-                                 (svc != TransitionId::SlowUpdate));
-  bool                expired = _batMan.expired(       dgram->pulseId(),
-                                                _batch.start->pulseId());
-
-  if (!expired && !flush) [[likely]]    // Most frequent case when batching
+  if (idx >= _prms.numBuffers[dst]) [[unlikely]]
   {
-    _batch.end   = dgram;               // Append dgram to batch
-    _batch.dsts |= dsts;
+    logging::critical("%s:\n  Buffer index %u from DRP %u is out of range 0:%u for %s pid %014lx",
+                      __PRETTY_FUNCTION__, idx, dst, _prms.numBuffers[dst],
+                      TransitionId::name(rdg->service()), rdg->pulseId());
+    abort();
   }
-  else
+
+  // A span is posted as one write, so it holds consecutive indices only
+  auto& span = _spans[dst];
+  auto  bit = 1ull << dst;
+  if ((_spanDsts & bit) && ((idx != span.first + span.count) || (span.count == _prms.maxEntries)))
+    _post(dst);
+  if (!(_spanDsts & bit))
   {
-    // Combining a flushing dgram (i.e., a non-SlowUpdate transition) into an
-    // expired batch can lead to downstream problems since the transition's
-    // pulseId may fall outside the batch duration (epoch)
-    if (_batch.start != dgram)          // Post just the batch
-    {
-      _post(_batch);                    // The batch end is the previous Dgram
-
-      _batch = {dgram, dsts, eventIdx}; // Start a new batch with dgram
-    }
-
-    if (flush)                          // Post the batch + transition
-    {
-//      // Make the batch big enough to contain the variable payload dgram
-//      // Add one dgram buffer at the end for automatic EOL flag
-//      unsigned sz  = sizeof(*dgram) + dgram->xtc.extent;
-//      unsigned ndg = (sz - 1)/ sizeof(ResultDgram);
-//      char*    end = (char*)dgram + (ndg+1)*sizeof(ResultDgram);
-//
-//      _batch.end   = (const EbDgram*)end;  // Append dgram to batch
-//      _batch.dsts |= dsts;
-//      _batch.start->setEOL();              // Force the processing to see only one dg
-
-      _batch.end   = dgram;             // Append dgram to batch
-      _batch.dsts |= dsts;
-
-      _post(_batch);
-
-      _batch.start = nullptr;           // Start a new batch
-    }
+    span     = {idx, 0};
+    _spanDsts |= bit;
   }
+
+  memcpy(_mirrors[dst] + idx * _maxResultSize, rdg, _maxResultSize);
+  ++span.count;
 }
 
-void Teb::_post(const EbBatch& batch)
+void Teb::_postAll()
 {
-  size_t   maxResultSize = _trigger->size();
-  size_t   extent = (reinterpret_cast<const char*>(batch.end) -
-                     reinterpret_cast<const char*>(batch.start)) + maxResultSize;
-  size_t   offset = batch.idx * maxResultSize;
-  uint64_t data   = ImmData::value(ImmData::NoResponse_Buffer, _prms.id, batch.idx);
-  uint64_t destns = batch.dsts; // & ~_trimmed;
-  _entries = extent / maxResultSize;
+  if (!_spanDsts)  return;
 
-  batch.end->setEOL();                  // Terminate the batch
+  for (auto dsts = _spanDsts; dsts; dsts &= dsts - 1)
+    _post(__builtin_ctzll(dsts));
 
-  bool print = false;
-  if (extent > _prms.maxEntries * maxResultSize) [[unlikely]]
-  {
-    logging::error("%s:\n  Batch extent exceeds maximum: %zu vs %u * %zu = %zu",
-                   __PRETTY_FUNCTION__, extent,
-                   _prms.maxEntries, maxResultSize, _prms.maxEntries * maxResultSize);
-    print = true;
-  }
-  if ((batch.start < _batMan.batchRegion()) ||
-      ((char*)(batch.start) + extent > (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize())) [[unlikely]]
-  {
-    logging::error("%s:\n  Batch %p:%p falls outide of region limits %p:%p",
-                   __PRETTY_FUNCTION__, batch.start, (char*)(batch.start) + extent,
-                   _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize());
-    print = true;
-  }
+  _entries      = _batchEntries;
+  _batchEntries = 0;
+  ++_batchCount;
+}
 
-  if (print || (_prms.verbose >= VL_BATCH)) [[unlikely]]
+void Teb::_post(unsigned dst)
+{
+  auto&    span   = _spans[dst];
+  auto     link   = _l3Links[dst];
+  size_t   offset = span.first * _maxResultSize;
+  size_t   extent = span.count * _maxResultSize;
+  auto     start  = reinterpret_cast<const ResultDgram*>(_mirrors[dst] + offset);
+  auto     last   = reinterpret_cast<const ResultDgram*>(_mirrors[dst] + offset + extent - _maxResultSize);
+  uint64_t data   = ImmData::value(ImmData::NoResponse_Buffer, _prms.id, span.first);
+
+  last->setEOL();                       // Terminate the batch
+
+  if (_prms.verbose >= VL_BATCH) [[unlikely]]
   {
-    uint64_t pid = batch.start->pulseId();
     fprintf(stderr, "TEB posts          %9lu result  [%8u] @ "
-            "%16p,         pid %014lx, ofs %08zx, sz %6zd, dst %016lx\n",
-            _batchCount, batch.idx, batch.start, pid, offset, extent, destns);
+            "%16p,         pid %014lx, ofs %08zx, sz %6zd, to DRP %2u @ %16p\n",
+            _batchCount, span.first, start, start->pulseId(), offset, extent,
+            dst, (void*)link->rmtAdx(offset));
   }
-  else
+
+  int rc = link->post(start, extent, offset, data);
+  if (rc < 0)
   {
-    auto dgram = batch.end;
-    auto svc   = dgram->service();
-    if (svc != TransitionId::L1Accept) {
-      if (svc != TransitionId::SlowUpdate) {
-        logging::info("Teb       sent %12s @ %u.%09u (%014lx), ofs %08zx, sz %6zd, dst %016lx",
-                      TransitionId::name(svc),
-                      dgram->time.seconds(), dgram->time.nanoseconds(),
-                      dgram->pulseId(), offset, extent, destns);
-      }
-      else {
-        logging::debug("Teb       sent %12s @ %u.%09u (%014lx), ofs %08zx, sz %6zd, dst %016lx",
-                       TransitionId::name(svc),
-                       dgram->time.seconds(), dgram->time.nanoseconds(),
-                       dgram->pulseId(), offset, extent, destns);
-      }
-    }
+    logging::critical("%s:\n  Failed to post batch  [%8u]  @ "
+                      "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, DRP %2u @ %16p, data %08lx, rc %d\n",
+                      __PRETTY_FUNCTION__, span.first, start, start->control(), start->pulseId(),
+                      start->env, extent, dst, (void*)link->rmtAdx(offset), data, rc);
+    abort();
   }
 
-  // uint64_t pid = batch.start->pulseId();
-  // *_tb++ = {_batchCount, batch.idx, batch.start, pid, offset, extent, destns};
-  // if (_tb == _tbEnd)  _tb = _tbStart;
-
-  while (destns)
-  {
-    unsigned     dst  = __builtin_ffsl(destns) - 1;
-    EbLfCltLink* link = _l3Links[dst];
-
-    destns &= ~(1ull << dst);
-
-    if (_prms.verbose >= VL_BATCH) [[unlikely]]
-    {
-      void* rmtAdx = (void*)link->rmtAdx(offset);
-      fprintf(stderr, "                                      to DRP %2u @ %16p\n",
-              dst, rmtAdx);
-    }
-
-    int rc = link->post(batch.start, extent, offset, data);
-    if (rc < 0)
-    {
-      uint64_t pid    = batch.start->pulseId();
-      unsigned ctl    = batch.start->control();
-      uint32_t env    = batch.start->env;
-      void*    rmtAdx = (void*)link->rmtAdx(offset);
-      logging::critical("%s:\n  Failed to post batch  [%8u]  @ "
-                        "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u @ %16p, data %08x, rc %d\n",
-                        __PRETTY_FUNCTION__, batch.idx, batch.start, ctl, pid, env, extent, dst, rmtAdx, data, rc);
-      abort();
-
-      // If we were to trim, here's how to do it.  For now, we don't.
-      //static unsigned retries = 0;
-      //trim(dst);
-      //if (retries++ == 5)  { _trimmed |= 1ull << dst; retries = 0; }
-      //printf("%s:  link->post() to %u returned %d, trimmed = %016lx\n",
-      //       __PRETTY_FUNCTION__, dst, rc, _trimmed);
-    }
-  }
+  ++_postCount;
 
   progressNext(_l3Links, _sweepIdx);    // Another DRP may get nothing more for a while
 
-  if (!batch.end->isEvent())            // Ends in a transition: may be followed by nothing
-  {
-    for (uint64_t dsts = batch.dsts; dsts; dsts &= dsts - 1)
-      _l3Links[__builtin_ctzll(dsts)]->drain("DRP");
-  }
+  if (!last->isEvent())  link->drain("DRP"); // Ends in a transition: may be followed by nothing
 
-  ++_batchCount;
+  _spanDsts &= ~(1ull << dst);
 }
 
 uint64_t Teb::_receivers(unsigned groups) const
@@ -1272,11 +1231,9 @@ int TebApp::_parseConnectionParams(const json& body)
   _prms.receivers.fill(0);
 
   _prms.maxBuffers   = 0;               // Save the largest value
-  _prms.indexSources = 0ull;            // DRP(s) with the largest DMA index range
   _prms.numBuffers.resize(MAX_DRPS, 0); // Number of buffers on each DRP
   _prms.drps.resize(MAX_DRPS);          // DRP aliases
 
-  unsigned maxBuffers = 0;
   for (auto it : body["drp"].items())
   {
     unsigned drpId = it.value()["drp_id"];
@@ -1301,43 +1258,16 @@ int TebApp::_parseConnectionParams(const json& body)
     _prms.contractors[rog] |= 1ull << drpId; // Possibly overridden during Configure
     _prms.receivers[rog]   |= 1ull << drpId; // All contributors receive results
 
-    // The Common RoG governs the index into the Results region.
-    // Its range must be >= that of any secondary RoG.
+    // Each DRP's Results region has one entry per pebble buffer
     auto numBuffers = it.value()["connect_info"]["num_buffers"];
     _prms.numBuffers[drpId] = numBuffers;
-    if (numBuffers > _prms.maxBuffers)
-    {
-      if (rog == _prms.partition)
-      {
-        _prms.maxBuffers   = numBuffers;
-        _prms.indexSources = 1ull << drpId;
-      }
-      else if (numBuffers > maxBuffers)
-        maxBuffers = numBuffers;
-    }
-    else if (numBuffers == _prms.maxBuffers)
-      if (rog == _prms.partition) // Disallow non-common RoG DRPs in indexSources
-        _prms.indexSources |= 1ull << drpId;
+    if (numBuffers > _prms.maxBuffers)  _prms.maxBuffers = numBuffers;
   }
   _prms.drps.shrink_to_fit();
 
-  if (_prms.maxBuffers & (_prms.maxBuffers - 1))
+  if (!_prms.receivers[_prms.partition])
   {
-    logging::error("maxBuffers (%u = 0x%08x) must be a power of 2",
-                   _prms.maxBuffers, _prms.maxBuffers);
-    rc = 1;
-  }
-
-  // Disallow non-common RoG DRPs from having more buffers than the common one
-  // because the buffer index based on the common RoG DRPs won't be able to
-  // reach the higher buffer numbers.  Can't use an index based on the largest
-  // non-common RoG DRP because it would overrun the common RoG DRPs' region.
-  if (maxBuffers > _prms.maxBuffers)
-  {
-    logging::error("One or more DRPs have pebble buffer count > the common RoG's (%u)",
-                   _prms.maxBuffers);
-    if (_prms.maxBuffers == 0)
-      logging::error("Are any detectors in the common RoG enabled?");
+    logging::error("No DRP is in the common readout group (%u)", _prms.partition);
     rc = 1;
   }
 
@@ -1409,9 +1339,8 @@ void TebApp::_printParams(const EbParams& prms, Trigger* trigger) const
   _printGroups("receivers:", prms.rogs, prms.receivers);
   logging::info("  Number of MEB requestors:     %u",                 prms.numMrqs);
   logging::info("  Batch duration:               0x%08x = %u ticks",  prms.maxEntries, prms.maxEntries);
-  logging::info("  Batch pool depth:             0x%08x = %u",        prms.maxBuffers / prms.maxEntries, prms.maxBuffers / prms.maxEntries);
   logging::info("  Max # of entries / batch:     0x%08x = %u",        prms.maxEntries, prms.maxEntries);
-  logging::info("  # of contrib. buffers:        0x%08x = %u",        prms.maxBuffers, prms.maxBuffers);
+  logging::info("  Max # of contrib. buffers:    0x%08x = %u",        prms.maxBuffers, prms.maxBuffers);
   logging::info("  Max result     EbDgram size:  0x%08zx = %zu",      trigger->size(), trigger->size());
   logging::info("  Max transition EbDgram size:  0x%08zx = %zu",      prms.maxTrSize[0], prms.maxTrSize[0]);
   for (unsigned i = 0; i < _prms.numMebEvBufs.size(); ++i)

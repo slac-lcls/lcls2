@@ -1042,7 +1042,6 @@ int MebApp::_parseConnectionParams(const json& body)
     _prms.receivers[rog]    = 0;      // Unused by MEB
 
     _prms.numBuffers[drpId] = _prms.maxBuffers;
-    _prms.indexSources      = ULLONG_MAX; // All DRPs provide an index in immData
 
     _prms.maxTrSize[drpId] = size_t(it.value()["connect_info"]["max_tr_size"]);
     maxTrSize             += _prms.maxTrSize[drpId];

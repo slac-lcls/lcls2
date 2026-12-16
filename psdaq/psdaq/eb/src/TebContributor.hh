@@ -31,14 +31,13 @@ namespace Pds {
     class EbCtrbInBase;
     struct CtrbBatch
     {
-      CtrbBatch(const Pds::EbDgram* dgram, bool contractor_);
+      CtrbBatch(const Pds::EbDgram* dgram);
 
     public:
       unsigned            entries;
       time_point_t        tStart;
       const Pds::EbDgram* start;
       const Pds::EbDgram* end;
-      bool                contractor;
     };
 
     class TebContributor

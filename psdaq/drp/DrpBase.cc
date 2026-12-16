@@ -12,6 +12,7 @@
 #include "psdaq/service/kwargs.hh"
 #include "psdaq/service/Affinity.hh"
 #include "psdaq/service/EbDgram.hh"
+#include "psdaq/eb/src/utilities.hh"    // ImmData
 #include "DrpBase.hh"
 #include "RunInfoDef.hh"
 #include "psalg/utils/SysLog.hh"
@@ -166,6 +167,11 @@ void MemPool::_initialize(const Parameters& para)
         logging::critical("nPebbleBuffers (%u) must be a power of 2 >= %u, the larger of "
                           "nDmaBuffers (%u) and more than %u TEBs x %u batch entries", m_nbuffers,
                           minBuffers, m_nDmaBuffers, Pds::Eb::MAX_TEBS, Pds::Eb::MAX_ENTRIES);
+        abort();
+    }
+    // The pebble index travels to and from the TEB in the ImmData's index field
+    if (m_nbuffers - 1 > Pds::Eb::ImmData::MaxIdx) {
+        logging::critical("nPebbleBuffers (%u) must be <= %u", m_nbuffers, Pds::Eb::ImmData::MaxIdx + 1);
         abort();
     }
     auto nTrBuffers = m_transitionBuffers.size();
@@ -1493,7 +1499,8 @@ std::string DrpBase::configure(const json& msg)
     }
 
     // Configure the TEB trigger result receiver
-    if (m_tebReceiver->EbCtrbInBase::configure(m_numTebBuffers)) {
+    // The TEB writes each Result at the index of its event's pebble
+    if (m_tebReceiver->EbCtrbInBase::configure(pool.nbuffers())) {
         return std::string{"TebReceiver configure failed"};
     }
     return std::string{};
@@ -1784,15 +1791,10 @@ int DrpBase::parseConnectionParams(const json& body, size_t id)
     m_tPrms.contractor = 0;             // Overridden during Configure
 
     m_para.rogMask = 0x00ff0000;
-    m_numTebBuffers = 0;                // Only need the largest value
-    unsigned maxBuffers = 0;
-    bool bufErr = false;
     m_supervisorIpPort.clear();
     m_isSupervisor = false;
 
     for (auto it : body["drp"].items()) {
-        unsigned drpId = it.value()["drp_id"];
-
         // Build readout group mask for ignoring other partitions' RoGs
         unsigned rog(it.value()["det_info"]["readout"]);
         if (rog < Pds::Eb::NUM_READOUT_GROUPS) {
@@ -1800,19 +1802,6 @@ int DrpBase::parseConnectionParams(const json& body, size_t id)
         }
         else {
             logging::warning("Ignoring Readout Group %d > max (%d)", rog, Pds::Eb::NUM_READOUT_GROUPS - 1);
-        }
-
-        // The Common RoG governs the index into the Results region.
-        // Its range must be >= that of any secondary RoG.
-        auto numBuffers = it.value()["connect_info"]["num_buffers"];
-        if (numBuffers > m_numTebBuffers) {
-            if (rog == m_tPrms.partition) {
-                m_numTebBuffers = numBuffers;
-            }
-            else if (numBuffers > maxBuffers) {
-                maxBuffers = numBuffers;
-                bufErr = drpId == m_nodeId; // Report only for the current DRP
-            }
         }
 
         // For DrpPython's broadcasting of calibration constants
@@ -1838,16 +1827,6 @@ int DrpBase::parseConnectionParams(const json& body, size_t id)
                 logging::warning("Ignoring Readout Group %d > max (%d)", rog, Pds::Eb::NUM_READOUT_GROUPS - 1);
             }
         }
-    }
-
-    // Disallow non-common RoG DRPs from having more buffers than the common one
-    // because a buffer index based on the common RoG DRPs' won't be able to
-    // reach the higher buffer numbers.  Can't use an index based on the largest
-    // non-common RoG DRP because it would overrun the common RoG DRPs' region.
-    if ((maxBuffers > m_numTebBuffers) && bufErr) {
-        logging::error("Pebble buffer count (%u) must be <= the common RoG's (%u)",
-                       pool.nbuffers(), m_numTebBuffers);
-        rc = 1;
     }
 
     m_mPrms.addrs.clear();

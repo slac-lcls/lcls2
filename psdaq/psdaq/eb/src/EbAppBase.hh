@@ -58,6 +58,7 @@ namespace Pds {
     public:                            // For EventBuilder
       virtual void     fixup(Pds::Eb::EbEvent* event, unsigned srcId);
       virtual uint64_t contract(const Pds::EbDgram* contrib) const;
+      virtual uint64_t inputs(const Pds::EbDgram* contrib) const;
       virtual void     retiring(const Pds::Eb::EbEvent* event);
     protected:
       // Lets an application refuse a contribution, e.g., to an index it never handed out
@@ -65,9 +66,13 @@ namespace Pds {
       void             slotDump()  const { _slots.dump(_pfx.c_str()); }
       void             dumpNeighbors(const Pds::EbDgram* contrib) const;
       bool             slotCheck() const { return _slotCheck; }
-      // connect() sets these for every DRP; an application can narrow them at Configure
-      void             setContract(const u64arr_t& contract, uint64_t idxSrcs)
-                       { _contract = contract;  _idxSrcs = idxSrcs; }
+      // The buffer index a contribution came from, i.e., its DRP's pebble index
+      unsigned         bufIndex(unsigned src, const Pds::EbDgram* dg) const
+                       { return _slot(src, dg); }
+      // connect() sets these per readout group; an application can change them at Configure.
+      // inputs are the contributors whose contributions the event presents as trigger input.
+      void             setContract(const u64arr_t& contract, const u64arr_t& inputs)
+                       { _contract = contract;  _inputs = inputs; }
     private:
       int              _setupMetrics(const MetricExporter_t);
       int              _linksConfigure(const EbParams&            prms,
@@ -77,6 +82,7 @@ namespace Pds {
       void             _claim(unsigned src, const Pds::EbDgram* idg, const void* end, uint32_t imm);
     private:                           // Arranged in order of access frequency
       u64arr_t                  _contract;
+      u64arr_t                  _inputs;
       Pds::Eb::EbLfServer       _transport;
       std::vector<EbLfSvrLink*> _links;
       std::vector<size_t>       _bufRegSize;
@@ -95,7 +101,6 @@ namespace Pds {
     private:
       std::vector<size_t>       _regSize;
       std::vector<void*>        _region;
-      uint64_t                  _idxSrcs;
       unsigned                  _id;
       MetricExporter_t          _exporter;
       ZmqContext                _context;

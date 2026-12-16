@@ -39,6 +39,7 @@ namespace Pds {
       virtual void       fixup(EbEvent*, unsigned srcId)     = 0;
       virtual void       process(EbEvent*)                   = 0;
       virtual uint64_t   contract(const Pds::EbDgram*) const = 0;
+      virtual uint64_t   inputs(const Pds::EbDgram* ctrb) const { return contract(ctrb); }
     public:
       void               expired();
     public:
@@ -96,6 +97,7 @@ namespace Pds {
       time_point_t                 _tLastFlush;    // Starting time of timeout
       uint64_t                     _mask;          // Sequence mask
       unsigned                     _maxEntries;    // Maximum number of entries per buffer/batch
+      unsigned                     _sources;       // Maximum number of contributions per event
       std::unique_ptr<GenericPool> _epochFreelist; // Freelist for new epochs
       std::vector<EbEpoch*>        _epochLut;      // LUT of allocated epochs
       std::unique_ptr<GenericPool> _eventFreelist; // Freelist for new events

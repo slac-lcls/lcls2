@@ -82,6 +82,7 @@ namespace Pds
       const bool                    _slotCheck;
       const TebCtrbParams&          _prms;
       size_t                        _regSize;
+      size_t                        _regAlloc;   // _region's allocated size, >= _regSize
       void*                         _region;
     };
   };
