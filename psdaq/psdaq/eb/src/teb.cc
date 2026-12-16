@@ -674,7 +674,7 @@ void Teb::process(EbEvent* event)
       unsigned    src = rdg->xtc.src.value();
       unsigned    env = rdg->env;
       uint32_t*   pld = reinterpret_cast<uint32_t*>(rdg->xtc.payload());
-      fprintf(stderr, "TEB processed %15s result [%8u] @ "
+      fprintf(stderr, "TEB processed %12s result [%8u] @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, src %2u, dsts %016lx, res [%08x, %08x]\n",
               svc, idx, rdg, ctl, pid, env, sz, src, dsts, pld[0], pld[1]);
     }
@@ -713,7 +713,7 @@ void Teb::process(EbEvent* event)
       size_t      sz  = sizeof(dgram) + dgram->xtc.sizeofPayload();
       unsigned    src = dgram->xtc.src.value();
       unsigned    env = dgram->env;
-      fprintf(stderr, "TEB processed %15s ACK    [%8u] @ "
+      fprintf(stderr, "TEB processed %12s ACK    [%8u] @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, src %2u, data %08x\n",
               svc, idx, dgram, ctl, pid, env, sz, src, imm);
     }

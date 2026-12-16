@@ -121,7 +121,7 @@ void EbEvent::dump(unsigned detail, int number)
   auto age   {now - _t0};
 
   if (!detail)
-    fprintf(stderr, "  %15s seq %014lx ctl %02x env %08x sz %6zd src %2u rem %016lx con %016lx age %ld ms latency %ld ms\n",
+    fprintf(stderr, "  %12s seq %014lx ctl %02x env %08x sz %6zd src %2u rem %016lx con %016lx age %ld ms latency %ld ms\n",
             TransitionId::name(svc), sequence(), ctl, env, _size, src, _remaining, _contract,
             std::chrono::duration_cast<ms_t>(age).count(),
             latency<ms_t>(contrib->time));

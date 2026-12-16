@@ -82,7 +82,7 @@ void EbCtrbInBase::_slotDump()
     auto d = int64_t(r->pulseId() - iPid) / 68;    // Events from the stuck one
     if ((d < -8) || (d > 8))  continue;            // Only the neighbourhood
     fprintf(stderr, "***   idx %4u, pid %014lx, %+4ld events, RoG %02hx, "
-            "%-10s%s%s\n",
+            "%-12s%s%s\n",
             i, r->pulseId(), d, r->readoutGroups(),
             TransitionId::name(r->service()),
             r->isEOL() ? " EOL" : "",
@@ -107,7 +107,7 @@ static void dumpBatch(const TebContributor& ctrb,
     auto svc = TransitionId::name(dg->service());
     auto rog = dg->readoutGroups();
     auto dmg = dg->xtc.damage.value();
-    fprintf(stderr, "  %2u: %16p, %15s, pid %014lx, diff %016lx, RoG %2hx, dmg %04x, idx %u %s\n",
+    fprintf(stderr, "  %2u: %16p, %12s, pid %014lx, diff %016lx, RoG %2hx, dmg %04x, idx %u %s\n",
             i, dg, svc, pid, pid - bPid, rog, dmg, index, dg->isEOL() ? "EOL" : "");
     if (dg->isEOL())  return;
     dg = reinterpret_cast<const EbDgram*>(reinterpret_cast<const char*>(dg) + size);
@@ -798,7 +798,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
       auto ctl    = result->control();
       auto svc    = TransitionId::name(result->service());
       auto extent = sizeof(*result) + result->xtc.sizeofPayload();
-      fprintf(stderr, "CtrbIn  found  %15s  [%8u]    @ "
+      fprintf(stderr, "CtrbIn  found  %12s  [%8u]    @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u, dlvr %c [%014lx], res %08x, %08x\n",
               svc, idx, result, ctl, rPid, env, extent, src, rPid == iPid ? 'Y' : 'N', iPid, result->data(), result->monBufNo());
     }

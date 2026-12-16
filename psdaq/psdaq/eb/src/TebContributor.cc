@@ -566,7 +566,7 @@ void TebContributor::_post(const EbDgram* dgram)
         unsigned    ctl    = dgram->control();
         const char* svc    = TransitionId::name(dgram->service());
         void*       rmtAdx = (void*)link->rmtAdx(offset);
-        fprintf(stderr, "CtrbOut posts    %15s              @ "
+        fprintf(stderr, "CtrbOut posts    %12s              @ "
                 "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u @ %16p, data %08x\n",
                 svc, dgram, ctl, pid, env, sz, src, rmtAdx, data);
         print = false;                  // Just once for now

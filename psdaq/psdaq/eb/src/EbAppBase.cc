@@ -410,7 +410,7 @@ int EbAppBase::process()
     uint64_t    pid = idg->pulseId();
     unsigned    ctl = idg->control();
     const char* svc = TransitionId::name(idg->service());
-    fprintf(stderr, "EbAp rcvd %9lu %15s[%8u]   @ "
+    fprintf(stderr, "EbAp rcvd %9lu %12s[%8u]   @ "
             "%16p, ctl %02x, pid %014lx, env %08x,            src %2u, data %08lx, lnk[%2u] %p, ID %2u\n",
             _bufferCnt, svc, idx, idg, ctl, pid, env, idg->xtc.src.value(), data, src, lnk, lnk->id());
     if (print)
@@ -426,13 +426,13 @@ int EbAppBase::process()
     auto base = (ImmData::buf(flg) == ImmData::Buffer) ?           0      : _bufRegSize[src];
     auto size = (ImmData::buf(flg) == ImmData::Buffer) ? _maxBufSize[src] : _maxTrSize[src];
     if (svc != XtcData::TransitionId::SlowUpdate) {
-      logging::info("EbAppBase  saw %15s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
+      logging::info("EbAppBase  saw %12s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
                     XtcData::TransitionId::name(svc),
                     idg->time.seconds(), idg->time.nanoseconds(),
                     idg->pulseId(), src, idg, base, idx, size);
     }
     else {
-      logging::debug("EbAppBase  saw %15s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
+      logging::debug("EbAppBase  saw %12s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
                      XtcData::TransitionId::name(svc),
                      idg->time.seconds(), idg->time.nanoseconds(),
                      idg->pulseId(), src, idg, base, idx, size);

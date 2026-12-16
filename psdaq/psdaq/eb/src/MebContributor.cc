@@ -418,7 +418,7 @@ int MebContributor::post(const EbDgram* dgram)
       unsigned ctl    = dgram->control();
       uint32_t env    = dgram->env;
       void*    rmtAdx = (void*)link->rmtAdx(offset);
-      fprintf(stderr, "MebCtrb posts %9lu %15s       @ "
+      fprintf(stderr, "MebCtrb posts %9lu %12s       @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, MEB %2u @ %16p, data %08x\n",
               _trCount, TransitionId::name(svc), dgram, ctl, pid, env, sz, src, rmtAdx, data);
       if (print)  abort();

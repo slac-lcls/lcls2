@@ -172,7 +172,7 @@ EpixHRemu::EpixHRemu(Parameters* para, MemPool* pool) :
                 const void* bufEnd = ((char*)dg) + 0x4000000;
                 while (dg) {
                     nevent++;
-                    logging::debug("event %d, %11s transition: time 0x%8.8x.0x%8.8x, env 0x%08x, "
+                    logging::debug("event %d, %12s transition: time 0x%8.8x.0x%8.8x, env 0x%08x, "
                                    "payloadSize %d damage 0x%x extent %d\n",
                                    nevent,
                                    TransitionId::name(dg->service()), dg->time.seconds(),
