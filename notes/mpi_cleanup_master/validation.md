@@ -39,3 +39,21 @@ request. The passing code review does not waive the seven full-suite failures.
 
 Follow-up protocol issues #379–#383 are outside this fix. No GPU hardware run
 or GitHub CI result is claimed by this validation record.
+
+## Master refresh — December 16, 2026
+
+Merged master `822a96b0f0b3bf0b19d607ffdc1567e3ca5b34de` into PR385 head
+`60824320dfb9c6253723ba76bcbd3284ec84fd15`. The only textual conflict was
+CHANGELOG.md; both branches' entries are preserved. The CI workflow retains
+master's analysis environment and both cleanup test selections. MPI runtime
+and cleanup test sources are byte-for-byte unchanged from the original PR.
+
+All 288 focused cleanup tests passed again (3 dependency deprecation warnings).
+This used the existing December 3 installation, with its loaded node.py verified
+identical to the merged source (SHA-256
+`e775bb46aac73fe5b1e57c61171dcf8bbde9747a1d95c7f7fc4c8fd9f7e84160`).
+It is not a fresh build or full-suite validation of the incoming master changes.
+No new byhand, hardware, or performance run is claimed. The seven historical
+full-suite failures above remain unresolved by this conflict-only refresh.
+Git diff checks relative to current master and the workflow YAML check passed.
+Logs: `/sdf/scratch/users/m/monarin/agent-work/lcls2/pr385-master-refresh-20261216/artifacts/`.

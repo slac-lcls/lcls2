@@ -461,10 +461,13 @@ def get_data_for_doc(dbname, doc, **kwa):
 def dbnames_collection_query(detname, exp=None, ctype='pedestals', run=None, time_sec=None, vers=None, dtype=None, dbsuffix='', **kwa):
     """wrapper for MDBUtils.dbnames_collection_query,
        - which should receive short detector name, othervice uses direct interface to DB
+       - **kwa
+         - shortname - is used if provided othervise pro_detector_name(detname)
     """
-    logger.debug('dbnames_collection_query input pars:\n' +\
-                f'   detname:{detname} exp:{exp} ctype:{ctype} run:{str(run)} time_sec:{str(time_sec)} vers:{vers} dtype:{str(dtype)} dbsuffix:{dbsuffix} kwa:{str(kwa)}')
-    short = pro_detector_name(detname)
+    logger.debug('dbnames_collection_query input pars:\n'\
+                f'   detname:{detname} exp:{exp} ctype:{ctype} run:{str(run)} time_sec:{str(time_sec)}'\
+                f' vers:{vers} dtype:{str(dtype)} dbsuffix:{dbsuffix} kwa:{str(kwa)}')
+    short = kwa.get('shortname', pro_detector_name(detname))
     logger.debug(f'dbnames_collection_query detname: {detname}  short: {short}  dbsuffix: {dbsuffix}  exp: {exp}')
     resp = list(mu.dbnames_collection_query(short, exp, ctype, run, time_sec, vers, dtype))
     logger.debug(f'mu.dbnames_collection_query resp: {str(resp)}')
@@ -551,10 +554,25 @@ def calib_constants_all_types(det, exp=None, run=None, time_sec=None, vers=None,
     #print('time 2: %.6f sec - find docs for query in DB %s' % (time()-t0_sec, dbname))
 
     logger.debug(f'calib_constants_all_types longname: {longname}  exp: {exp}  run: {str(run)}  time_sec: {time_sec}  vers: {vers}'\
-               +f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
-               +'\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
+                +f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
+                +'\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
+
+    if docs is None or len(docs)==0: # try to find constants for old style detector name
+        short = pro_detector_oldname(det)
+        logger.warning(f'calib_constants_all_types CONSTANTS NOT FOUND for db_exp: {db_exp} colname: {colname}  query: {query}'
+                       f'\n    PLAN B: try to find constants for old style detector short name: {short} for detname: {det}')
+        db_det, db_exp, colname, query = dbnames_collection_query(det, exp, ctype, run, time_sec, vers, shortname=short, dtype=None, dbsuffix=dbsuffix)
+        dbname = db_det if dbsuffix or (exp is None) else db_exp
+
+        docs = find_docs(dbname, colname, query)
+        #print('time 2: %.6f sec - find docs for query in DB %s' % (time()-t0_sec, dbname))
+
+        logger.info(f'calib_constants_all_types longname: {longname}  exp: {exp}  run: {str(run)}  time_sec: {time_sec}  vers: {vers}'\
+                    f'\n  dbname: {dbname}  db_det: {db_det}  db_exp: {db_exp}  colname: {colname}  query: {query}  dbsuffix: {dbsuffix}'\
+                    '\n  after find_docs: number of docs found: %s\n' % (str(len(docs)) if docs is not None else None))
 
     resp = {}
+
     if docs is not None:
 
         ctypes = set([d.get('ctype', None) for d in docs])
@@ -862,16 +880,25 @@ def _short_detector_name(detname, dbname=cc.DETNAMESDB, add_shortname=False):
     return short_name
 
 
-def pro_detector_name(detname, add_shortname=False, **kwa): # DEPRECATED: maxsize=cc.MAX_DETNAME_SIZE
-    """Returns short detector name"""
+def pro_detector_name(detname, add_shortname=False, **kwa):
+    """Returns short detector name in format <dettype>_<6-dogit-number>, i.e. archon_000001"""
     if detname is None: return None
     assert isinstance(detname, str), f'non-string detname: {str(detname)}'
     short = _short_detector_name(detname, add_shortname=add_shortname)
-
     logger.debug(f'pro_detector_name detname: {detname} short: {short} add_shortname: {add_shortname}')
-
     return short
-    #return detname if len(detname)<maxsize else _short_detector_name(detname, add_shortname=add_shortname)
+
+
+def pro_detector_oldname(detname, maxsize=cc.MAX_DETNAME_SIZE, add_shortname=False, **kwa):
+    """DEPRECATED old version of pro_detector_name limited by maxsize.
+       USE IT for the backward compatability,
+       othervise constants needs to be re-calibrated/re-deployed for unified style of the detector short name.
+       Since 2026-09-03 any length detector name is replaced by the short name in format <dettype>_<6-dogit-number>
+       Returns short detector name if its length exceeds cc.MAX_DETNAME_SIZE chars.
+    """
+    if detname is None: return None
+    assert isinstance(detname,str), 'unexpected detname: %s' % str(detname)
+    return detname if len(detname)<maxsize else _short_detector_name(detname, add_shortname=add_shortname)
 
 
 def delete_database(dbname, **kwa):

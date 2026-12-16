@@ -1497,6 +1497,9 @@ def issue_2026_11_16(args):
              #datinfo -k exp=rixx1017523,run=590 -d archon
              #datinfo -k exp=rix101214125,run=138 -d archon
              datinfo -k exp=rixx1017523,run=590 -d archon
+             datinfo -k exp=rix101220325,run=35 -d archon -t DR  # grabs constants from other experiment
+               pedestals    from exp:rix101214125 run:0138 shape:(1, 4800) size:4800 dtype:float64
+                            [8.257974e+03 8.014695e+03 9.335470e+02 1.000000e+00 2.385604e+03...]
        PROBLEM:
        FIX:
     """
@@ -1506,11 +1509,13 @@ def issue_2026_11_16(args):
     #ds = DataSource(exp='rixx1017523', run=466, dir='/sdf/data/lcls/ds/prj/public01/xtc', detectors=['archon'])
     #ds = DataSource(exp='rix101214125', run=138, dir='/sdf/data/lcls/ds/prj/public01/xtc', detectors=['archon'])
     ds = DataSource(exp='rixx1017523', run=590, detectors=['archon'])
-    orun = next(ds.runs()); det = orun.Detector('archon')
+    orun = next(ds.runs())
+    det = orun.Detector('archon')
     peds, meta = det.calibconst['pedestals']
     exp = meta.get('experiment', None)
     run = meta.get('run', None)
     print(info_ndarr(peds, f'exp={exp},run={run}'))
+    print('CALIBCONST_INFO', det.raw._info_calibconst())
     # master:    rix101214125 138 (1, 4800)  -> det.raw.calib(evt) == raw
     # this PR:   rixx1017523 464 (600, 4800) -> calib mean -0.04, std 13.5
 

@@ -141,9 +141,9 @@ def save_constants_in_repository_v02(dic_consts, **kwa):
 
     logger.info(f'segnums {str(segnums)}\n  uniqueid {uniqueid}\n  segids {str(segids)}')
 
-    is_epixm320 = dettype in ('epixm320', 'epixuhr')
+    is_epix_asics = dettype in ('epixm320', 'epixuhr')
 
-    if is_epixm320:
+    if is_epix_asics:
         # epixm320 - is a single-panel detector with raw.shape: (4, 192, 384) for 4 ASICs... save 3-d array per panel in repo
         segnums = (0,) # in stead of [0, 1, 2, 3] for 4 ASICs
         segids = (uniqueid.split('_')[1],) # epixm320_0016975616-4294967295-4294967295-4005754881-2080374808-0177177345-2852126742
@@ -159,7 +159,7 @@ def save_constants_in_repository_v02(dic_consts, **kwa):
 
       for ctype, nda in dic_consts.items():
 
-        if nda.ndim == 3 and not is_epixm320: nda = nda[i,:] # take one 2-d panel if not epixm320
+        if nda.ndim == 3 and not is_epix_asics: nda = nda[i,:] # take one 2-d panel if not epixm320
 
         if fdark is not None and ctype in (ctypes_for_dark_factor):
             dtype = nda.dtype

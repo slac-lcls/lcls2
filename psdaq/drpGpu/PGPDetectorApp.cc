@@ -2,9 +2,11 @@
 
 #include "PGPDetector.hh"
 
+#include <memory>
 #include <getopt.h>
 #include <climits>                      // For PATH_MAX
 #include <cstdio>                       // For fopen, fread
+#include <algorithm>
 #include <cstring>                      // For memcmp
 #include <cstdlib>                      // For getenv
 #include <sys/stat.h>
@@ -112,12 +114,23 @@ void DetectorFactory::register_type(const std::string& name, const std::string& 
     m_create_funcs.emplace(name, solib);
 }
 
+std::string DetectorFactory::names() const
+{
+    std::vector<std::string> sorted;
+    for (const auto& entry : m_create_funcs)  sorted.push_back(entry.first);
+    std::sort(sorted.begin(), sorted.end());
+    std::string list;
+    for (const auto& name : sorted)  list += (list.empty() ? "" : ", ") + name;
+    return list;
+}
+
 Drp::Gpu::Detector* DetectorFactory::create(const std::string& name,
                                             Parameters&        para,
                                             MemPoolGpu&        pool)
 {
     auto it = m_create_funcs.find(name);
-    if (it == m_create_funcs.end())  return nullptr;
+    if (it == m_create_funcs.end())
+        throw "Unknown detector type '" + name + "' (-D); known types: " + names();
 
     return _instantiate(m_dl, it->second, para, pool);
 }
@@ -202,11 +215,11 @@ void PGPDetectorApp::initialize()
     f.register_type("epixuhrsim", "libEpixUHRsim_gpu.so");
     f.register_type("epixuhr3x2", "libEpixUHR3x2_gpu.so");
     f.register_type("jungfrau",   "libJungfrau_gpu.so");
+    f.register_type("jungfrausim", "libJungfrauSim_gpu.so");
 
     m_det = f.create(m_para.detType, m_para, m_pool);
     if (m_det == nullptr) {
-        logging::critical("Could not create GPU Detector object for '%s'", m_para.detType.c_str());
-        throw "Could not create Detector object for " + m_para.detType;
+        throw "Could not create GPU detector '" + m_para.detType + "'"; // _instantiate logged why
     }
 
     m_drp = std::make_unique<PGPDrp>(m_para, m_pool, *m_det, context());
@@ -395,7 +408,9 @@ void PGPDetectorApp::handlePhase1(const json& msg)
                     error = m_det->configureScan(scan, xtc, bufEnd);
             }
             if (error) {
-                std::string errorMsg = "Phase 1 error in Detector::configure()";
+                auto const reason = m_det->takeError();
+                std::string errorMsg = reason.empty() ? "Phase 1 error in Detector::configure()"
+                                                      : "Phase 1 error: " + reason;
                 body["err_info"] = errorMsg;
                 logging::error("%s", errorMsg.c_str());
             }
@@ -596,7 +611,7 @@ void PGPDetectorApp::connectionShutdown()
         m_det->connectionShutdown();
     }
 
-    // Null if the detector couldn't be created and we're unwinding that exception
+    // Null if the detector couldn't be created
     if (m_drp) {
         m_drp->DrpBase::shutdown();
     }
@@ -823,13 +838,24 @@ int main(int argc, char* argv[])
         if (kwargs.first == "pinThreads")     continue;  // GPU DRP
         if (kwargs.first == "reducer")        continue;  // GPU DRP
         if (kwargs.first == "readerHist")     continue;  // GPU DRP
+        if (kwargs.first == "breakEvery")     continue;  // GPU DRP, broken-event test hook
+        if (kwargs.first == "readerSMs")      continue;  // GPU DRP, green context SM counts
+        if (kwargs.first == "trgInpGenSMs")   continue;  // GPU DRP
+        if (kwargs.first == "reducerSMs")     continue;  // GPU DRP
         if (kwargs.first == "raw")            continue;  // GPU DRP, raw data format
-        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu and EpixUHRsim
+        if (kwargs.first == "calibSerNo")     continue;  // GPU DRP, EpixUHRemu, EpixUHRsim, JungfrauSim
+        if (kwargs.first == "calibDet")       continue;  // GPU DRP, Jungfrau and JungfrauSim
+        if (kwargs.first == "segNums")        continue;  // Jungfrau, as the CPU DRP
+        if (kwargs.first == "slsHosts")       continue;  // Jungfrau, as the CPU DRP
         if (kwargs.first == "isEmulator")     continue;  // GPU DRP, EpixUHR3x2
         //if (kwargs.first == "useGpu")       continue;  // Not allowed: the DRP type decides it
         if (kwargs.first == "sim_l1_delay")   continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_su_rate")    continue;  // GPU DRP Simulator
         if (kwargs.first == "sim_l1_verify")  continue;  // GPU DRP Simulator
+        if (kwargs.first == "sim_keep_raw")   continue;  // GPU DRP Simulator
+        if (kwargs.first == "sim_bad_packet") continue;  // GPU DRP Simulator, JungfrauSim
+        if (kwargs.first == "sim_packet_fault") continue; // GPU DRP Simulator, JungfrauSim
+        if (kwargs.first == "sim_fault_first")  continue; // GPU DRP Simulator, JungfrauSim
         logging::critical("Unrecognized kwarg '%s=%s'\n",
                           kwargs.first.c_str(), kwargs.second.c_str());
         return 1;
@@ -852,10 +878,12 @@ int main(int argc, char* argv[])
     // Must fit the largest Configure.  BEBDetector::_addJson's temporary buffer is also
     // maxTrSize, so too small a value fails at whatever it is raised to.
     para.maxTrSize = 2 * 1024 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::Gpu::PGPDetectorApp> app;
     try {
-        Drp::Gpu::PGPDetectorApp app(para);
-        app.initialize();
-        app.run();
+        app = std::make_unique<Drp::Gpu::PGPDetectorApp>(para);
+        app->initialize();
+        app->run();
         std::cout<<"end of drp main\n";
         return 0;
     }

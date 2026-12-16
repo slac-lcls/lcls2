@@ -270,9 +270,6 @@ void d_encode(unsigned* const __restrict__ state, unsigned const* const __restri
       // Added by RiC:
       // Place the size of the reduced data just before the data
       ((long long*)output)[-1] = outsize;
-
-      // Advance to the next state
-      if (state)  *state = 2;
       // End RiC
     }
   } while (true);

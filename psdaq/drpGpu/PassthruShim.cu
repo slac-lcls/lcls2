@@ -14,26 +14,21 @@ struct pass_domain{ static constexpr char const* name{"PassthruShim"}; };
 using pass_scoped_range = nvtx3::scoped_range_in<pass_domain>;
 
 
-// Moves no data: it writes the size where _reducerLoop looks for it and advances the
-// state to 2, without which the recorder blocks for ever.  Launched <<<1, 1>>>.
+// Moves no data: it writes the size where _reducerLoop looks for it.  Launched <<<1, 1>>>.
 static __global__
 void _passthru(unsigned*       const __restrict__ state,
                unsigned  const* const __restrict__ index,
                uint8_t*        const __restrict__ dataBuffers,
                size_t          const              dataBufsCnt,
+               size_t          const              rawReserve,
                size_t          const              rawSize)
 {
   if (*state == 1) {
-    auto const __restrict__ data = &dataBuffers[*index * dataBufsCnt];
-
     // Fixed size, written below the raw block, not the payload: raw data runs right
-    // up to the payload and would clobber the usual slot.
-    size_t* const __restrict__ extent = &((size_t*)(data - rawSize))[-1];
+    // up to the payload and would clobber the usual slot.  The block starts a whole
+    // number of uint64_ts below the payload, where _reducerLoop reads the size.
+    auto const extent = reducerSizeWord(dataBuffers, dataBufsCnt, rawReserve, *index);
     *extent  = rawSize;
-
-    __threadfence();                    // Publish the size before the state change
-
-    *state = 2;                         // Tell _reducerLoop to post the result
   }
 }
 
@@ -68,6 +63,7 @@ void PassthruShim::recordGraph(cudaStream_t       stream,
                                  index_d,
                                  dataBuffers_d,
                                  dataBufsCnt,
+                                 m_pool.reduceBufsRaw(),
                                  m_rawSize);
   chkError(cudaGetLastError(), "Launch of _passthru kernel failed");
 }

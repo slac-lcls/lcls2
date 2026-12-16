@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Detector.hh"                  // For NamesIndex enums
+#include "gpuUtils.hh"                  // For deviceFunc
 #include "drp/drp.hh"                   // For NamesIndex
 #include "xtcdata/xtc/ShapesData.hh"    // For Alg
 #include "xtcdata/xtc/NamesLookup.hh"
@@ -35,6 +36,17 @@ struct ReducerTuple
   size_t   dataSize;
   unsigned retCode;                     // Non-zero if the algorithm reported a problem
 };
+
+// The size word holds this from _reducerRcv until the algorithm writes a size
+constexpr size_t ReducerNoSize{~size_t(0)};
+
+// The size word: below whatever the algorithm wrote, and below raw if there is one
+deviceFunc inline
+size_t* reducerSizeWord(uint8_t* const dataBuffers, size_t const dataBufsCnt,
+                        size_t const rawSize, unsigned const index)
+{
+  return &((size_t*)(&dataBuffers[index * dataBufsCnt] - rawSize))[-1];
+}
 
 class ReducerAlgo
 {

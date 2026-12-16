@@ -1526,9 +1526,11 @@ int main(int argc, char* argv[])
     initShutdownSignals(para.alias);
 
     para.maxTrSize = 256 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::BldApp> app;
     try {
-        Drp::BldApp app(para);
-        app.run();
+        app = std::make_unique<Drp::BldApp>(para);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }

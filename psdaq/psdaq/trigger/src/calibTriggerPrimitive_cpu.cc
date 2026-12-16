@@ -6,7 +6,7 @@ using logging = psalg::SysLog;
 
 // CPU DRPs should not be trying to set up a GPU
 int Pds::Trg::CalibPrimitive::event(cudaStream_t           /*stream*/,
-                                    unsigned* const        /*state_d*/,
+                                    unsigned  const* const /*state_d*/,
                                     float     const* const /*calibBuffers*/,
                                     size_t    const        /*calibBufsCnt*/,
                                     uint32_t* const        /*outBuffers*/,

@@ -395,6 +395,7 @@ MemPoolGpu::MemPoolGpu(Parameters& para) :
   // One per staging buffer, not per f/w DMA buffer.  Must follow _initialize(), which
   // sets m_nbuffers and sizes pgpEvents to the smaller dmaCount.
   pgpEvents.resize(nbuffers());
+  brokenEvents.resize(nbuffers());
 
   chkError(cudaMalloc(&m_reduceBuffers_d,    nbuffers() * sizeof(*m_reduceBuffers_d)));
   chkMemory          ( m_reduceBuffers_d,    nbuffers(),  sizeof(*m_reduceBuffers_d), "reduceBuffers");
@@ -611,12 +612,14 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
   // BETWEEN the payloads (CreateData writes descriptors just before their bytes).
   auto reserved = hdrBytes;
   auto redSize  = reduceBufsSize();
-  nBytes    = sizeof(uint64_t)*((nBytes    + sizeof(uint64_t)-1)/sizeof(uint64_t));
+  // The raw block keeps its exact size: the reduced descriptors must follow it with no
+  // gap, as in the file.  The reduced copy's room absorbs the padding to the stride.
   reserved  = sizeof(uint64_t)*((reserved  + sizeof(uint64_t)-1)/sizeof(uint64_t));
   dscrBytes = sizeof(uint64_t)*((dscrBytes + sizeof(uint64_t)-1)/sizeof(uint64_t));
-  redSize   = sizeof(uint64_t)*((redSize   + sizeof(uint64_t)-1)/sizeof(uint64_t));
-
   auto stride = reserved + nBytes + dscrBytes + redSize;
+  stride    = sizeof(uint64_t)*((stride    + sizeof(uint64_t)-1)/sizeof(uint64_t));
+  redSize   = stride - (reserved + nBytes + dscrBytes);
+
   chkError(cudaMalloc(&m_prescaleBuffers_d,    nBufs * stride));
   chkMemory          ( m_prescaleBuffers_d,    nBufs,  stride, "rawBuffers");
   chkError(cudaMemset( m_prescaleBuffers_d, 0, nBufs * stride));

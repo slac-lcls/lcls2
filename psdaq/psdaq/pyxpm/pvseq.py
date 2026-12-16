@@ -149,7 +149,9 @@ class Engine(object):
                     logging.info('Using memblock {:x}:{:x}  [{:x}]'.format(best_ram,best_ram+nwords,nwords))
             if rval:
                 break
-            if self._indices == -1:
+            #  _indices is an unbounded python int, so "all slots used" is (1<<NSubSeq)-1, not -1
+            if self._indices == (1<<NSubSeq)-1:
+                logging.error('No free sequence index')
                 rval = -2
                 break
 
@@ -357,6 +359,13 @@ class PVSeq(object):
         if val:
             rval = self._eng.insertSeq()
             logging.info(f'insertSeq returned {rval}')
+
+            if rval < 0:
+                #  Publish an invalid index (client checks idx<2) and leave SeqIdx alone;
+                #  inserting a negative value into the uint32 array would throw here and
+                #  leave the client's put to INS hanging until it times out
+                pvUpdate(self._pv_Seq00Idx,0)
+                return
 
             pvUpdate(self._pv_Seq00Idx,rval)
             aval = np.insert(self._pv_SeqIdx.current()['value'],0,rval)

@@ -4,6 +4,7 @@
 #undef NDEBUG
 #endif
 
+#include <memory>
 #include <getopt.h>
 #include <cassert>
 #include <bitset>
@@ -1688,6 +1689,8 @@ int main(int argc, char* argv[])
     initShutdownSignals(para.alias);
 
     para.maxTrSize = 256 * 1024;
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::PvApp> app;
     try {
         get_kwargs(kwargs_str, para.kwargs);
         for (const auto& kwargs : para.kwargs) {
@@ -1729,7 +1732,8 @@ int main(int argc, char* argv[])
         // Before any thread that pins itself is created
         Pds::setThreadPinning(para.kwargs, 3, 0);
 
-        Drp::PvApp(para).run();
+        app = std::make_unique<Drp::PvApp>(para);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }

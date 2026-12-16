@@ -1,5 +1,6 @@
 #include "EpicsArch.hh"
 
+#include <memory>
 #include <cassert>
 #include <bitset>
 #include <chrono>
@@ -767,6 +768,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+    // Outside the try, so an exception is logged before the app's teardown runs
+    std::unique_ptr<Drp::EpicsArchApp> app;
     try {
         get_kwargs(kwargs_str, para.kwargs);
         for (const auto& kwargs : para.kwargs)
@@ -797,8 +800,8 @@ int main(int argc, char* argv[])
         // Set up signal handler
         initShutdownSignals(para.alias);
 
-        Drp::EpicsArchApp app(para, pvCfgFile);
-        app.run();
+        app = std::make_unique<Drp::EpicsArchApp>(para, pvCfgFile);
+        app->run();
         return 0;
     }
     catch (std::exception& e)  { logging::critical("%s", e.what()); }
