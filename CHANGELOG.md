@@ -54,6 +54,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- Fixed psana multi-run MPI jobs failing at the run boundary with `TransitionId ... incomplete`: smd0 now waits for the previous send to an EventBuilder before repacking the next chunk into that EventBuilder's reusable buffer. @amandashack [#414](https://github.com/slac-lcls/lcls2/pull/414)
 - Fixed `buildAll: 0`: Configure timed out on every DRP left out of `buildDets`, because the TEB took its contract from Connect, not from the trigger config; Configure now fails if no index source DRP is in `buildDets`. @rclaus2 [#411](https://github.com/slac-lcls/lcls2/pull/411)
 - Fixed `Drp::Jungfrau` keeping the first Connect's module IDs after a reconnect, `daqstate` raising TypeError on an unanswered status query, and the GPU DRP's teardown after a Configure that failed part way. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Fixed a SEQ:INS put timing out once all 64 sub-sequence slots on an XPM sequence engine are in use, and each retry leaking BRAM under a bogus index -3; the insert now fails right away with "Sequence failed". @chrisvam [#395](https://github.com/slac-lcls/lcls2/pull/395)
