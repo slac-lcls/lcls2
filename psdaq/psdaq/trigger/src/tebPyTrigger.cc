@@ -517,7 +517,9 @@ void Pds::Trg::TebPyTrig::event(const Pds::EbDgram* const* start,
   //  result = *(Pds::Eb::ResultDgram*)_resData;
 
   Pds::Eb::ResultDgram* r = (Pds::Eb::ResultDgram*)_resData;
-  memcpy((void*)&result, r, sizeof(Pds::EbDgram)+r->xtc.sizeofPayload()); // The payload includes ResultDgram's fields
+  // The Python result types count their fields in the payload a second time, and a Cube
+  // Configure appends JSON: copy only what the Result buffer holds (Trigger::size())
+  memcpy((void*)&result, r, sizeof(*r));
 }
 
 void Pds::Trg::TebPyTrig::transition(Pds::Eb::ResultDgram& result)
