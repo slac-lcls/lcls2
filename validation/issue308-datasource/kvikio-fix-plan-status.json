@@ -1,0 +1,18 @@
+{
+  "phase": "plan-complete",
+  "base_commit": "220dcd0704727fc370eddc3053f2ad995d308d96",
+  "plan_sha256": "55dcba25b81bce5d825634bea19f6ab3f570d833af51ee2428d0b00a3f43f069",
+  "round": 1,
+  "round_limit": 3,
+  "production_changes": false,
+  "gpu_jobs_submitted": false,
+  "review_output": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-plan-review-01-output",
+  "verdict": "pass",
+  "unresolved_blocking": [],
+  "accepted_implementation_checks": [
+    "KIO-PLAN-01",
+    "KIO-PLAN-02"
+  ],
+  "review_record": "validation/issue308-datasource/kvikio-fix-plan-review-01.json",
+  "response_record": "validation/issue308-datasource/kvikio-fix-plan-response-01.md"
+}

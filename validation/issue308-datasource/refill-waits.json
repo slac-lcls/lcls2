@@ -1,0 +1,1321 @@
+{
+  "stress-A": {
+    "sqlite": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/artifacts/nsight-datasource/profile-stress-01/A.sqlite",
+    "sha256": "b6a09235dba2c762c64e5293d7f53a59539dee4ba6f597d35c8e0960d9c109c3",
+    "time_units": "original report milliseconds; no shift",
+    "stream_metadata": [
+      {
+        "streamId": 15,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414198,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 1
+      },
+      {
+        "streamId": 16,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414198,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 14,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414198,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 13,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414198,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      }
+    ],
+    "refills": [
+      {
+        "previous_submission": 1,
+        "next_submission": 2,
+        "gap_ms": 60.555433,
+        "caller_retire": {
+          "start_ms": 7000.202374,
+          "end_ms": 7000.217032,
+          "duration_ms": 0.014658
+        },
+        "caller_issue": {
+          "start_ms": 7001.075192,
+          "end_ms": 7003.114295,
+          "duration_ms": 2.039103
+        },
+        "caller_read_wait": {
+          "start_ms": 7003.946124,
+          "end_ms": 7058.944351,
+          "duration_ms": 54.998227
+        },
+        "other_caller_ms": 3.503445,
+        "first_h2d": {
+          "start_ms": 7003.424452,
+          "end_ms": 7003.591716,
+          "duration_ms": 0.167264,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 2169,
+          "api_start_ms": 7003.410378,
+          "api_end_ms": 7003.423714,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000738
+        },
+        "worker_sync": {
+          "start_ms": 7003.424275,
+          "end_ms": 7003.597089,
+          "duration_ms": 0.172814,
+          "global_tid": 305201283437655,
+          "correlation_id": 2170
+        },
+        "worker_read": {
+          "start_ms": 7002.707929,
+          "end_ms": 7003.5977,
+          "duration_ms": 0.889771,
+          "global_tid": 305201283437655
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 6502.84657,
+            "end_ms": 6753.005415,
+            "duration_ms": 250.158845,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 3,
+        "next_submission": 4,
+        "gap_ms": 57.202168,
+        "caller_retire": {
+          "start_ms": 7819.321272,
+          "end_ms": 7819.334818,
+          "duration_ms": 0.013546
+        },
+        "caller_issue": {
+          "start_ms": 7819.812081,
+          "end_ms": 7821.767653,
+          "duration_ms": 1.955572
+        },
+        "caller_read_wait": {
+          "start_ms": 7822.349518,
+          "end_ms": 7874.789708,
+          "duration_ms": 52.44019
+        },
+        "other_caller_ms": 2.79286,
+        "first_h2d": {
+          "start_ms": 7821.966782,
+          "end_ms": 7822.133821,
+          "duration_ms": 0.167039,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 3924,
+          "api_start_ms": 7821.953993,
+          "api_end_ms": 7821.966517,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000265
+        },
+        "worker_sync": {
+          "start_ms": 7821.967048,
+          "end_ms": 7822.138961,
+          "duration_ms": 0.171913,
+          "global_tid": 305201283437655,
+          "correlation_id": 3925
+        },
+        "worker_read": {
+          "start_ms": 7821.359253,
+          "end_ms": 7822.139522,
+          "duration_ms": 0.780269,
+          "global_tid": 305201283437655
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 7070.227559,
+            "end_ms": 7320.411972,
+            "duration_ms": 250.184413,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 5,
+        "next_submission": 6,
+        "gap_ms": 58.496702,
+        "caller_retire": {
+          "start_ms": 8636.895472,
+          "end_ms": 8636.908838,
+          "duration_ms": 0.013366
+        },
+        "caller_issue": {
+          "start_ms": 8637.38045,
+          "end_ms": 8639.347564,
+          "duration_ms": 1.967114
+        },
+        "caller_read_wait": {
+          "start_ms": 8640.004925,
+          "end_ms": 8693.373821,
+          "duration_ms": 53.368896
+        },
+        "other_caller_ms": 3.147326,
+        "first_h2d": {
+          "start_ms": 8639.543519,
+          "end_ms": 8639.710558,
+          "duration_ms": 0.167039,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 5679,
+          "api_start_ms": 8639.530267,
+          "api_end_ms": 8639.543183,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000336
+        },
+        "worker_sync": {
+          "start_ms": 8639.543744,
+          "end_ms": 8639.715957,
+          "duration_ms": 0.172213,
+          "global_tid": 305201283437655,
+          "correlation_id": 5680
+        },
+        "worker_read": {
+          "start_ms": 8638.924336,
+          "end_ms": 8639.716498,
+          "duration_ms": 0.792162,
+          "global_tid": 305201283437655
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 7886.056452,
+            "end_ms": 8136.290722,
+            "duration_ms": 250.23427,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 7,
+        "next_submission": 8,
+        "gap_ms": 56.927778,
+        "caller_retire": {
+          "start_ms": 9453.560625,
+          "end_ms": 9453.57358,
+          "duration_ms": 0.012955
+        },
+        "caller_issue": {
+          "start_ms": 9454.047096,
+          "end_ms": 9456.002447,
+          "duration_ms": 1.955351
+        },
+        "caller_read_wait": {
+          "start_ms": 9456.590254,
+          "end_ms": 9508.781181,
+          "duration_ms": 52.190927
+        },
+        "other_caller_ms": 2.768545,
+        "first_h2d": {
+          "start_ms": 9456.192546,
+          "end_ms": 9456.360386,
+          "duration_ms": 0.16784,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 7434,
+          "api_start_ms": 9456.17974,
+          "api_end_ms": 9456.192244,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000302
+        },
+        "worker_sync": {
+          "start_ms": 9456.192825,
+          "end_ms": 9456.365649,
+          "duration_ms": 0.172824,
+          "global_tid": 305201283437655,
+          "correlation_id": 7435
+        },
+        "worker_read": {
+          "start_ms": 9455.585962,
+          "end_ms": 9456.36624,
+          "duration_ms": 0.780278,
+          "global_tid": 305201283437655
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 8704.426148,
+            "end_ms": 8954.67594,
+            "duration_ms": 250.249792,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 9,
+        "next_submission": 10,
+        "gap_ms": 57.416032,
+        "caller_retire": {
+          "start_ms": 10278.3096,
+          "end_ms": 10278.323497,
+          "duration_ms": 0.013897
+        },
+        "caller_issue": {
+          "start_ms": 10278.783907,
+          "end_ms": 10280.752494,
+          "duration_ms": 1.968587
+        },
+        "caller_read_wait": {
+          "start_ms": 10281.332536,
+          "end_ms": 10334.009644,
+          "duration_ms": 52.677108
+        },
+        "other_caller_ms": 2.75644,
+        "first_h2d": {
+          "start_ms": 10280.948959,
+          "end_ms": 10281.115903,
+          "duration_ms": 0.166944,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 9189,
+          "api_start_ms": 10280.935939,
+          "api_end_ms": 10280.948664,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000295
+        },
+        "worker_sync": {
+          "start_ms": 10280.949215,
+          "end_ms": 10281.121238,
+          "duration_ms": 0.172023,
+          "global_tid": 305201283437655,
+          "correlation_id": 9190
+        },
+        "worker_read": {
+          "start_ms": 10280.338384,
+          "end_ms": 10281.121828,
+          "duration_ms": 0.783444,
+          "global_tid": 305201283437655
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 9520.030025,
+            "end_ms": 9770.312585,
+            "duration_ms": 250.28256,
+            "stream_id": 13
+          }
+        ]
+      }
+    ],
+    "accounting": "Caller retirement, issue, read wait and other partition the gap. Worker sync/copy intervals overlap caller intervals; never add them again."
+  },
+  "stress-B": {
+    "sqlite": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/artifacts/nsight-datasource/profile-stress-01/B.sqlite",
+    "sha256": "b5316e2c2891a12b5d95e668e5a1eae58b4a945222f689d39ac126c1e9a323ed",
+    "time_units": "original report milliseconds; no shift",
+    "stream_metadata": [
+      {
+        "streamId": 15,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414398,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 1
+      },
+      {
+        "streamId": 16,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414398,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 14,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414398,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 13,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 1414398,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      }
+    ],
+    "refills": [
+      {
+        "previous_submission": 1,
+        "next_submission": 2,
+        "gap_ms": 536.465656,
+        "caller_retire": {
+          "start_ms": 349.873144,
+          "end_ms": 603.738378,
+          "duration_ms": 253.865234
+        },
+        "caller_issue": {
+          "start_ms": 604.505391,
+          "end_ms": 606.513885,
+          "duration_ms": 2.008494
+        },
+        "caller_read_wait": {
+          "start_ms": 607.081984,
+          "end_ms": 883.841621,
+          "duration_ms": 276.759637
+        },
+        "other_caller_ms": 3.832291,
+        "first_h2d": {
+          "start_ms": 845.537178,
+          "end_ms": 845.696506,
+          "duration_ms": 0.159328,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 2110,
+          "api_start_ms": 606.430153,
+          "api_end_ms": 606.44391,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 239.093268
+        },
+        "worker_sync": {
+          "start_ms": 606.444481,
+          "end_ms": 845.702668,
+          "duration_ms": 239.258187,
+          "global_tid": 305204638881054,
+          "correlation_id": 2118
+        },
+        "worker_read": {
+          "start_ms": 606.098632,
+          "end_ms": 845.70388,
+          "duration_ms": 239.605248,
+          "global_tid": 305204638881054
+        },
+        "pending_background": [
+          {
+            "start_ms": 345.531877,
+            "end_ms": 845.535322,
+            "duration_ms": 500.003445,
+            "stream_id": 7
+          }
+        ],
+        "slot0_hold": [
+          {
+            "start_ms": 353.426109,
+            "end_ms": 603.729959,
+            "duration_ms": 250.30385,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 3,
+        "next_submission": 4,
+        "gap_ms": 534.541816,
+        "caller_retire": {
+          "start_ms": 927.716797,
+          "end_ms": 1145.337401,
+          "duration_ms": 217.620604
+        },
+        "caller_issue": {
+          "start_ms": 1145.798643,
+          "end_ms": 1147.708356,
+          "duration_ms": 1.909713
+        },
+        "caller_read_wait": {
+          "start_ms": 1148.293868,
+          "end_ms": 1460.588072,
+          "duration_ms": 312.294204
+        },
+        "other_caller_ms": 2.717295,
+        "first_h2d": {
+          "start_ms": 1424.944802,
+          "end_ms": 1425.103842,
+          "duration_ms": 0.15904,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 3839,
+          "api_start_ms": 1147.593554,
+          "api_end_ms": 1147.602611,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 277.342191
+        },
+        "worker_sync": {
+          "start_ms": 1147.602952,
+          "end_ms": 1425.110525,
+          "duration_ms": 277.507573,
+          "global_tid": 305204638881054,
+          "correlation_id": 3846
+        },
+        "worker_read": {
+          "start_ms": 1147.28661,
+          "end_ms": 1425.111337,
+          "duration_ms": 277.824727,
+          "global_tid": 305204638881054
+        },
+        "pending_background": [
+          {
+            "start_ms": 924.93598,
+            "end_ms": 1424.938754,
+            "duration_ms": 500.002774,
+            "stream_id": 7
+          }
+        ],
+        "slot0_hold": [
+          {
+            "start_ms": 895.060874,
+            "end_ms": 1145.32674,
+            "duration_ms": 250.265866,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 5,
+        "next_submission": 6,
+        "gap_ms": 534.86495,
+        "caller_retire": {
+          "start_ms": 1502.697503,
+          "end_ms": 1722.042492,
+          "duration_ms": 219.344989
+        },
+        "caller_issue": {
+          "start_ms": 1722.515587,
+          "end_ms": 1724.433375,
+          "duration_ms": 1.917788
+        },
+        "caller_read_wait": {
+          "start_ms": 1725.058364,
+          "end_ms": 2035.589989,
+          "duration_ms": 310.531625
+        },
+        "other_caller_ms": 3.070548,
+        "first_h2d": {
+          "start_ms": 1999.70827,
+          "end_ms": 1999.867342,
+          "duration_ms": 0.159072,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 5586,
+          "api_start_ms": 1724.313874,
+          "api_end_ms": 1724.324374,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 275.383896
+        },
+        "worker_sync": {
+          "start_ms": 1724.324815,
+          "end_ms": 1999.873711,
+          "duration_ms": 275.548896,
+          "global_tid": 305204638881054,
+          "correlation_id": 5595
+        },
+        "worker_read": {
+          "start_ms": 1724.002331,
+          "end_ms": 1999.877979,
+          "duration_ms": 275.875648,
+          "global_tid": 305204638881054
+        },
+        "pending_background": [
+          {
+            "start_ms": 1499.699096,
+            "end_ms": 1999.701806,
+            "duration_ms": 500.00271,
+            "stream_id": 7
+          }
+        ],
+        "slot0_hold": [
+          {
+            "start_ms": 1471.742164,
+            "end_ms": 1722.031262,
+            "duration_ms": 250.289098,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 7,
+        "next_submission": 8,
+        "gap_ms": 534.253318,
+        "caller_retire": {
+          "start_ms": 2078.802844,
+          "end_ms": 2297.646453,
+          "duration_ms": 218.843609
+        },
+        "caller_issue": {
+          "start_ms": 2298.107474,
+          "end_ms": 2300.009753,
+          "duration_ms": 1.902279
+        },
+        "caller_read_wait": {
+          "start_ms": 2300.868153,
+          "end_ms": 2611.307851,
+          "duration_ms": 310.439698
+        },
+        "other_caller_ms": 3.067732,
+        "first_h2d": {
+          "start_ms": 2575.965758,
+          "end_ms": 2576.12531,
+          "duration_ms": 0.159552,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 7339,
+          "api_start_ms": 2299.885493,
+          "api_end_ms": 2299.892987,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 276.072771
+        },
+        "worker_sync": {
+          "start_ms": 2299.893278,
+          "end_ms": 2576.131206,
+          "duration_ms": 276.237928,
+          "global_tid": 305204638881054,
+          "correlation_id": 7346
+        },
+        "worker_read": {
+          "start_ms": 2299.583449,
+          "end_ms": 2576.132098,
+          "duration_ms": 276.548649,
+          "global_tid": 305204638881054
+        },
+        "pending_background": [
+          {
+            "start_ms": 2075.95661,
+            "end_ms": 2575.959294,
+            "duration_ms": 500.002684,
+            "stream_id": 7
+          }
+        ],
+        "slot0_hold": [
+          {
+            "start_ms": 2047.316094,
+            "end_ms": 2297.637004,
+            "duration_ms": 250.32091,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 9,
+        "next_submission": 10,
+        "gap_ms": 534.076827,
+        "caller_retire": {
+          "start_ms": 2661.325585,
+          "end_ms": 2872.719408,
+          "duration_ms": 211.393823
+        },
+        "caller_issue": {
+          "start_ms": 2873.209345,
+          "end_ms": 2875.328533,
+          "duration_ms": 2.119188
+        },
+        "caller_read_wait": {
+          "start_ms": 2875.908875,
+          "end_ms": 3193.64875,
+          "duration_ms": 317.739875
+        },
+        "other_caller_ms": 2.823941,
+        "first_h2d": {
+          "start_ms": 3158.255627,
+          "end_ms": 3158.417643,
+          "duration_ms": 0.162016,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 9075,
+          "api_start_ms": 2875.179805,
+          "api_end_ms": 2875.18758,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 283.068047
+        },
+        "worker_sync": {
+          "start_ms": 2875.187881,
+          "end_ms": 3158.423101,
+          "duration_ms": 283.23522,
+          "global_tid": 305204638881054,
+          "correlation_id": 9081
+        },
+        "worker_read": {
+          "start_ms": 2874.860708,
+          "end_ms": 3158.423521,
+          "duration_ms": 283.562813,
+          "global_tid": 305204638881054
+        },
+        "pending_background": [
+          {
+            "start_ms": 2658.251023,
+            "end_ms": 3158.253803,
+            "duration_ms": 500.00278,
+            "stream_id": 7
+          }
+        ],
+        "slot0_hold": [
+          {
+            "start_ms": 2622.447921,
+            "end_ms": 2872.710879,
+            "duration_ms": 250.262958,
+            "stream_id": 13
+          }
+        ]
+      }
+    ],
+    "accounting": "Caller retirement, issue, read wait and other partition the gap. Worker sync/copy intervals overlap caller intervals; never add them again."
+  },
+  "natural-A": {
+    "sqlite": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/artifacts/nsight-datasource/profile-natural-01/A.sqlite",
+    "sha256": "510a261cf24718e04ea6fc46104ea5fefd915f8bf93888c1fc05510e243a9f5f",
+    "time_units": "original report milliseconds; no shift",
+    "stream_metadata": [
+      {
+        "streamId": 15,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060306,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 1
+      },
+      {
+        "streamId": 16,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060306,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 14,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060306,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 13,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060306,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      }
+    ],
+    "refills": [
+      {
+        "previous_submission": 1,
+        "next_submission": 2,
+        "gap_ms": 313.643584,
+        "caller_retire": {
+          "start_ms": 6616.424074,
+          "end_ms": 6868.789351,
+          "duration_ms": 252.365277
+        },
+        "caller_issue": {
+          "start_ms": 6869.727827,
+          "end_ms": 6871.798884,
+          "duration_ms": 2.071057
+        },
+        "caller_read_wait": {
+          "start_ms": 6872.649147,
+          "end_ms": 6928.338025,
+          "duration_ms": 55.688878
+        },
+        "other_caller_ms": 3.518372,
+        "first_h2d": {
+          "start_ms": 6872.125656,
+          "end_ms": 6872.293879,
+          "duration_ms": 0.168223,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 2162,
+          "api_start_ms": 6872.109287,
+          "api_end_ms": 6872.124356,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.0013
+        },
+        "worker_sync": {
+          "start_ms": 6872.125008,
+          "end_ms": 6872.298876,
+          "duration_ms": 0.173868,
+          "global_tid": 316041177559090,
+          "correlation_id": 2163
+        },
+        "worker_read": {
+          "start_ms": 6871.35996,
+          "end_ms": 6872.299537,
+          "duration_ms": 0.939577,
+          "global_tid": 316041177559090
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 6618.681194,
+            "end_ms": 6868.777608,
+            "duration_ms": 250.096414,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 3,
+        "next_submission": 4,
+        "gap_ms": 256.848596,
+        "caller_retire": {
+          "start_ms": 6990.784543,
+          "end_ms": 7189.572238,
+          "duration_ms": 198.787695
+        },
+        "caller_issue": {
+          "start_ms": 7190.065407,
+          "end_ms": 7192.027843,
+          "duration_ms": 1.962436
+        },
+        "caller_read_wait": {
+          "start_ms": 7192.605286,
+          "end_ms": 7245.940928,
+          "duration_ms": 53.335642
+        },
+        "other_caller_ms": 2.762823,
+        "first_h2d": {
+          "start_ms": 7192.225481,
+          "end_ms": 7192.392873,
+          "duration_ms": 0.167392,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 3910,
+          "api_start_ms": 7192.213253,
+          "api_end_ms": 7192.225157,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000324
+        },
+        "worker_sync": {
+          "start_ms": 7192.225718,
+          "end_ms": 7192.398373,
+          "duration_ms": 0.172655,
+          "global_tid": 316041177559090,
+          "correlation_id": 3911
+        },
+        "worker_read": {
+          "start_ms": 7191.585884,
+          "end_ms": 7192.398894,
+          "duration_ms": 0.81301,
+          "global_tid": 316041177559090
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 6939.475321,
+            "end_ms": 7189.563286,
+            "duration_ms": 250.087965,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 5,
+        "next_submission": 6,
+        "gap_ms": 257.579797,
+        "caller_retire": {
+          "start_ms": 7307.843268,
+          "end_ms": 7507.095396,
+          "duration_ms": 199.252128
+        },
+        "caller_issue": {
+          "start_ms": 7507.598003,
+          "end_ms": 7509.606719,
+          "duration_ms": 2.008716
+        },
+        "caller_read_wait": {
+          "start_ms": 7510.253627,
+          "end_ms": 7563.541476,
+          "duration_ms": 53.287849
+        },
+        "other_caller_ms": 3.031104,
+        "first_h2d": {
+          "start_ms": 7509.807623,
+          "end_ms": 7509.97607,
+          "duration_ms": 0.168447,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 5658,
+          "api_start_ms": 7509.794554,
+          "api_end_ms": 7509.807309,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000314
+        },
+        "worker_sync": {
+          "start_ms": 7509.807831,
+          "end_ms": 7509.981478,
+          "duration_ms": 0.173647,
+          "global_tid": 316041177559090,
+          "correlation_id": 5659
+        },
+        "worker_read": {
+          "start_ms": 7509.174699,
+          "end_ms": 7509.982019,
+          "duration_ms": 0.80732,
+          "global_tid": 316041177559090
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 7256.991158,
+            "end_ms": 7507.08658,
+            "duration_ms": 250.095422,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 7,
+        "next_submission": 8,
+        "gap_ms": 257.992439,
+        "caller_retire": {
+          "start_ms": 7624.141684,
+          "end_ms": 7824.734299,
+          "duration_ms": 200.592615
+        },
+        "caller_issue": {
+          "start_ms": 7825.208211,
+          "end_ms": 7827.140879,
+          "duration_ms": 1.932668
+        },
+        "caller_read_wait": {
+          "start_ms": 7827.703643,
+          "end_ms": 7880.502341,
+          "duration_ms": 52.798698
+        },
+        "other_caller_ms": 2.668458,
+        "first_h2d": {
+          "start_ms": 7827.315077,
+          "end_ms": 7827.482052,
+          "duration_ms": 0.166975,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 7406,
+          "api_start_ms": 7827.302323,
+          "api_end_ms": 7827.314697,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.00038
+        },
+        "worker_sync": {
+          "start_ms": 7827.315228,
+          "end_ms": 7827.487713,
+          "duration_ms": 0.172485,
+          "global_tid": 316041177559090,
+          "correlation_id": 7407
+        },
+        "worker_read": {
+          "start_ms": 7826.717636,
+          "end_ms": 7827.488264,
+          "duration_ms": 0.770628,
+          "global_tid": 316041177559090
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 7574.641555,
+            "end_ms": 7824.726289,
+            "duration_ms": 250.084734,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 9,
+        "next_submission": 10,
+        "gap_ms": 250.558945,
+        "caller_retire": {
+          "start_ms": 7948.542987,
+          "end_ms": 8141.72962,
+          "duration_ms": 193.186633
+        },
+        "caller_issue": {
+          "start_ms": 8142.219624,
+          "end_ms": 8144.227448,
+          "duration_ms": 2.007824
+        },
+        "caller_read_wait": {
+          "start_ms": 8144.823707,
+          "end_ms": 8197.314847,
+          "duration_ms": 52.49114
+        },
+        "other_caller_ms": 2.873348,
+        "first_h2d": {
+          "start_ms": 8144.277579,
+          "end_ms": 8144.445962,
+          "duration_ms": 0.168383,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 9154,
+          "api_start_ms": 8144.267055,
+          "api_end_ms": 8144.277064,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000515
+        },
+        "worker_sync": {
+          "start_ms": 8144.277505,
+          "end_ms": 8144.450892,
+          "duration_ms": 0.173387,
+          "global_tid": 316041177559090,
+          "correlation_id": 9155
+        },
+        "worker_read": {
+          "start_ms": 8143.754318,
+          "end_ms": 8144.451393,
+          "duration_ms": 0.697075,
+          "global_tid": 316041177559090
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 7891.607059,
+            "end_ms": 8141.718967,
+            "duration_ms": 250.111908,
+            "stream_id": 13
+          }
+        ]
+      }
+    ],
+    "accounting": "Caller retirement, issue, read wait and other partition the gap. Worker sync/copy intervals overlap caller intervals; never add them again."
+  },
+  "natural-B": {
+    "sqlite": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/artifacts/nsight-datasource/profile-natural-01/B.sqlite",
+    "sha256": "127a102396f87abb9ecac500e9525d7d6827e05f2fb33454bf47d731e112ef4d",
+    "time_units": "original report milliseconds; no shift",
+    "stream_metadata": [
+      {
+        "streamId": 15,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060505,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 1
+      },
+      {
+        "streamId": 16,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060505,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 14,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060505,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      },
+      {
+        "streamId": 13,
+        "hwId": 0,
+        "vmId": 1,
+        "processId": 2060505,
+        "contextId": 1,
+        "priority": 0,
+        "flag": 2
+      }
+    ],
+    "refills": [
+      {
+        "previous_submission": 1,
+        "next_submission": 2,
+        "gap_ms": 298.702393,
+        "caller_retire": {
+          "start_ms": 462.418821,
+          "end_ms": 715.784119,
+          "duration_ms": 253.365298
+        },
+        "caller_issue": {
+          "start_ms": 717.241322,
+          "end_ms": 719.257792,
+          "duration_ms": 2.01647
+        },
+        "caller_read_wait": {
+          "start_ms": 719.839142,
+          "end_ms": 758.126653,
+          "duration_ms": 38.287511
+        },
+        "other_caller_ms": 5.033114,
+        "first_h2d": {
+          "start_ms": 719.189735,
+          "end_ms": 719.358598,
+          "duration_ms": 0.168863,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 2104,
+          "api_start_ms": 719.175212,
+          "api_end_ms": 719.188507,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.001228
+        },
+        "worker_sync": {
+          "start_ms": 719.189048,
+          "end_ms": 719.364028,
+          "duration_ms": 0.17498,
+          "global_tid": 316044516225590,
+          "correlation_id": 2116
+        },
+        "worker_read": {
+          "start_ms": 718.820151,
+          "end_ms": 719.364509,
+          "duration_ms": 0.544358,
+          "global_tid": 316044516225590
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 465.672932,
+            "end_ms": 715.776281,
+            "duration_ms": 250.103349,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 3,
+        "next_submission": 4,
+        "gap_ms": 256.48343,
+        "caller_retire": {
+          "start_ms": 803.164746,
+          "end_ms": 1019.412328,
+          "duration_ms": 216.247582
+        },
+        "caller_issue": {
+          "start_ms": 1019.888684,
+          "end_ms": 1021.841821,
+          "duration_ms": 1.953137
+        },
+        "caller_read_wait": {
+          "start_ms": 1022.412781,
+          "end_ms": 1057.969853,
+          "duration_ms": 35.557072
+        },
+        "other_caller_ms": 2.725639,
+        "first_h2d": {
+          "start_ms": 1021.758796,
+          "end_ms": 1021.925931,
+          "duration_ms": 0.167135,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 3843,
+          "api_start_ms": 1021.745263,
+          "api_end_ms": 1021.758469,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000327
+        },
+        "worker_sync": {
+          "start_ms": 1021.75905,
+          "end_ms": 1021.931375,
+          "duration_ms": 0.172325,
+          "global_tid": 316044516225590,
+          "correlation_id": 3850
+        },
+        "worker_read": {
+          "start_ms": 1021.414069,
+          "end_ms": 1021.931956,
+          "duration_ms": 0.517887,
+          "global_tid": 316044516225590
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 769.296196,
+            "end_ms": 1019.403736,
+            "duration_ms": 250.10754,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 5,
+        "next_submission": 6,
+        "gap_ms": 256.983482,
+        "caller_retire": {
+          "start_ms": 1102.581447,
+          "end_ms": 1319.128161,
+          "duration_ms": 216.546714
+        },
+        "caller_issue": {
+          "start_ms": 1319.694392,
+          "end_ms": 1321.798231,
+          "duration_ms": 2.103839
+        },
+        "caller_read_wait": {
+          "start_ms": 1322.503322,
+          "end_ms": 1357.629146,
+          "duration_ms": 35.125824
+        },
+        "other_caller_ms": 3.207105,
+        "first_h2d": {
+          "start_ms": 1321.637759,
+          "end_ms": 1321.806526,
+          "duration_ms": 0.168767,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 5547,
+          "api_start_ms": 1321.621939,
+          "api_end_ms": 1321.637629,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.00013
+        },
+        "worker_sync": {
+          "start_ms": 1321.6383,
+          "end_ms": 1321.812098,
+          "duration_ms": 0.173798,
+          "global_tid": 316044516225590,
+          "correlation_id": 5560
+        },
+        "worker_read": {
+          "start_ms": 1321.283481,
+          "end_ms": 1321.812679,
+          "duration_ms": 0.529198,
+          "global_tid": 316044516225590
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 1069.0046,
+            "end_ms": 1319.116908,
+            "duration_ms": 250.112308,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 7,
+        "next_submission": 8,
+        "gap_ms": 256.966669,
+        "caller_retire": {
+          "start_ms": 1401.177483,
+          "end_ms": 1618.847521,
+          "duration_ms": 217.670038
+        },
+        "caller_issue": {
+          "start_ms": 1619.318185,
+          "end_ms": 1621.283927,
+          "duration_ms": 1.965742
+        },
+        "caller_read_wait": {
+          "start_ms": 1621.878022,
+          "end_ms": 1656.491369,
+          "duration_ms": 34.613347
+        },
+        "other_caller_ms": 2.717542,
+        "first_h2d": {
+          "start_ms": 1621.16066,
+          "end_ms": 1621.328851,
+          "duration_ms": 0.168191,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 7317,
+          "api_start_ms": 1621.146931,
+          "api_end_ms": 1621.160246,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.000414
+        },
+        "worker_sync": {
+          "start_ms": 1621.160767,
+          "end_ms": 1621.334655,
+          "duration_ms": 0.173888,
+          "global_tid": 316044516225590,
+          "correlation_id": 7325
+        },
+        "worker_read": {
+          "start_ms": 1620.832269,
+          "end_ms": 1621.335266,
+          "duration_ms": 0.502997,
+          "global_tid": 316044516225590
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 1368.734092,
+            "end_ms": 1618.839392,
+            "duration_ms": 250.1053,
+            "stream_id": 13
+          }
+        ]
+      },
+      {
+        "previous_submission": 9,
+        "next_submission": 10,
+        "gap_ms": 249.674012,
+        "caller_retire": {
+          "start_ms": 1707.918082,
+          "end_ms": 1917.740173,
+          "duration_ms": 209.822091
+        },
+        "caller_issue": {
+          "start_ms": 1918.636876,
+          "end_ms": 1921.023706,
+          "duration_ms": 2.38683
+        },
+        "caller_read_wait": {
+          "start_ms": 1921.953374,
+          "end_ms": 1955.929823,
+          "duration_ms": 33.976449
+        },
+        "other_caller_ms": 3.488642,
+        "first_h2d": {
+          "start_ms": 1920.888232,
+          "end_ms": 1921.055175,
+          "duration_ms": 0.166943,
+          "stream_id": 15,
+          "bytes": 4194304,
+          "correlation_id": 9042,
+          "api_start_ms": 1920.875548,
+          "api_end_ms": 1920.887892,
+          "api_name": "cuMemcpyHtoDAsync_v2",
+          "enqueue_to_gpu_start_ms": 0.00034
+        },
+        "worker_sync": {
+          "start_ms": 1920.888453,
+          "end_ms": 1921.060538,
+          "duration_ms": 0.172085,
+          "global_tid": 316044516225590,
+          "correlation_id": 9052
+        },
+        "worker_read": {
+          "start_ms": 1920.575825,
+          "end_ms": 1921.061059,
+          "duration_ms": 0.485234,
+          "global_tid": 316044516225590
+        },
+        "pending_background": [],
+        "slot0_hold": [
+          {
+            "start_ms": 1667.540996,
+            "end_ms": 1917.657433,
+            "duration_ms": 250.116437,
+            "stream_id": 13
+          }
+        ]
+      }
+    ],
+    "accounting": "Caller retirement, issue, read wait and other partition the gap. Worker sync/copy intervals overlap caller intervals; never add them again."
+  }
+}
