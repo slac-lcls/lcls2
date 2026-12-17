@@ -83,3 +83,7 @@ settings require verified support. The SDF guide specifies Open MPI 5 and KvikIO
 example profile nor earlier launch probes qualify this runtime pair. Do not
 silently reuse C, old Perlmutter paths, the historical PR331 controller or its
 performance verdicts. Keep new execution local to SDF and use lcls:data/normal.
+
+Independent cleanup review passed on `155fc22758dcbb2a09cb5e8e473cc1bb51b0b9ab`
+in round two. TC-01 and TC-02 are closed; see review-02.json and response-01.md.
+No runtime changes or deferred full-suite/performance executions were added.

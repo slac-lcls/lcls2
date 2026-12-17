@@ -1,0 +1,42 @@
+{
+  "reviewed_commit": "155fc22758dcbb2a09cb5e8e473cc1bb51b0b9ab",
+  "verdict": "pass",
+  "summary": "Round-2 review of the issue308 test-compaction/doc work at 155fc22758dcbb2a09cb5e8e473cc1bb51b0b9ab. Both round-1 findings are resolved and the diff against 51f8b4b1b introduces no regression. TC-01: test_gpu_concurrent_admission.py:98-104 now asserts both futures are uncollected before the injected close failure, and immediately after that failure asserts every future was collected exactly once, _gpu_submissions is empty, reserved_count is 0, _held is 0 and _closed is False, before the retry close. The runtime supports each premise: _drain_pending_gpu_read (gpu_events.py:1467-1480) visits every owner and releases each completed one in finally; wait_batch (gpu_kvikio_read.py:413, 435-436) marks the read completed before raising the 'completion' error that both the per-dgram branch and InputGroupPool.drain_reads propagate; _release_submission (gpu_events.py:829-834) cancels the reservation, closes the hold and deletes the registry entry; _closed is set only at the end of _close_resources (gpu_events.py:1884) after the drain, and close() resets _closing in its finally (gpu_events.py:1934) so the retry close is reachable. The negative control log fails both cpu variants at line 102, which is the new immediate gets==1 assertion in this checkout. TC-02: assert_closed in test_gpu_group_runtime.py:92 now checks the controller registry and reservation count for all callers. focused-tests-02.log lists 51 PASSED IDs, agrees with audit.md and response-01.md, and records cwd, absolute paths, interpreter, import path, runtime commit and test hashes. Documentation was not changed in this round; round-1 doc checks stand. No new findings.",
+  "checks": [
+    "Read validation/issue308-compact/review-01.json, response-01.md, audit.md, focused-tests-02.log and negative-cleanup-check.log; the log reports 51 passed in 0.61s matching audit.md and response-01.md, with 11 ownership + 16 concurrent admission + 24 group runtime IDs.",
+    "Compared the coordinator-supplied diff against the current test_gpu_concurrent_admission.py (lines 95-105) and test_gpu_group_runtime.py (lines 90-98); the files contain exactly the described five added lines and nothing else changed relative to round 1 as described.",
+    "Verified the TC-01 premises against gpu_events.py _drain_pending_gpu_read (1460-1480), _reads_complete (1427-1430), _release_submission (819-837), _close_resources (1852-1884) and close (1886-1934): all owners are attempted, completed failures are released, _closed is set only after the drain, _closing is reset so a retry close runs.",
+    "Verified gpu_kvikio_read.py wait_batch (397-436) marks pending.completed before raising a 'completion' read error, and gpu_input_group.py drain_reads (145-162)/reads_complete (141-143) propagate the same error for the grouped path, so pytest.raises(match='completion') is reached in both grouped and per-dgram variants.",
+    "Verified the fake io fixture in test_gpu_bulk_read.py (42-84): Future.get counts once and asserts gets==1, fail_get is matched by request number, so io.fail_get=0 after both reads are issued fails only the first owner's future.",
+    "Checked the negative-control log: both cpu-False and cpu-True fail at test_gpu_concurrent_admission.py:102 'assert all(f.gets == 1 for f in io.futures)', which is the new immediate assertion at line 102 in this checkout; 14 other cases deselected.",
+    "Confirmed the remaining callers of assert_closed (test_controller_partial_io_failure_drains_all_groups, parser-failure test) still run the [1,1,0] pre-close check and the post-close registry/reservation check via the extended helper.",
+    "Confirmed no runtime or documentation file is touched by the round-2 diff; round-1 documentation consistency checks remain applicable."
+  ],
+  "limitations": [
+    "Read-only review: no tests were executed; pass/fail status is taken from the coordinator-produced focused-tests-02.log and negative-cleanup-check.log.",
+    "The logs were produced from the sibling 'implementation' worktree and an installed package under the kvikio-c-01 worktree; the recorded test SHA-256 values could not be recomputed to confirm they match the files in this compact-review-02 checkout. The visible test content and the failing line number (102) are consistent with this checkout.",
+    "The host-only mutation used for the negative control is described in the log header but its script is not in the worktree, so what exactly it replaced could not be inspected.",
+    "The byte-for-byte runtime match against 0df637d1c and the git history between b456ef05c, 51f8b4b1b and 155fc22758 were not independently reproduced; the coordinator-supplied diff was treated as data and cross-checked against current files.",
+    "GPU integration tests, full suites and performance work were out of scope and not assessed."
+  ],
+  "findings": [
+    {
+      "id": "TC-01",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py",
+      "line": 102,
+      "evidence": "Resolved. Lines 98-104 now assert all(f.gets == 0) before the failing close, then immediately after `with pytest.raises(RuntimeError, match='completion'): m.close()` assert all(f.gets == 1), empty _gpu_submissions, reserved_count == 0, _held == 0 and not m._closed, before the retry close at line 105. gpu_events.py:1467-1480 drains every owner and releases completed ones; gpu_kvikio_read.py:413/435 marks completed before raising; gpu_events.py:1884/1934 leave _closed False and reset _closing after a failed drain. negative-cleanup-check.log shows both cpu-False and cpu-True fail at this line when cleanup stops at the first failed owner.",
+      "requested_change": "None. Finding closed."
+    },
+    {
+      "id": "TC-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/tests/gpu/unit/test_gpu_group_runtime.py",
+      "line": 92,
+      "evidence": "Resolved. assert_closed now includes `assert not m._gpu_submissions and not m.event_pool.reserved_count`, restoring the deleted standalone test's post-close ownership check for every caller in the module (lines 117, 119, 135 and later).",
+      "requested_change": "None. Finding closed."
+    }
+  ]
+}

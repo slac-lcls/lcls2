@@ -1,5 +1,5 @@
 {
-  "phase": "implementation-review",
+  "phase": "complete",
   "scope": "Compact issue308 tests and align docs; full correctness/performance campaigns deferred",
   "base": "b456ef05c74547e703df5c761b67afd63d11d518",
   "runtime_unchanged": true,
@@ -13,11 +13,27 @@
   ],
   "round": 2,
   "round_limit": 3,
-  "review_pending": true,
+  "review_pending": false,
   "prior_code": "51f8b4b1b990cf74a9f1e9a15e720fd69d62e13f",
   "prior_verdict": "changes_requested",
-  "findings_fixed_pending_review": [
+  "code_commit": "155fc22758dcbb2a09cb5e8e473cc1bb51b0b9ab",
+  "reviewed_commit": "155fc22758dcbb2a09cb5e8e473cc1bb51b0b9ab",
+  "review_verdict": "pass",
+  "closed_findings": [
     "TC-01",
     "TC-02"
-  ]
+  ],
+  "unresolved": [],
+  "full_correctness_campaign": "not started",
+  "performance_campaign": "not started",
+  "review_contexts": {
+    "1": {
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/compact-review-context-01.md",
+      "sha256": "ab848f9d6e1180e186959c5c0391b23857bdd7356a92149362a3d1ccf39400a4"
+    },
+    "2": {
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/compact-review-context-02.md",
+      "sha256": "4a029d736070129f36dfb15161b3be343835a22eb75b7de95a3f5791dbe01043"
+    }
+  }
 }
