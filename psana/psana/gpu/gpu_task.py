@@ -193,6 +193,19 @@ class GpuTask:
             from .gpu_binning import Binning
             if not isinstance(self.binning, Binning):
                 raise TypeError('GpuTask.binning must be a psana.gpu.Binning')
+            # A bin is a key of the aggregate it feeds, so a binning with more
+            # bins than the output declares emits a key the merge has no slot
+            # for.  DeviceAggregates.emit raises on key >= keys, but only once
+            # a run reaches a high bin -- which can be far into an acquisition,
+            # or never on a short test.  Catch it at declaration instead.
+            for name, agg in layouts.items():
+                if self.binning.n_bins > agg.keys:
+                    raise ValueError(
+                        f'GpuTask.binning has {self.binning.n_bins} bins but '
+                        f'aggregate_outputs[{name!r}] declares only {agg.keys} '
+                        f'keys; a bin is used as the aggregate key, so bins '
+                        f'{agg.keys}..{self.binning.n_bins - 1} could not be '
+                        f'merged')
         object.__setattr__(self, 'inputs', _selectors(self.inputs))
         object.__setattr__(self, 'calibconst', _selectors(self.calibconst, constants=True))
 

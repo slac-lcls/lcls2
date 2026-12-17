@@ -1602,6 +1602,12 @@ class GpuEventManager:
                             timestamp = int(timestamp)
                             envelope = ts_to_envelope.get(timestamp)
                             if envelope is None:
+                                # Exclusive gpu_det stream: no CPU dgram, so
+                                # the binning reader never saw this event.  It
+                                # takes NO_BIN; count it so the summary does
+                                # not under-report (see BinStats.n_no_dgram).
+                                if getattr(self, '_bin_stats', None) is not None:
+                                    self._bin_stats.n_no_dgram += 1
                                 dgrams = [None] * len(self.configs)
                                 dgrams[0] = _GpuOnlyDgram(timestamp)
                                 envelope = EventEnvelope(dgrams=dgrams)

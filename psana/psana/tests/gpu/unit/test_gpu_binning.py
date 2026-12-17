@@ -178,6 +178,19 @@ def test_binstats_accumulate_over_batches():
     assert 'binned=5' in str(total) and 'missing=4' in str(total)
 
 
+def test_binstats_counts_events_with_no_cpu_dgram():
+    """Exclusive gpu_det events never reach bins_for_events -- they are
+    synthesised from GPUBAT1 afterwards -- so they need their own counter or
+    the summary under-reports why events got no bin."""
+    total = BinStats()
+    total.add(BinStats(n_binned=10, n_missing=1))
+    total.add(BinStats(n_no_dgram=3))
+    assert total.n_no_dgram == 3
+    # all three causes roll up into n_no_bin
+    assert total.n_no_bin == 1 + 3
+    assert 'no_dgram=3' in str(total)
+
+
 # ------------------------------------------- BatchInputContext integration
 
 class _Ev:
@@ -214,6 +227,35 @@ def test_batch_context_without_binning_has_no_bins():
                             types.SimpleNamespace(get=lambda *a: None),
                             None, [], bins=None)
     assert ctx.bins is None and ctx.bins_gpu is None
+
+
+def test_gputask_rejects_more_bins_than_the_aggregate_declares():
+    """A bin IS the aggregate key, so bins beyond `keys` could never be merged.
+
+    DeviceAggregates.emit raises on key >= keys, but only once a run actually
+    reaches a high bin -- possibly far into an acquisition, or never on a short
+    test.  Reject at declaration instead.
+    """
+    import numpy as np
+    from psana.gpu import Aggregate, GpuTask
+
+    def factory(*a, **k):
+        pass
+
+    def sink(record):
+        pass
+
+    def make(n_bins, keys):
+        edges = tuple(float(i) for i in range(n_bins + 1))
+        return GpuTask(factory=factory, aggregate_sink=sink,
+                       aggregate_outputs={'cube': Aggregate(
+                           keys=keys, fields={'s': ((1,), np.uint64, 'sum')})},
+                       binning=Binning('feespec', 'raw.f11ENRC', edges))
+
+    make(4, 4)       # exactly enough
+    make(3, 4)       # fewer bins than keys is fine
+    with pytest.raises(ValueError, match="only 4 keys"):
+        make(5, 4)
 
 
 def test_metadata_extent_reserves_a_column_only_when_binning_is_declared():

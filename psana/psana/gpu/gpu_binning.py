@@ -96,20 +96,28 @@ class BinStats:
     n_binned: int = 0
     n_out_of_range: int = 0
     n_missing: int = 0
+    # Events of an exclusive gpu_det stream, which have no CPU dgram at all.
+    # They are synthesised from GPUBAT1 after the bins for their batch were
+    # computed, so bins_for_events never sees them: they take NO_BIN through
+    # bins_in_event_order without ever being counted above.  Kept separate
+    # because the cause is different -- not a bad scan value, but an event the
+    # binning detector could not be read for in the first place.
+    n_no_dgram: int = 0
 
     def add(self, other):
         self.n_binned += other.n_binned
         self.n_out_of_range += other.n_out_of_range
         self.n_missing += other.n_missing
+        self.n_no_dgram += other.n_no_dgram
         return self
 
     @property
     def n_no_bin(self):
-        return self.n_out_of_range + self.n_missing
+        return self.n_out_of_range + self.n_missing + self.n_no_dgram
 
     def __str__(self):
         return (f'binned={self.n_binned} out_of_range={self.n_out_of_range} '
-                f'missing={self.n_missing}')
+                f'missing={self.n_missing} no_dgram={self.n_no_dgram}')
 
 
 def resolve_field(det, field):

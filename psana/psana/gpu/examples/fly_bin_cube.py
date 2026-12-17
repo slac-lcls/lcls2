@@ -175,6 +175,15 @@ class FlyBinCube(GpuTaskWorker):
                 # edges): the event belongs to no bin and is not accumulated.
                 self.stats["no_bin"] = self.stats.get("no_bin", 0) + (z - a)
                 continue
+            if b >= self.n_bins:
+                # A declared Binning with more bins than this worker's bank.
+                # GpuTask rejects that at declaration when an Aggregate is also
+                # declared; without one there is nothing to compare against, so
+                # say what is wrong rather than let self.sums[b] raise an
+                # IndexError with no context partway through a run.
+                raise ValueError(
+                    f"FlyBinCube built for n_bins={self.n_bins} got bin {b}: "
+                    f"the declared Binning has more bins than the bank")
             slot = self._slot(b, stream) if self.k else b
             # One reduction per run into scratch, then one add into the slot.
             images[a:z].sum(axis=0, dtype=cp.uint64, out=self._run)
