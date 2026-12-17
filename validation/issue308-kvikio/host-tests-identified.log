@@ -1,0 +1,148 @@
+{
+  "command": [
+    "/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "-rA",
+    "psana/psana/tests/gpu/unit/test_gpu_bulk_read.py",
+    "psana/psana/tests/gpu/unit/test_gpu_file_ownership.py",
+    "psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py",
+    "psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py",
+    "psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py",
+    "psana/psana/tests/gpu/unit/test_gpu_slot_selection.py"
+  ],
+  "python": "3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) \n[GCC 13.3.0]",
+  "psana": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/psana/install_psana/lib/python3.9/site-packages/psana/__init__.py",
+  "checkout_commit": "a737d09fbd010490d76bf9c297ec6a3ba73540b3",
+  "production_commit": "220dcd0704727fc370eddc3053f2ad995d308d96",
+  "test_hashes": {
+    "psana/psana/tests/gpu/unit/test_gpu_bulk_read.py": "74b7cddf194a35d2df7a613801433c9d65ee0ab735b5388fad3cb8eabbe577ec",
+    "psana/psana/tests/gpu/unit/test_gpu_file_ownership.py": "a83d498f93d42a3509ede3504eb1fd418b3f470b97545f7c20c6cf0cd4ebc77b",
+    "psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py": "3a45fa2b7455938eedfceeda1845fb0ff44aa53b380e956ab6bf5899b24b39ae",
+    "psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py": "94d83841c1e8175e223e387ce857bd29d602736d13db01389fbe7fdc39941849",
+    "psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py": "a72c6e86a7ac88f36d67396cfaa13d9f9bdb46c336c6ab9993909183a02c21ad",
+    "psana/psana/tests/gpu/unit/test_gpu_slot_selection.py": "513d0d7cbd307a429b174188feef3a92deab242e858e65475c9b78666999770b"
+  }
+}
+/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/lib/python3.9/site-packages/pytest_asyncio/plugin.py:208: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 64%]
+........................................                                 [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_reader_preserves_logical_bytes_and_reports_physical_requests[False-6]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_reader_preserves_logical_bytes_and_reports_physical_requests[True-2]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_reader_preserves_logical_bytes_and_reports_physical_requests[None-2]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[submit-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[get-0]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[get-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[short-0]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[short-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_failures_drain_every_started_future_once_and_disable_reuse[short-2]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_partial_submission_preserves_first_error_if_drain_also_fails
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_close_drains_pending_work_before_closing_files
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_chunk_handle_survives_another_slots_new_file
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_transition_fence_prevents_merge_even_with_same_file_and_adjacent_bytes
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_an_absent_record_does_not_fence_coalescing
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_an_absent_record_is_skipped_before_any_file_resolution
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_only_enable_applies_a_chunkinfo_file_switch[8-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_only_enable_applies_a_chunkinfo_file_switch[9-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_only_enable_applies_a_chunkinfo_file_switch[6-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_capacity_is_total_input_not_last_logical_row
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_capacity_failure_happens_before_allocation_or_io
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_allocation_failure_rolls_back_and_submits_nothing
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_resolver_maps_both_sides_of_chunk_transition_before_dm_changes
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_empty_gpu_packet_advances_chunk_state_and_old_history_does_not_rewind
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_resolver_rejects_ambiguous_transition_and_preserves_state
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_flag_rejects_nonboolean_values[true]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_flag_rejects_nonboolean_values[1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_flag_rejects_nonboolean_values[None]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_default_requires_supported_gpu_packet_path_only_for_gpu
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_exclusive_smd_packet_resolves_real_chunked_fixture_before_cpu_reads
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_completed_read_pin_blocks_reuse_until_all_input_owners_release
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[True-TypeError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[1.5-TypeError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[4194304-TypeError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[None-TypeError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[0-ValueError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[-1-ValueError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_bulk_target_validation[18446744073709551616-ValueError]
+PASSED psana/psana/tests/gpu/unit/test_gpu_bulk_read.py::test_absent_records_are_filtered_before_resolve
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_shared_old_file_closes_only_after_last_out_of_order_batch[True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_shared_old_file_closes_only_after_last_out_of_order_batch[False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_failure_drain_keeps_other_batches_old_file_alive[submit]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_failure_drain_keeps_other_batches_old_file_alive[get]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_failure_drain_keeps_other_batches_old_file_alive[short]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_failure_drain_keeps_other_batches_old_file_alive[open]
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_zero_rows_advance_latest_file_without_acquiring_a_handle
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_latest_file_shared_by_another_stream_stays_cached
+PASSED psana/psana/tests/gpu/unit/test_gpu_file_ownership.py::test_close_error_does_not_release_completed_batch_twice
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[1-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[1-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[read-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[read-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[submit-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[submit-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_max_events_and_generator_close_release_prefetched_reads[False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_max_events_and_generator_close_release_prefetched_reads[True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_multiple_records_keep_separate_holds_and_fifo_submission
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_pre_io_pressure_submits_pending_then_trims_and_retries
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_ordered_admission_query_never_skips_an_occupied_head
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_parser_exhaustion_fails_before_io_and_returns_execution_claim
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestSlotLease::test_no_d2h_registered_passes_immediately
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestSlotLease::test_d2h_registered_calls_synchronize
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestSlotLease::test_generator_advancement_alone_does_not_release
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestEventPoolLeases::test_finish_retire_observes_consumer_registered_after_begin
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestEventPoolLeases::test_finish_retire_can_retry_after_consumer_sync_error
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_returns_independent_copy
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_copy_value
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_view_yields_original_array
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_view_records_done_event_on_exit
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_view_retire_safe_after_context_exit
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestOnGpuAndView::test_on_gpu_view_raises_without_lease
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestGpuBudget::test_reserve_within_budget
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestGpuBudget::test_reserve_exceeds_budget_raises
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestGpuBudget::test_release_decrements_committed
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestGpuBudget::test_reserve_after_release
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestGpuBudget::test_release_does_not_go_negative
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestCpuCache::test_on_cpu_returns_cached_result_immediately
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestCpuCache::test_on_gpu_unaffected_by_cpu_cache
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestCpuCache::test_sync_fallback_caches_first_d2h_result
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestCpuCache::test_gpu_event_state_get_returns_gpu_result
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_on_gpu_raises_with_actionable_message
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_on_gpu_view_raises_when_device_released
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_on_cpu_still_works_through_pending_token
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_on_cpu_reports_incomplete_handoff_rather_than_stale_data
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_on_gpu_view_rejected_once_automatic_d2h_is_scheduled
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_state_propagates_device_released_to_each_result
+PASSED psana/psana/tests/gpu/unit/test_gpu_result_lifetime.py::TestDeviceReleasedResults::test_state_without_release_keeps_device_access
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_copy_survives_cache_retirement_and_all_open_children[False-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_copy_survives_cache_retirement_and_all_open_children[False-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_copy_survives_cache_retirement_and_all_open_children[True-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_copy_survives_cache_retirement_and_all_open_children[True-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_nested_child_keeps_root_copy_after_intermediate_child_retires
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_failed_copy_completion_retains_charge_and_can_retry[False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_failed_copy_completion_retains_charge_and_can_retry[True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_copy_producer_keeps_input_until_completion
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_ownerless_copy_retains_storage_until_consumer_completion
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_no_copy_adds_no_completion_waits_or_retention_lists
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_field_context_failure_preserves_copy_until_safe_cleanup[entry]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_field_context_failure_preserves_copy_until_safe_cleanup[body]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_field_context_failure_preserves_copy_until_safe_cleanup[record]
+PASSED psana/psana/tests/gpu/unit/test_gpu_input_copy_lifetime.py::test_field_context_failure_preserves_copy_until_safe_cleanup[drain]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities0-busy0-sizes0-expected0]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities1-busy1-sizes1-expected1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities2-busy2-sizes2-expected2]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities3-busy3-sizes3-expected3]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities4-busy4-sizes4-None]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_exact_slot_policy[capacities5-busy5-sizes5-expected5]
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_generated_slot_decisions_match_original_policy_without_consuming_credits
+PASSED psana/psana/tests/gpu/unit/test_gpu_slot_selection.py::test_new_plan_observes_growth_trim_and_completion
+112 passed in 0.85s

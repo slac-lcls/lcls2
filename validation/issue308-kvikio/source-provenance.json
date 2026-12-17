@@ -1,0 +1,42 @@
+{
+  "reviewed_code_commit": "326690fa6761422db7b897a750155aa0c254e619",
+  "current_script_sha256": {
+    "psana/psana/gpu/scripts/issue308_kvikio/analyze.py": "bf786a33d598e04f79f92cea3c0e2b355de40303fe8f3530e2d1f00a158dbbb9",
+    "psana/psana/gpu/scripts/issue308_kvikio/device_failures.py": "f98fc8bead38327557400f7b108de0df007eb5cdca6864dc217b143d4c54260c",
+    "psana/psana/gpu/scripts/issue308_kvikio/run_checks.sbatch": "228cff2ddc2f1041bcf98233ec4a276a8796c40f99808b3dcf16ecd5fd345a0c",
+    "psana/psana/gpu/scripts/issue308_kvikio/probe.py": "cc925f8c8012738ce99043c8916c56184ad960a75ef05200fb31d2e2b276bb4e",
+    "psana/psana/gpu/scripts/issue308_kvikio/env.sh": "ea46b0b83283980891083981fc6ca12ec821fc1c6b035ae168c16c92905c944c",
+    "psana/psana/gpu/scripts/issue308_kvikio/provenance.py": "2bf4491bc6c230ac30ae1ef6cab6247de5a9816a88d0b8ba0e7ec9c84e605d6b",
+    "psana/psana/gpu/scripts/issue308_kvikio/micro.py": "608128094a69bad86897759be4453ba09cf2841b0a83310814fea26f9e3f7820",
+    "psana/psana/gpu/scripts/issue308_kvikio/nonblocking-copy.patch": "971e17f89091de8b0e4aff5b68beb122ca4b366b7213a1eac7dcac8baf497a5b",
+    "psana/psana/gpu/scripts/issue308_kvikio/build_dependency.py": "f59c81dc34186d7b53cf4333e2da79e595687672670662e28e5a5ea52f31baa5",
+    "psana/psana/gpu/scripts/issue308_kvikio/run.sbatch": "e23fd55c58e9fc234a5871957789309d8f110d68283deb3b1c373332ea1a3e7e"
+  },
+  "recorded_at_capture": {
+    "stress-B": {
+      "harness_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+      "support_sha256": "200afb91fc32f5005ab047d2cc5bb92c8bfd20d78ae94675faab2fa368bf9c87",
+      "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+      "extension_probe_sha256": "cc925f8c8012738ce99043c8916c56184ad960a75ef05200fb31d2e2b276bb4e"
+    },
+    "stress-C": {
+      "harness_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+      "support_sha256": "200afb91fc32f5005ab047d2cc5bb92c8bfd20d78ae94675faab2fa368bf9c87",
+      "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+      "extension_probe_sha256": "cc925f8c8012738ce99043c8916c56184ad960a75ef05200fb31d2e2b276bb4e"
+    },
+    "natural-B": {
+      "harness_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+      "support_sha256": "200afb91fc32f5005ab047d2cc5bb92c8bfd20d78ae94675faab2fa368bf9c87",
+      "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+      "extension_probe_sha256": "cc925f8c8012738ce99043c8916c56184ad960a75ef05200fb31d2e2b276bb4e"
+    },
+    "natural-C": {
+      "harness_sha256": "8fd050b1af57da0f1350b34936e4804a5f5b302c74251404c97bb664c44d030b",
+      "support_sha256": "200afb91fc32f5005ab047d2cc5bb92c8bfd20d78ae94675faab2fa368bf9c87",
+      "config_sha256": "f483ea68ab21742c2daa2a44c8ee4019e9a9cf9d16005dd4ab1f4eee5922fac4",
+      "extension_probe_sha256": "cc925f8c8012738ce99043c8916c56184ad960a75ef05200fb31d2e2b276bb4e"
+    }
+  },
+  "limitations": "Micro/device scripts did not record their own source hashes during execution. Hashes here identify retained reviewed sources after execution; they are not a retroactive runtime attestation. Main probe fields below were recorded during each capture."
+}

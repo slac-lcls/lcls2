@@ -54,7 +54,9 @@ ordering need a separate API/contract audit before any package-wide adoption.
   pool/submit, zero publication fallbacks, pressure breaks or trims. Peak
   publication pinned bytes 8192. Import/native hashes and settings match.
 - Offline `analyze.py` passes actual CUDA correlation, stream flags, and overlap
-  for every measured refill. Stream metadata flags are 1 (B) and 2 (C).
+  for the four slot-0 refills of batches 4–7; slot-1 copies are not individually
+  correlated by this check. Execution overlap is checked separately for both
+  slots in all four steady pairs. Stream metadata flags are 1 (B) and 2 (C).
   `acceptance.json` includes report SHA256s. `*-timeline.json` records all steady
   pairs and long CUDA calls. Negative GPU-start-minus-API-return values mean
   the GPU started before the asynchronous API returned, not negative latency.
@@ -92,3 +94,13 @@ Do not infer a general throughput speedup from these controlled/cache-sensitive 
 
 Untested: direct GDS, calibration, MPI, bulk-read mode, arbitrary external KvikIO
 callers. No global install, upstream publication or push was performed.
+
+Independent implementation review: **PASS**, no blocking findings, on code
+`326690fa6761422db7b897a750155aa0c254e619`. See `review-01.json` and
+`review-response-01.md` for findings, dispositions and reviewer limitations.
+`stream-touchpoint-audit.md` completes the explicit stream-ordering audit.
+The identified host-test rerun also passed all 112 tests.
+
+The microprobe's pending-background assertion can fail inconclusively if a
+future read itself takes longer than the injected 500 ms. The present captures
+passed; actual GPU-copy correlation remains the decisive overlap evidence.

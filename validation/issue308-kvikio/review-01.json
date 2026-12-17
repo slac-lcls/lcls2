@@ -1,0 +1,82 @@
+{
+  "reviewed_commit": "326690fa6761422db7b897a750155aa0c254e619",
+  "verdict": "pass",
+  "summary": "Implementation review, round 1 of 3, of the isolated KvikIO 24.08.02 nonblocking fallback-copy experiment at 326690fa6. The one-line source change (nonblocking-copy.patch) is exactly the planned flag swap: StreamsByThread::get creates the per-thread copy stream with CU_STREAM_NON_BLOCKING instead of CU_STREAM_DEFAULT; the snapshot posix_io.hpp.txt confirms the bounce-buffer MemcpyHtoDAsync + StreamSynchronize fence (lines 243-244, 247-248) and AllocRetain ownership are untouched, so copy completion is still fenced inside the worker before the future resolves. build_dependency.py pins source SHA 6b80a5c6, requires a clean tree, verifies the installed Cython inputs byte-match the source, rebuilds the same Cython output for B and C with identical flags, asserts only VERSION and the native extension differ, and asserts the original installed package is unchanged; provenance.py re-hashes every overlay file and the actually mapped .so from /proc/self/maps at runtime, and every committed evidence JSON records the expected B/C native hashes. The GPU-copy proof is actual, not CPU-submission based: analyze.py joins CUPTI_ACTIVITY_KIND_MEMCPY to the correlated cuMemcpyHtoDAsync runtime record and requires the copy's GPU interval to lie strictly inside a background kernel that was pending at issue; acceptance.json shows this true for all four slot-0 refills in stress-C (stream 15 flag 2, GPU start ~0.001 ms before API return) and false in stress-B (flag 1, GPU start 291-297 ms after API return, immediately after background end), with natural B/C having no pending background. Stream-15 flags in all four committed timelines match (B=1, C=2). Byte sums are 335571760 per refill, splits are [10,10] x6, 4/4 steady pairs overlap, 0 submit syncs, peak pinned 8192 in all four captures. Safety waits are retained: EventPool.begin_retire_next syncs the producer stream and finish_retire_next waits every lease (gpu_stream.py:191-210); _retire_issue_and_yield issues into the slot only after finish_retire_next (gpu_events.py:1482-1492); the reader rejects pending/held slots, joins every future with byte checks, drains partial submissions, and close() drains pending (gpu_kvikio_read.py:293-297, 369-384, 397-436, 187-206). device_failures.py exercises those paths with real device reads using correct private signatures/descriptor layout; micro.py's registered default-stream consumer case relies on SlotLease.wait_until_safe_to_reuse, which is the intended fence. validation.md's numeric claims (C waits ~56-61 ms vs B 348-354 ms, retire syncs ~194-200 ms, final cudaFreeHost 2122.953-3189.540 ms, B delays 291-297 ms) all reproduce from the committed JSONs, and it explicitly disclaims wait-free pipeline, throughput, GDS, calibration, MPI and bulk-read claims. Non-blocking findings: the accepted KIO-PLAN-01 null-stream touchpoint classification is not recorded anywhere in scope (device case was done); micro.py has a timing-dependent pass/fail assertion; refill-copy proof covers slot-0 refills only and should say so; host-tests.log lacks invocation/test identity; committed provenance does not tie harness file hashes or the compiled (patched) header hash to the job.",
+  "checks": [
+    "Patch content: nonblocking-copy.patch changes only CU_STREAM_DEFAULT->CU_STREAM_NON_BLOCKING at posix_io.hpp line 71; posix_io.hpp.txt confirms the copy fence (MemcpyHtoDAsync then StreamSynchronize, lines 243-248), AllocRetain bounce-buffer RAII, and that the same stream also serves fallback writes (lines 246-249).",
+    "Dependency build/provenance: build_dependency.py asserts source SHA 6b80a5c609104ae93b20f4e7ac538d9a1ac99933, clean git status, installed .pyx/.pxd byte-equality with source, single needle occurrence, overlay diff == {VERSION, native .so}, installed package hashes unchanged; committed build.json records both g++ commands with identical flags differing only in B-include/C-include, and distinct native hashes 487a278d... (B) / 546e486b... (C) that match every micro/device/acceptance JSON.",
+    "Runtime provenance: provenance.dependency() asserts kvikio.__file__ under the arm overlay, re-hashes all overlay files against the full manifest, and verifies every mapped kvikio/_lib .so in /proc/self/maps including the imported native module; all harness scripts assert dependency() is unchanged after the run.",
+    "Actual GPU copy proof: analyze.py read_copies correlates MEMCPY rows to cuMemcpyHtoDAsync via correlationId, sums bytes per refill (asserted 335571760), computes pending backgrounds (GPU end after copy API start) and requires copy GPU interval strictly inside a pending background for C and not for B; acceptance.json satisfies this for stress batches 4-7 in both arms and shows no pending background in natural runs; background_pending_at_issue true for all stress refills (KIO-PLAN-02 implemented via probe.py wrappers around _issue_gpu_read/_wait_gpu_read).",
+    "Stream flag metadata: stress-B/natural-B timelines show streamId 15 flag 1 with psana streams 13/14/16 flag 2; stress-C/natural-C show stream 15 flag 2; stream 15 carries all 1200 HtoD copies (4026861120 bytes) in stress captures.",
+    "Claim accuracy: validation.md Nsight checkpoints (C batch4 API 767.185-767.216, GPU 767.214-767.606, wait 768.133-827.219; C first-copy starts 1093.795/1420.828/1744.596; B API 4956.830-4956.853, copy 5253.616-5254.029, background end 5253.611, delay 296.764; B delays 291-297 ms; C waits ~56-61 ms vs B 348-354 ms; retire syncs ~194-200 ms; cudaFreeHost 2122.953-3189.540) all match acceptance.json and stress-*-timeline.json long_cuda_calls.",
+    "Retained safety waits (production, unchanged): gpu_stream.py begin_retire_next syncs outgoing producer stream (192) and finish_retire_next waits all leases (209-210) before slot release; gpu_events.py _retire_issue_and_yield issues the next read only after finish_retire_next (1484-1492); _wait_gpu_read joins reads via wait_batch (1451); _drain_pending_gpu_read drains all owners (1460-1480).",
+    "Reader ownership/failure handling: gpu_kvikio_read.py _check_slot_available rejects pending/held slots (293-297); _submit_read drains partial submission then raises (381-384); wait_batch joins every future, rejects short reads, records _failure and prunes files (397-436); close drains pending batches (187-206); _retain_input rejects obsolete generations (440-443).",
+    "Harness integrity: device_failures.py descriptor layout [event,stream,ts,offset,size,devoffset] matches DESC_* columns; _submit_read(desc, ranges, nbytes, slot, plan) signature matches; instance override of _file_for_identity is honoured by self._file_for_identity call at line 371; short-read EOF surfaces as RuntimeError wrapping CUfileException; probe.py wrappers match _issue_gpu_read(subbatch, slot_id) and _GpuSubmission.slot.slot_id; micro.py's GPUResult/SlotLease/on_gpu_view usage matches context.py (on_retire WeakMethod, null-stream done event registered at __exit__, wait_until_safe_to_reuse syncs result_ready and consumer events).",
+    "Job/safety hygiene: run.sbatch and run_checks.sbatch mkdir the output (fail on reuse), stage on node-local tmp and copy out on exit, use lcls:data/normal/one A100; env.sh only sets PYTHONPATH to the per-arm overlay, no global install or LD_PRELOAD; no psana production file references the new scripts (grep for issue308_kvikio / +issue308 / CU_STREAM_NON_BLOCKING hits only the new script directory).",
+    "Scope and hedging: validation.md explicitly states B/C differ only in the isolated KvikIO build, the same sealed psana install from 220dcd070 is used for both arms, no pixel-by-pixel image comparison was done, the pipeline is not wait-free, and GDS/calibration/MPI/bulk-read/external callers are untested; no global install or publication."
+  ],
+  "limitations": [
+    "I did not run any commands or tests; all GPU, host-test and hash results are taken from the committed evidence files and coordinator-supplied job summaries. The 112-passed count is from host-tests.log only.",
+    "The Nsight reports, SQLite exports, per-arm probe JSONs, logs and the full dependency/build.json under /sdf/scratch/.../kvikio-c-01 are outside the review worktree and were not opened; I relied on the committed compact build.json, acceptance.json, timelines and micro/device JSONs, and did not recompute any SHA256.",
+    "Without running git I could not diff 326690fa6 against base 220dcd070 to prove no psana production file changed; I relied on validation.md's statement plus a grep showing no production module references the new scripts or patched version string.",
+    "Production sources were read only in the audited regions: gpu_kvikio_read.py in full, gpu_stream.py 160-270, gpu_events.py 26-75 and 1369-1503, context.py 20-260. gpu_input.py, gpu_detector.py, gpu_allocation.py null-stream touchpoints were not re-audited in this round (see KIO-IMPL-01).",
+    "The nonblocking-copy.patch was compared to posix_io.hpp.txt and build_dependency.py's generator textually; I could not verify the compiled C-include header hash because build.json records hashes of the unpatched source tree only.",
+    "The base DataSource harness (issue308_datasource/probe.py, analyze.py, support.py, config.json) is reused unchanged per the README; I read probe.py and analyze.py but did not re-verify support.py or config.json contents."
+  ],
+  "findings": [
+    {
+      "id": "KIO-IMPL-01",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-kvikio/validation.md",
+      "line": 27,
+      "evidence": "The plan response accepted KIO-PLAN-01 with two parts: (a) a device case where a registered default-stream on_gpu_view consumer is followed by immediate slot reuse for a fallback read, and (b) an explicit classification of null/current-stream touchpoints in gpu_input.py, context.py, gpu_detector.py and gpu_allocation.py as lease-registered, host-joined, or needing an explicit dependency. Part (a) is implemented (micro.py:74-85, passing in all four micro JSONs). Part (b) is not recorded anywhere in scope: validation.md lines 22-29 only state the generic ownership contract and that 'general callers... need a separate API/contract audit'; grep for KIO-PLAN, touchpoint, gpu_detector.py or gpu_allocation.py in validation/issue308-kvikio and the script directory returns nothing. Example consequence: a later package-adoption decision would have to redo the audit from scratch, and a reader cannot tell whether gpu_allocation.py:112 or gpu_detector.py:118/261 were examined under the nonblocking copy stream.",
+      "requested_change": "Add a short table to validation.md (or a sibling record file) listing each null/current-stream touchpoint named in KIO-PLAN-01 (gpu_input.py:634, 661, 851, 874; context.py:113, 210; gpu_detector.py:118, 261; gpu_allocation.py:112) with its classification (completion registered on a lease / host-joined / requires explicit dependency) and the line where that fence is applied. No code change is required for the isolated experiment; this closes the accepted checklist item so the record is complete before any adoption discussion."
+    },
+    {
+      "id": "KIO-IMPL-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_kvikio/micro.py",
+      "line": 103,
+      "evidence": "Lines 103-107 make the micro run fail on a timing-dependent outcome: for C every stress read must still have the 500 ms background pending after future.get(), and for B it must not. Both held on sdfampere013, but on a slow Lustre day a 32 MiB pread plus copy exceeding 500 ms would turn a correct C build into a harness failure, and a very fast B run cannot in principle fail. The plan's pass criterion is the Nsight correlation (actual copy inside the background), which the sbatch captures independently of this assertion. Validation.md and the plan response already say inconclusive timing should be labeled rather than counted.",
+      "requested_change": "Record elapsed pread/future.get time and the pending flags in the result JSON and classify the run as 'conclusive' or 'inconclusive' instead of asserting; keep the hard assertions for byte correctness, registered-consumer reuse, explicit-producer write and repeated reads. Optionally scale background ticks to several times the measured warm-up read time."
+    },
+    {
+      "id": "KIO-IMPL-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_kvikio/analyze.py",
+      "line": 29,
+      "evidence": "read_copies only examines NVTX ranges ds/issue/batch{4..7}/slot0/n10 and ds/wait/.../slot0, so the actual-copy-vs-background proof covers four slot-0 refills per capture; the slot-1 refills that follow each injected background (base probe injects before slot1 submit) are not correlated. validation.md line 56 says 'every measured refill' and line 79 'all four B refill delays', which is accurate but does not state that slot-1 refills are unmeasured. The byte-sum assertion (335571760) would catch slot-1 copies leaking into the slot-0 window, so the measured results are sound.",
+      "requested_change": "State in validation.md that the per-refill copy correlation covers slot-0 refills of batches 4-7 only. Optionally extend read_copies to iterate both slots (the issue/wait ranges exist for slot1) so all eight steady refills are checked."
+    },
+    {
+      "id": "KIO-IMPL-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-kvikio/host-tests.log",
+      "line": 7,
+      "evidence": "The log contains only the pytest-asyncio warning, two dot lines and '112 passed in 0.90s'. It does not record the pytest invocation, the test files/node IDs, the Python/psana install used, or the commit, so the claim in validation.md lines 32-34 (reader, file ownership, concurrent admission, result lifetime, input-copy lifetime, slot selection) cannot be tied to this log.",
+      "requested_change": "Re-capture the host test run with the command line and `-rA` or `--co -q` output (or add the pytest node-ID list and the checkout SHA to status.json) so the 112 tests can be identified."
+    },
+    {
+      "id": "KIO-IMPL-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-kvikio/status.json",
+      "line": 4,
+      "evidence": "status.json records harness '1d22b2fae' while the reviewed commit is 326690fa6, and no committed evidence file carries the SHA256s of the harness files actually executed in jobs 50007107/50007166 (probe.py writes harness_sha256/extension_probe_sha256 into the per-arm JSONs, but those live only in the external artifact root; acceptance.json commits only report and native hashes). A reader cannot confirm the committed micro.py/probe.py/analyze.py/device_failures.py are byte-identical to those run.",
+      "requested_change": "Add the harness file SHA256s (and the harness_sha256/support_sha256/config_sha256/extension_probe_sha256 values from the per-arm probe JSONs) to acceptance.json or status.json, and update the harness field to the commit whose scripts were run."
+    },
+    {
+      "id": "KIO-IMPL-06",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/gpu/scripts/issue308_kvikio/build_dependency.py",
+      "line": 78,
+      "evidence": "metadata['headers'] hashes source/'cpp/include' (the unpatched tree) and includes[1:5], not the B-include/C-include copies that were actually passed to g++ (lines 51-53, 64-70). The patched header's hash is therefore not recorded; only the generated patch text is. The committed compact build.json also omits the per-overlay 'files' map that provenance.py consumes, relying on full_manifest_sha256 to point at the external file.",
+      "requested_change": "Also record SHA256 of B-include/kvikio/posix_io.hpp and C-include/kvikio/posix_io.hpp (and of the committed nonblocking-copy.patch) in build.json so the compiled header can be tied to the patch without opening the external tree."
+    }
+  ]
+}

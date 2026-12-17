@@ -96,5 +96,19 @@
     }
   },
   "full_manifest": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/build.json",
-  "full_manifest_sha256": "5ac4fc6d0d1532e497ed547e4a366fc7b6f47020ece46ff94c68c2a14e4792d6"
+  "full_manifest_sha256": "5ac4fc6d0d1532e497ed547e4a366fc7b6f47020ece46ff94c68c2a14e4792d6",
+  "retrospective_header_verification": {
+    "note": "Rehashed retained compile inputs after review; not a new compiler run or contemporaneous build-manifest field. C equals original with exactly the recorded flag replacement.",
+    "headers": {
+      "B": {
+        "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B-include/kvikio/posix_io.hpp",
+        "sha256": "6b79d07c3daf154489b16e6725b4a3f0547d18e5054ad2bacd24c4cd54063a06"
+      },
+      "C": {
+        "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C-include/kvikio/posix_io.hpp",
+        "sha256": "a6007ae88b3f4cd48d52b4b7a366386a05558730120535497c96a64371c0f0a6"
+      }
+    },
+    "patch_sha256": "971e17f89091de8b0e4aff5b68beb122ca4b366b7213a1eac7dcac8baf497a5b"
+  }
 }

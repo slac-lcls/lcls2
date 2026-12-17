@@ -1,17 +1,30 @@
 {
-  "phase": "review-blocked-awaiting-authorization",
+  "phase": "complete",
   "production_psana": "220dcd0704727fc370eddc3053f2ad995d308d96",
-  "harness": "1d22b2fae",
   "profile_job": 50007107,
   "failure_job": 50007166,
   "artifact_root": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01",
   "host_tests": "112 passed",
-  "review_pending": true,
+  "review_pending": false,
   "profile_job_result": "COMPLETED 0:0",
   "failure_job_result": "COMPLETED 0:0",
   "round_limit": 3,
   "implementation_commit": "326690fa6761422db7b897a750155aa0c254e619",
-  "review_verdict": null,
-  "review_block": "Automatic approval review rejected sending private code/context to external Claude without explicit destination authorization; no review executed.",
-  "checks_passed": true
+  "review_verdict": "pass",
+  "checks_passed": true,
+  "round": 1,
+  "review_block_resolved": "User explicitly approved sending implementation code and validation context to Claude in the next conversation turn.",
+  "review_commit": "326690fa6761422db7b897a750155aa0c254e619",
+  "unresolved_blocking_ids": [],
+  "review_record": "review-01.json",
+  "response_record": "review-response-01.md",
+  "host_tests_identified_rerun": "112 passed in 0.85s",
+  "harness_capture_commit": "1d22b2fae",
+  "complete_reviewed_code_commit": "326690fa6761422db7b897a750155aa0c254e619",
+  "deferred_optional": [
+    "KIO-IMPL-02: classify future timing misses as inconclusive in microprobe code",
+    "KIO-IMPL-05: runtime source hashes for micro/device probes",
+    "KIO-IMPL-06: automatic per-variant header hashing in future builds"
+  ],
+  "initial_review_block": "Automatic approval review rejected sending private code/context to external Claude without explicit destination authorization; no review executed."
 }

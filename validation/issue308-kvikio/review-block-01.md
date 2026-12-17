@@ -1,4 +1,8 @@
-# Independent review pending
+# Initial review launch block (resolved)
+
+The user subsequently explicitly authorized this sharing. The restricted review
+completed with PASS at the same code commit; see `review-01.json` and
+`review-response-01.md`. The text below records the initial interruption.
 
 Code commit: `326690fa6761422db7b897a750155aa0c254e619`.
 Implementation and GPU/offline validation passed; no independent implementation verdict.
