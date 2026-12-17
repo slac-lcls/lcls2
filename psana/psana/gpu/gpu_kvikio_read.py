@@ -24,6 +24,33 @@ DESC_DEVICE_OFFSET = 5
 DESC_NCOLS = 6
 
 
+def read_stats_enabled():
+    """True when PSANA_GPU_READ_STATS=1 asks for the per-worker I/O summary."""
+    return os.environ.get('PSANA_GPU_READ_STATS', '0') == '1'
+
+
+def format_io_stats(stats, tag):
+    """One comparable line from ``KvikioGpuReader.io_stats()``.
+
+    Used by both backends -- the Legate per-device executor and the MPI
+    GpuEventManager -- so a Legate rank and an MPI BD rank can be compared
+    directly.  ``bandwidth_gbs`` is bytes over time spent *waiting* in
+    wait_batch, so it is the EXPOSED read bandwidth: it rises both when reads
+    get faster and when read-ahead hides more of them.  ``issue_to_complete``
+    is the summed submission-to-completion time, which overlaps across
+    concurrent batches and so is a latency indicator, not a throughput one.
+    """
+    gb = stats['total_bytes'] / 1e9
+    wait_s = stats['total_ns'] / 1e9
+    issue_s = stats.get('issue_to_complete_ns', 0) / 1e9
+    return (f"[gpu-read-stats] {tag} io_path={stats['io_path']}"
+            f" bulk={stats.get('bulk_read')}"
+            f" read={gb:.2f}GB wait={wait_s:.2f}s"
+            f" exposed_bw={stats['bandwidth_gbs']:.2f}GB/s"
+            f" issue_to_complete={issue_s:.2f}s"
+            f" requests={stats.get('total_requests', 0)}")
+
+
 @dataclass
 class KvikioBatchRead:
     desc_table: np.ndarray

@@ -1,5 +1,6 @@
 import logging
 import math
+import os
 import sys
 from contextlib import closing, nullcontext
 from dataclasses import dataclass, field
@@ -278,6 +279,10 @@ class GpuEventManager:
         self._step_begin_ts = 0
         self.event_pool = None
         self.gpu_reader = None
+        # Run-lifetime read totals. io_stats() is reset per batch (for
+        # get_bd_read_stats), so the cumulative figures are banked here before
+        # each reset and reported once at close under PSANA_GPU_READ_STATS=1.
+        self._io_total = None
         self.gpu_xtc_configs = None
         self.gpu_xtc_parser = None
         # At most one KvikIO read is pre-issued ahead of the CPU event loop.
@@ -1181,6 +1186,41 @@ class GpuEventManager:
             batch_id=getattr(self, "_input_batch_id", 0),
             **self._task_submission(getattr(subbatch, 'scope', None)))
 
+    def _binning_reader(self):
+        """The per-event accessor for GpuTask(binning=...), resolved once.
+
+        Reads a CPU/small-data detector, so it is only available where the CPU
+        dgrams are -- which is why the bins are computed at batch assembly and
+        handed down, rather than looked up inside the callback.
+        """
+        task = getattr(self, '_gpu_task', None)
+        binning = getattr(task, 'binning', None) if task is not None else None
+        if binning is None:
+            return None
+        if getattr(self, '_bin_reader', None) is None:
+            from psana.gpu.gpu_binning import resolve_field
+            det = self.run.Detector(binning.detector)
+            self._bin_reader = resolve_field(det, binning.field)
+        return self._bin_reader
+
+    def _bins_for_batch(self, event_envelopes):
+        """``{timestamp: bin}`` for one EB batch, or None when undeclared.
+
+        Passed whole to every subbatch of the batch: BatchInputContext re-keys
+        it to the subbatch's own event order, so no slicing is needed here.
+        """
+        reader = self._binning_reader()
+        if reader is None:
+            return None
+        from psana.gpu.gpu_binning import BinStats, bins_for_events
+        events = [(utils.first_timestamp(e.dgrams),
+                   self.run._materialize_event(e)) for e in event_envelopes]
+        bins, stats = bins_for_events(self._gpu_task.binning, reader, events)
+        if getattr(self, '_bin_stats', None) is None:
+            self._bin_stats = BinStats()
+        self._bin_stats.add(stats)
+        return bins
+
     def _task_submission(self, scope=None):
         task = getattr(self, '_gpu_task', None)
         if task is None:
@@ -1204,7 +1244,8 @@ class GpuEventManager:
                     task_constants=self._task_constants,
                     run=self.run.runnum, step_generation=generation,
                     step_scope=scope, run_instance=getattr(self, 'run_instance', None),
-                    task_workers=getattr(self, '_task_workers', None))
+                    task_workers=getattr(self, '_task_workers', None),
+                    bins=getattr(self, '_batch_bins', None))
 
     def _submit_group_gpu(self, subbatch, pending, event_envelopes):
         inputs = self._group_inputs
@@ -1535,6 +1576,11 @@ class GpuEventManager:
                     if event_manager.exit_id:
                         raise RuntimeError(f"EventManager exit {event_manager.exit_id}")
 
+                # Declarative binning: the scan value lives in the CPU dgrams
+                # collected just above, which are otherwise reduced to
+                # timestamps and dropped before the batch exists.
+                self._batch_bins = self._bins_for_batch(event_envelopes)
+
                 # ── Submit subbatches ─────────────────────────────────────────
                 if all_subbatches:
                     # Build a timestamp → envelope lookup, filling GPU-only
@@ -1685,6 +1731,7 @@ class GpuEventManager:
         if self._done:
             return
         if self.gpu_reader is not None:
+            self._bank_io_stats()
             self.gpu_reader.reset_io_stats()
         batch_dict = {0: (smd_batch, [])}
         gpu_batch_dict = {0: (gpu_batch, [])} if gpu_batch else {}
@@ -1708,6 +1755,39 @@ class GpuEventManager:
             return 0, 0.0
         stats = self.gpu_reader.io_stats()
         return int(stats["total_bytes"]), stats["total_ns"] / 1e9
+
+    _IO_SUMMED = ("total_bytes", "total_ns", "total_requests", "requested_bytes",
+                  "useful_bytes", "issue_to_complete_ns")
+
+    def _bank_io_stats(self):
+        """Add the reader's current counters to the run-lifetime totals.
+
+        Called before every per-batch reset_io_stats() and once more at close,
+        so the reported totals cover the whole run rather than the last batch.
+        """
+        if self.gpu_reader is None:
+            return
+        stats = self.gpu_reader.io_stats()
+        if self._io_total is None:
+            self._io_total = {k: 0 for k in self._IO_SUMMED}
+            self._io_total["io_path"] = stats["io_path"]
+            self._io_total["bulk_read"] = stats.get("bulk_read")
+        for k in self._IO_SUMMED:
+            self._io_total[k] += int(stats.get(k, 0) or 0)
+
+    def _report_io_stats(self):
+        """One read-bandwidth line per BD rank, comparable with the Legate one."""
+        from psana.gpu.gpu_kvikio_read import format_io_stats, read_stats_enabled
+        if not read_stats_enabled() or self.gpu_reader is None:
+            return
+        self._bank_io_stats()                 # bank the final batch too
+        total = dict(self._io_total or {})
+        total["bandwidth_gbs"] = (total.get("total_bytes", 0) / total["total_ns"]
+                                  if total.get("total_ns") else 0.0)
+        rank = os.environ.get("OMPI_COMM_WORLD_RANK",
+                              os.environ.get("SLURM_PROCID", "0"))
+        print(format_io_stats(total, f"mpi-bd rank={rank} role=worker"),
+              file=sys.stderr, flush=True)
 
     def finish(self):
         """Drain in-flight work and close GPU reader resources once."""
@@ -1747,7 +1827,17 @@ class GpuEventManager:
         budget = getattr(self, '_gpu_budget', None)
         if budget is not None:
             budget.drain_failed_allocations()
+        stats = getattr(self, '_bin_stats', None)
+        if stats is not None and stats.n_no_bin:
+            # Never fatal, but a run that silently binned nothing is a wrong
+            # result, so say so once with the two causes kept apart.
+            print(f"[gpu-binning] {stats}", file=sys.stderr, flush=True)
         if self.gpu_reader is not None:
+            try:
+                self._report_io_stats()
+            except Exception as exc:      # noqa: BLE001 - diagnostics only
+                print(f"[gpu-read-stats] report failed: {exc}",
+                      file=sys.stderr, flush=True)
             self.gpu_reader.close()
         constants = getattr(self, '_task_constants', None)
         if constants is not None:

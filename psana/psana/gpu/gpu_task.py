@@ -133,6 +133,20 @@ class GpuTask:
     every BD; ``aggregate_host_bytes`` caps pending host copies, beyond which
     the oldest scope is delivered as partial records. The two declarations go
     together and require ``factory``.
+
+    ``binning`` declares a per-event bin from a CPU detector field and fixed
+    edges, ``Binning(detector='gasdet', field='raw.f11ENRC', edges=...)``. Every
+    backend computes it the same way at batch assembly and the callback reads it
+    as ``batch.bins`` (host int64, ``batch.bins_gpu`` for a device copy); an
+    event whose value is missing or out of range gets ``-1``. The detector is
+    read from the CPU dgrams, so it must not be an exclusive ``gpu_det``.
+
+    An output may instead be declared with its full layout,
+    ``{name: Aggregate(keys=n, fields={field: (shape, dtype, op)})}``. Every
+    backend accepts it and the host reducer uses only the ops; under
+    LegateDataSource the run-level records of such an output are merged on
+    the GPUs across all ranks and delivered once per key (see
+    ``Aggregate``). ``aggregate_layouts`` holds those declarations.
     """
     function: object = None
     inputs: tuple = ()
@@ -142,6 +156,8 @@ class GpuTask:
     aggregate_outputs: object = ()
     aggregate_sink: object = None
     aggregate_host_bytes: int = 256 << 20
+    aggregate_layouts: object = None     # set from aggregate_outputs; do not pass
+    binning: object = None               # Binning(detector, field, edges)
 
     def __post_init__(self):
         if (self.function is None) == (self.factory is None):
@@ -158,7 +174,8 @@ class GpuTask:
         if n and self.factory is None:
             raise ValueError('GpuTask.state_bytes_per_stream requires factory')
         object.__setattr__(self, 'state_bytes_per_stream', int(n))
-        from .gpu_aggregate import normalise_aggregate_outputs
+        from .gpu_aggregate import declared_layouts, normalise_aggregate_outputs
+        layouts = declared_layouts(self.aggregate_outputs)
         outputs = normalise_aggregate_outputs(self.aggregate_outputs)
         if (bool(outputs) != (self.aggregate_sink is not None)):
             raise ValueError('aggregate_outputs and aggregate_sink go together')
@@ -170,7 +187,12 @@ class GpuTask:
                 self.aggregate_host_bytes, (int, np.integer)) or self.aggregate_host_bytes <= 0:
             raise ValueError('GpuTask.aggregate_host_bytes must be a positive int')
         object.__setattr__(self, 'aggregate_outputs', outputs)
+        object.__setattr__(self, 'aggregate_layouts', tuple(sorted(layouts.items())))
         object.__setattr__(self, 'aggregate_host_bytes', int(self.aggregate_host_bytes))
+        if self.binning is not None:
+            from .gpu_binning import Binning
+            if not isinstance(self.binning, Binning):
+                raise TypeError('GpuTask.binning must be a psana.gpu.Binning')
         object.__setattr__(self, 'inputs', _selectors(self.inputs))
         object.__setattr__(self, 'calibconst', _selectors(self.calibconst, constants=True))
 
@@ -179,12 +201,20 @@ class GpuTask:
         """True for a ``factory`` declaration."""
         return self.factory is not None
 
-    def validate_detectors(self, selected):
+    def validate_detectors(self, selected, exclusive=()):
         names = {s.rsplit('.', 1)[0] if isinstance(s, str) else s[0] for s in self.inputs}
         names.update(det for det, _ in self.calibconst)
         missing = names - set(selected)
         if missing:
             raise ValueError(f'task detectors must be selected by gpu_det or hybrid_det: {sorted(missing)}')
+        # The binning detector is the opposite case: its value is read from the
+        # CPU dgrams at batch assembly, and an exclusive gpu_det REMOVES that
+        # stream from the CPU batch, so every event would come back missing.
+        if self.binning is not None and self.binning.detector in set(exclusive):
+            raise ValueError(
+                f'GpuTask.binning reads {self.binning.detector!r} from the CPU batch, '
+                f'but it is an exclusive gpu_det, so its dgrams are not there; '
+                f'use hybrid_det to mirror the stream, or bin on another detector')
 
 
 class RequestedConstants:

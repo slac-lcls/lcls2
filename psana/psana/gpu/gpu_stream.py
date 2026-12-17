@@ -165,6 +165,7 @@ class EventPool:
         xtc_parser=None, *, input_windows=None, input_uses=None, batch_id=0,
         task=None, detector_bindings=None, task_constants=None, run=None,
         step_generation=0, step_scope=None, run_instance=None, task_workers=None,
+        sync_default_stream=True, bins=None,
     ):
         """Queue execution using owned inputs, independently of its slot ID.
 
@@ -173,6 +174,11 @@ class EventPool:
         that caller controls when those windows close to new planned uses.
         Task dispatch records publications; GpuEventManager schedules their
         grouped host delivery after submission succeeds.
+
+        ``sync_default_stream`` (default True) first waits for all work on
+        the CUDA default stream, which is where a consumer's ``on_gpu``
+        copies of the previous use of this slot run.  A caller that orders
+        its own consumers on the slot's stream may pass False.
         """
         import cupy as cp
         from psana.gpu.gpu_input import GpuEventDgrams, InputSlotLease
@@ -184,7 +190,7 @@ class EventPool:
             )
         stream = self._streams[slot]
         null = getattr(cp.cuda.Stream, 'null', None)
-        if null is not None:
+        if sync_default_stream and null is not None:
             null.synchronize()
 
         owned_window = None
@@ -234,7 +240,7 @@ class EventPool:
                         selected, task, prepared, detector_bindings or {}, task_constants,
                         stream, owners, budget=self._budget, batch_id=batch_id,
                         run=run, step_generation=step_generation,
-                        step_scope=step_scope, run_instance=run_instance)
+                        step_scope=step_scope, run_instance=run_instance, bins=bins)
             except BaseException:
                 # Preparation runs on the same stream as process(); a failure
                 # here (including a CUDA error surfacing from earlier work on

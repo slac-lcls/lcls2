@@ -134,6 +134,17 @@ class WorkerContext:
         self._input_specs = input_specs
         self._reducer = reducer
         self._hook = None               # name of the hook currently running
+        # Optional backend hook: device_emit(name, key, fields_on_device,
+        # stream_index, begin_ts) -> bool, begin_ts None for a run-level
+        # record.  Returns True if it took the record (it then owns the merge
+        # and the completion of that output), False to fall back to the host
+        # reducer.  Set by LegateDataSource for Aggregate-declared outputs;
+        # never set on the serial/MPI paths.
+        self._device_emit = None
+        # Companion of _device_emit: device_scope_done(begin_ts, truncated),
+        # called after every end_step exactly where the host reducer's
+        # scope_done is, so the backend can flag truncated steps the same way.
+        self._device_scope_done = None
 
     def input_spec(self, name):
         try:
@@ -155,6 +166,10 @@ class WorkerContext:
             raise RuntimeError('ctx.emit is allowed in end_step and end_run only')
         if self._reducer is None:
             raise RuntimeError('ctx.emit requires GpuTask(aggregate_outputs=..., aggregate_sink=...)')
+        if self._device_emit is not None and self._device_emit(
+                name, key, fields, self.stream_index,
+                None if self.step_scope is None else self.step_scope.begin_ts):
+            return
         host = {}
         for fname, array in fields.items():
             get = getattr(array, 'get', None)
@@ -408,6 +423,10 @@ class TaskWorkers:
         if hook == 'end_step' and self._reducer is not None:
             self._reducer.scope_done(slot, ctx.run_instance, scope.begin_ts,
                                      truncated=truncated)
+        if hook == 'end_step' and ctx._device_scope_done is not None:
+            # A backend that merges declared outputs itself (Legate) needs the
+            # same completion facts the host reducer gets.
+            ctx._device_scope_done(scope.begin_ts, truncated)
 
     def _close_scope(self, slot, stream, stop, truncated_from=None):
         """End this stream's open scope, then begin/end every scope below

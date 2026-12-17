@@ -33,11 +33,22 @@ def select_task_events(events, envelopes):
     return tuple(result)
 
 
+def has_bin_column(task):
+    """Whether the metadata buffer carries a per-event bin column.
+
+    metadata_bytes and _ensure_metadata MUST agree: reserving fewer words than
+    are written overruns the pinned and device buffers into the field rows.
+    """
+    return getattr(task, 'binning', None) is not None
+
+
 def metadata_bytes(task, bindings, n_events):
-    """Two identity words plus descriptor words, before allocator rounding."""
+    """Identity words plus the optional bin column plus descriptor words,
+    before allocator rounding."""
     fields = sum(len(bindings[s[0]].canonical_segment_ids)
                  for s in task.inputs if isinstance(s, tuple))
-    return int(n_events) * (2 + FIELD_WORDS * fields) * 8
+    identity = 2 + (1 if has_bin_column(task) else 0)
+    return int(n_events) * (identity + FIELD_WORDS * fields) * 8
 
 
 @dataclass(frozen=True)
@@ -73,7 +84,7 @@ class BatchInputContext:
     """
     def __init__(self, events, task, prepared, bindings, constants, stream,
                  owners, *, budget=None, batch_id=0, run=None, step_generation=0,
-                 step_scope=None, run_instance=None):
+                 step_scope=None, run_instance=None, bins=None):
         self.timestamps = tuple(int(e.timestamp) for e in events)
         self.run_instance = run_instance
         self.batch_event_indices = tuple(int(e.batch_event_index) for e in events)
@@ -84,6 +95,12 @@ class BatchInputContext:
         # timestamp (issue #153).
         self.step_scope = step_scope
         self.size = len(events)
+        # Declarative binning: the backend hands a {timestamp: bin} map for the
+        # whole EB batch; this context is the subbatch AFTER select_task_events
+        # filtered and reordered, so re-key rather than assume alignment.
+        from .gpu_binning import bins_in_event_order
+        self.bins = bins_in_event_order(bins, self.timestamps)
+        self._bins_gpu = None
         self._active = True
         self._task, self._prepared, self._bindings = task, prepared, bindings
         self._constants = {key: constants.get(*key) for key in task.calibconst}
@@ -133,6 +150,12 @@ class BatchInputContext:
         self._timestamps_gpu = target[:self.size]
         self._indices_gpu = target[self.size:2*self.size]
         offset = 2*self.size
+        if has_bin_column(task) and self.bins is not None:
+            # int64 bins (NO_BIN is -1) carried in the uint64 buffer; the view
+            # handed out is reinterpreted back to int64, so -1 stays -1.
+            host[offset:offset + self.size] = self.bins.view(np.uint64)
+            self._bins_gpu = target[offset:offset + self.size].view(np.int64)
+            offset += self.size
         waited = set()
         for selector in task.inputs:
             if isinstance(selector, str):
@@ -177,6 +200,19 @@ class BatchInputContext:
         self._require_active()
         self._ensure_metadata()
         return self._timestamps_gpu
+
+    @property
+    def bins_gpu(self):
+        """Device int64 copy of ``bins``, or None when no binning is declared.
+
+        Lazy, like the other metadata: a callback that only needs host bins
+        (a segmented accumulation does) uploads nothing extra.
+        """
+        if self.bins is None:
+            return None
+        self._require_active()
+        self._ensure_metadata()
+        return self._bins_gpu
 
     @property
     def batch_event_indices_gpu(self):

@@ -40,8 +40,65 @@ import numpy as np
 _OPS = {'sum': np.add}
 
 
+@dataclass(frozen=True)
+class Aggregate:
+    """An aggregate output declared with its full layout.
+
+    ``keys``    number of keys: ``ctx.emit(name, key=k, ...)`` with
+                ``0 <= k < keys`` (for example a bin index)
+    ``fields``  ``{field: (shape, dtype, op)}``, every record of this output
+                has exactly these arrays
+
+    Optional.  The plain form ``{field: op}`` keeps working everywhere.  A
+    declared output means the same to the host reducer (serial, MPI): only
+    ``op`` is used.  A backend that must allocate the merged result before
+    any worker emits -- LegateDataSource, which merges run-level records on
+    the GPUs -- needs the bounded key space and the fixed field layout.
+    """
+    keys: int
+    fields: dict
+
+    def __post_init__(self):
+        if isinstance(self.keys, bool) or not isinstance(self.keys, (int, np.integer)) \
+                or self.keys <= 0:
+            raise ValueError(f'Aggregate.keys must be a positive int, got {self.keys!r}')
+        object.__setattr__(self, 'keys', int(self.keys))
+        norm = []
+        for fname, spec in dict(self.fields).items():
+            try:
+                shape, dtype, op = spec
+            except (TypeError, ValueError):
+                raise ValueError(f'Aggregate field {fname!r}: expected (shape, dtype, op), '
+                                 f'got {spec!r}') from None
+            shape = tuple(int(x) for x in np.atleast_1d(shape)) if np.ndim(shape) else (int(shape),)
+            if any(x <= 0 for x in shape):
+                raise ValueError(f'Aggregate field {fname!r}: shape {shape} must be positive')
+            norm.append((fname, (shape, np.dtype(dtype).str, op)))
+        if not norm:
+            raise ValueError('Aggregate declares no fields')
+        object.__setattr__(self, 'fields', tuple(norm))
+
+    def ops(self):
+        return {f: spec[2] for f, spec in self.fields}
+
+    def layout(self):
+        """{field: (shape, numpy dtype)}"""
+        return {f: (spec[0], np.dtype(spec[1])) for f, spec in self.fields}
+
+
+def declared_layouts(outputs):
+    """``{name: Aggregate}`` for the outputs declared with a full layout."""
+    if not outputs:
+        return {}
+    items = outputs.items() if isinstance(outputs, dict) else outputs
+    return {name: spec for name, spec in items if isinstance(spec, Aggregate)}
+
+
 def normalise_aggregate_outputs(outputs):
-    """``{name: {field: op}}`` -> hashable ``((name, ((field, op), ...)), ...)``."""
+    """``{name: {field: op} | Aggregate}`` -> hashable
+    ``((name, ((field, op), ...)), ...)``: the merge operations only, which is
+    all the host reducer uses.  ``declared_layouts`` recovers the Aggregate
+    declarations from the original mapping."""
     if not outputs:
         return ()
     if not isinstance(outputs, dict):
@@ -50,6 +107,8 @@ def normalise_aggregate_outputs(outputs):
     for name, fields in outputs.items():
         if not isinstance(name, str) or not name:
             raise ValueError('aggregate output names must be nonempty strings')
+        if isinstance(fields, Aggregate):
+            fields = fields.ops()
         fields = dict(fields)
         if not fields:
             raise ValueError(f'aggregate output {name!r} declares no fields')

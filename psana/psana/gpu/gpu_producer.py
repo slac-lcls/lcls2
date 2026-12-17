@@ -103,6 +103,21 @@ class ProducerContext:
         return self._inputs.batch_event_indices_gpu
 
     @property
+    def bins(self):
+        """Per-event bin (host int64) from GpuTask(binning=...), or None.
+
+        -1 marks an event whose scan value was missing or outside the declared
+        edges; it belongs to no bin and must not be accumulated.
+        """
+        self._inputs._require_active()
+        return self._inputs.bins
+
+    @property
+    def bins_gpu(self):
+        """Device int64 copy of ``bins``, or None."""
+        return self._inputs.bins_gpu
+
+    @property
     def batch_id(self):
         self._require_active()
         return self._inputs.batch_id
