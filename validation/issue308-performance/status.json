@@ -1,9 +1,9 @@
 {
-  "phase": "plan_rereview",
+  "phase": "reviewed_handoff",
   "baseline": "ad27ccad866b4f2b6c11e3b8a60522a83854d4de",
   "candidate": "8a560b9f03f2afc8b75254ce96500390b5f35a4e",
   "toolkit": "aa9d283d758e42bc68d65aaac22fbae77a9d3559",
-  "plan_commit": "46d23b2d8765c4d1763a325594378437fc0c3952",
+  "plan_commit": "b153b30e76485818d5d5b95c3bbe8387f330ddbf",
   "review_round": 3,
   "review_limit": 3,
   "toolkit_offline_tests": {
@@ -13,13 +13,8 @@
   "performance_jobs_submitted": [],
   "correctness_exceptions_user_accepted": true,
   "destination": "/pscratch/sd/m/monarin/agent-work/lcls2/issue308-performance-20261217/transfer",
-  "transfer_verified": false,
-  "review_verdict": "changes_requested",
-  "reviewed_commit": "1dda75a2aa556fb347f8844c106e873f726b5766",
-  "unresolved_findings": [
-    "PERF-PLAN-06",
-    "PERF-PLAN-07",
-    "PERF-PLAN-08",
-    "PERF-PLAN-09"
-  ]
+  "review_verdict": "pass",
+  "reviewed_commit": "b153b30e76485818d5d5b95c3bbe8387f330ddbf",
+  "unresolved_findings": [],
+  "transfer_verification": "See transfer-receipt.txt written after destination checksum verification"
 }

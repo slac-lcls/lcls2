@@ -1,6 +1,7 @@
 # Issue 308 performance campaign plan and Perlmutter handoff
 
-Status: prepared for independent plan review; no performance job or result yet.
+Status: independent plan review passed at `b153b30e76485818d5d5b95c3bbe8387f330ddbf`
+(round3; all findings closed). No performance job or result yet.
 The user accepted the two known CPU slow-test failures on 2026-12-17 and
 authorized performance work, with a Perlmutter task transfer if SDF capacity
 is unavailable. This supersedes the earlier SDF-only execution preference for
