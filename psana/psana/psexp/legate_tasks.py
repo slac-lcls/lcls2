@@ -309,35 +309,44 @@ def lookup_wave(ctx, wave_id):
         return ctx.waves.get(wave_id), sorted(ctx.waves)
 
 
-def note_wave_started(ctx, point, wave_id, dev=None):
-    """Record that ``point`` has started ``wave_id`` here, on device ``dev``.
+def check_point_device(ctx, point, dev):
+    """Enforce one point per GPU.  Safe to call from any task body.
 
-    Also enforces one point per GPU.  Three things assume it: a stateful
-    worker's per-GPU wave ordering (the token orders a POINT's waves, so two
-    points sharing a GPU would interleave their steps), the one
-    DeviceAggregates per device that bd_aggregate consumes, and owned_rows'
-    round-robin tile ownership.  The launch shape makes it true -- n_tasks
-    comes from the GPU count -- so a violation means Legate placed points
-    differently than assumed, and every one of those would fail silently.
+    Three things assume it: a stateful worker's per-GPU wave ordering (the
+    token orders a POINT's waves, so two points sharing a GPU would interleave
+    their steps), the one DeviceAggregates per device that the merge consumes,
+    and owned_rows' round-robin tile ownership.  The launch shape makes it true
+    -- n_tasks comes from the GPU count -- so a violation means Legate placed
+    points differently than assumed, and every one of those fails silently.
+
+    The merge launches check it too, not just bd_gputask: they take
+    _pending_aggregates by DEVICE, so two merge points on one GPU would leave
+    another GPU's accumulator unclaimed and quietly drop its contribution.
     """
+    with ctx._waves_lock:
+        seen = ctx.point_device.setdefault(point, dev)
+        if seen != dev:
+            raise RuntimeError(
+                f"legate task: point {point} ran on device {dev} after "
+                f"device {seen}; one point per GPU is assumed by the "
+                f"per-GPU wave ordering, the per-device aggregate merge "
+                f"and owned_rows")
+        other = [p for p, d in ctx.point_device.items() if d == dev and p != point]
+        if other:
+            raise RuntimeError(
+                f"legate task: points {sorted(other + [point])} all ran on "
+                f"device {dev}; one point per GPU is assumed by the per-GPU "
+                f"wave ordering, the per-device aggregate merge (which would "
+                f"then drop a GPU's contribution) and owned_rows")
+
+
+def note_wave_started(ctx, point, wave_id, dev=None):
+    """Record that ``point`` has started ``wave_id`` here, on device ``dev``."""
     with ctx._waves_lock:
         if wave_id > ctx.started.get(point, -1):
             ctx.started[point] = wave_id
-        if dev is not None:
-            seen = ctx.point_device.setdefault(point, dev)
-            if seen != dev:
-                raise RuntimeError(
-                    f"legate task: point {point} ran on device {dev} after "
-                    f"device {seen}; one point per GPU is assumed by the "
-                    f"per-GPU wave ordering, the per-device aggregate merge "
-                    f"and owned_rows")
-            other = [p for p, d in ctx.point_device.items() if d == dev and p != point]
-            if other:
-                raise RuntimeError(
-                    f"legate task: points {sorted(other + [point])} all ran on "
-                    f"device {dev}; one point per GPU is assumed by the per-GPU "
-                    f"wave ordering, the per-device aggregate merge (which would "
-                    f"count an accumulator once per point) and owned_rows")
+    if dev is not None:
+        check_point_device(ctx, point, dev)
 
 
 def release_started_waves(ctx):
@@ -635,11 +644,17 @@ class GpuTaskExecutor:
             self.scopes.append(StepScope(self.ctx.runnum, k, int(ts)))
         return self.scopes[index]
 
-    def refresh_constants_if_needed(self):
-        gen = self.ctx.constants_generation
-        if gen != self._constants_generation:
+    def refresh_constants_if_needed(self, generation):
+        """Refresh if this task's wave was launched with a newer generation.
+
+        ``generation`` arrives as a scalar argument of the launch, NOT read from
+        the run context: launches are asynchronous, so the coordinator can be
+        several waves ahead of the task that is running, and a task reading the
+        live counter would pick up constants belonging to a later wave.
+        """
+        if generation != self._constants_generation:
             self.constants.refresh(getattr(self.ctx.dsparms, "calibconst", {}))
-            self._constants_generation = gen
+            self._constants_generation = generation
 
     def issue_ahead(self, gpu_view, files: BatchFiles):
         """Start the reads of the NEXT batch before the current one is processed.
@@ -897,7 +912,12 @@ _executors: dict = {}
 _executors_lock = threading.Lock()
 
 
-def get_executor() -> GpuTaskExecutor:
+def get_executor(constants_generation=None) -> GpuTaskExecutor:
+    """The per-GPU executor, refreshed for the CALLER's constants generation.
+
+    A task body must pass the generation it was launched with; passing None
+    (serial/MPI, probes, tests) leaves the cached constants alone.
+    """
     import cupy as cp
     dev = cp.cuda.runtime.getDevice()
     ctx = get_run_context()
@@ -910,7 +930,8 @@ def get_executor() -> GpuTaskExecutor:
                     ex.close()
                 ex = GpuTaskExecutor(ctx)
                 _executors[dev] = ex
-    ex.refresh_constants_if_needed()
+    if constants_generation is not None:
+        ex.refresh_constants_if_needed(int(constants_generation))
     return ex
 
 
@@ -924,6 +945,19 @@ _pending_lock = threading.Lock()
 def take_pending_aggregates(dev):
     with _pending_lock:
         return _pending_aggregates.pop(dev, None)
+
+
+def unmerged_scopes(acc):
+    """Scopes still held by an accumulator, as ``name@scope`` labels.
+
+    The merge pops every scope it consumes, so anything left means some GPU's
+    contribution never reached the merged store and the delivered result is
+    short.  Checked by the caller AFTER freeing, and only for a run that
+    completed: a failed run legitimately leaves scopes whose merge was never
+    launched.
+    """
+    return sorted(f"{n}@{'run' if b is None else b}"
+                  for n, b in getattr(acc, "acc", {}) or ())
 
 
 def finish_executors(status):
@@ -1071,7 +1105,8 @@ class _null_ctx:
         return False
 
 
-def run_tile(view_tile_np, global_base, out_tiles, wave, ex=None):
+def run_tile(view_tile_np, global_base, out_tiles, wave, ex=None,
+             constants_generation=None):
     """Process one tile: ``view_tile_np`` is (btpt, M) uint8 GPUBAT1 rows.
 
     ``wave`` is the WaveInfo of the launch (file identity, step and selected
@@ -1121,7 +1156,7 @@ def run_tile(view_tile_np, global_base, out_tiles, wave, ex=None):
     if not work:
         return                   # all-padding tile: build no executor
     if ex is None:
-        ex = get_executor()
+        ex = get_executor(constants_generation)
     if hasattr(ex, "submit_batch") and _PIPELINE:
         _run_pipelined(ex, work, out_tiles)
         return
@@ -1221,12 +1256,14 @@ if _LEGATE_AVAILABLE:
 
     def _bd_gputask_cpu(view_store: InputArray, token_in: InputArray,
                         out0: OutputArray, out1: OutputArray, out2: OutputArray,
-                        out3: OutputArray, token: OutputArray, wave_id: int) -> None:
+                        out3: OutputArray, token: OutputArray, wave_id: int,
+                        constants_generation: int) -> None:
         """CPU stub; the work is GPU-only."""
 
     def _bd_gputask_gpu(view_store: InputArray, token_in: InputArray,
                         out0: OutputArray, out1: OutputArray, out2: OutputArray,
-                        out3: OutputArray, token: OutputArray, wave_id: int) -> None:
+                        out3: OutputArray, token: OutputArray, wave_id: int,
+                        constants_generation: int) -> None:
         import cupy as cp
         ctx = get_run_context()
         point = int(token.data().domain.lo[0])
@@ -1251,7 +1288,8 @@ if _LEGATE_AVAILABLE:
             tiles[name] = flat.reshape((btpt, flat.shape[1] // elems) + tuple(row_shape))
         tt = _PhaseTimer() if _TASK_TIMING else None
         with _phase(tt, f"task_body wave={int(wave_id)}"):
-            run_tile(view_np, global_base, tiles, wave)
+            run_tile(view_np, global_base, tiles, wave,
+                     constants_generation=int(constants_generation))
         # Token: read-write, so this write orders the next wave's point after
         # this one.  token_in and token may or may not share an instance.
         # NB this is a cupy op on the current (null) stream, which is NOT the
@@ -1290,6 +1328,9 @@ if _LEGATE_AVAILABLE:
         name = ctx.agg_names[int(tag)]
         begin_ts = None if int(scope) < 0 else int(scope)
         dev = cp.cuda.runtime.getDevice()
+        # Keyed by device below, so a second merge point on this GPU would
+        # find nothing to pop and silently drop another GPU's contribution.
+        check_point_device(ctx, int(token.data().domain.lo[0]), dev)
         outs = (f0, f1, f2, f3)
         dbg = os.environ.get("PS_LEGATE_AGG_DEBUG")
         # Take this scope's accumulator rather than peeking at it: the adds
@@ -1366,11 +1407,16 @@ if _LEGATE_AVAILABLE:
     #            -- its own key block from EVERY source -- and adds the P
     #            contributions into row d of a (P, W) merged store.
     #
-    # Why that beats add_reduction(whole_store): a reduction on an unpartitioned
-    # store is broadcast, so every point gets a reduction instance the size of
-    # the WHOLE declared output inside --fbmem, and Legion then folds P of them.
-    # Here each point touches one block, and Legion copies only the off-GPU
-    # blocks ((P-1)/P of each accumulator) with no full-size instances at all.
+    # What this buys is MOVEMENT, not footprint.  add_reduction on an
+    # unpartitioned store is broadcast, so every point gets a reduction instance
+    # the size of the whole declared output and Legion folds P of them; here
+    # each point pulls only the off-GPU blocks, (P-1)/P of one copy, and nothing
+    # is folded.  Peak memory is no better and currently worse: per GPU this
+    # holds the DeviceAggregates bank, the publish row, and the (W, P) gather
+    # tile -- and W*P == padded_keys*elems, so that tile is itself one full
+    # output.  About 3x the output per GPU against about 2x for the reduction
+    # path.  That is why the flag is off by default; chunking the key range
+    # would cut the peak at the cost of C times the launches.
     #
     # The colour space of every tiling must equal the launch shape -- that is
     # what the transpose buys: (P, P*W) tiled (1, P*W) is (P, 1) for publish,
@@ -1399,6 +1445,7 @@ if _LEGATE_AVAILABLE:
         name = ctx.agg_names[int(tag)]
         begin_ts = None if int(scope) < 0 else int(scope)
         dev = cp.cuda.runtime.getDevice()
+        check_point_device(ctx, int(token.data().domain.lo[0]), dev)
         outs = (s0, s1, s2, s3)
         with _pending_lock:
             mine = _pending_aggregates.get(dev)
@@ -1409,31 +1456,39 @@ if _LEGATE_AVAILABLE:
         # and this task's own covers the writes below.
         if mine is not None and begin_ts is not None and mine.step_truncated.get(begin_ts):
             cp.asarray(touched)[-1] += 1
-        if acc is not None:
-            agg = mine.layouts[name]
+        # Write every element of every row, including the padded tail and the
+        # rows of a GPU with nothing for this scope.  An output privilege may
+        # be write-discard, in which case the coordinator's issue_fill is not
+        # visible here and anything left unwritten is whatever the instance
+        # held -- which the fold would then add into real keys.
+        agg = ctx.agg_layouts.get(name)      # known on every point, even with no acc
+        if agg is not None:
             for k, fname in enumerate(agg.layout()):
                 dst = cp.asarray(outs[k]).reshape(-1)
+                if acc is None:
+                    dst[...] = 0
+                    continue
                 src = acc[fname].astype(dst.dtype, copy=False).reshape(-1)
-                # The row is padded past the real keys so the tiling is exact;
-                # the tail stays zero and is never delivered.
                 dst[:src.size] = src
+                if src.size < dst.size:
+                    dst[src.size:] = 0
+        if acc is not None:
             t = cp.asarray(touched)
             for key in touched_keys:
                 t[key] += 1
         t_in, t_out = cp.asarray(token_in), cp.asarray(token)
         t_out[...] = t_in + 1
 
-    # A read-write store must appear in the signature TWICE -- once as an
-    # InputArray and once as an OutputArray -- and the launch adds it with both
-    # add_input and add_output.  Declaring it only as an output while adding it
-    # to both makes Legate count the arguments and reject the launch ("Expected
-    # Nargs(2) input arguments, have 3").  The add_input calls must also come in
-    # the order the InputArray parameters appear.
-    def _bd_agg_fold_cpu(src: InputArray, dst_in: InputArray, dst: OutputArray,
+    # Write-only destination: exactly one fold writes each merged block, so
+    # there is nothing to accumulate onto.  That also avoids declaring the block
+    # read-write, which would need it in the signature TWICE (once InputArray,
+    # once OutputArray) to match add_input + add_output -- and a mismatch makes
+    # Legate reject the launch ("Expected Nargs(2) input arguments, have 3").
+    def _bd_agg_fold_cpu(src: InputArray, dst: OutputArray,
                          token_in: InputArray, token: OutputArray) -> None:
         """CPU stub; the fold is GPU-only."""
 
-    def _bd_agg_fold_gpu(src: InputArray, dst_in: InputArray, dst: OutputArray,
+    def _bd_agg_fold_gpu(src: InputArray, dst: OutputArray,
                          token_in: InputArray, token: OutputArray) -> None:
         """Add this block's contribution from every source into the owner row.
 
@@ -1448,7 +1503,7 @@ if _LEGATE_AVAILABLE:
         # this task's own barrier lands the adds before it completes.
         s = cp.asarray(src)
         d = cp.asarray(dst).reshape(-1)
-        d += s.reshape(d.size, -1).sum(axis=1, dtype=d.dtype)
+        d[...] = s.reshape(d.size, -1).sum(axis=1, dtype=d.dtype)
         t_in, t_out = cp.asarray(token_in), cp.asarray(token)
         t_out[...] = t_in + 1
 

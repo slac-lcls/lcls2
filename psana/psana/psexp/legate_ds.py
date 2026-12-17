@@ -520,8 +520,9 @@ class LegateRun(RunSerial):
                         ft = rt.create_manual_task(lt.bd_agg_fold.library,
                                                    lt.bd_agg_fold.task_id,
                                                    launch_shape=(n_blocks, 1))
+                        # Write-only destination: one fold writes each block,
+                        # so it is an output only (see _bd_agg_fold_cpu).
                         ft.add_input(fold_in[fname])
-                        ft.add_input(parts[fname])
                         ft.add_output(parts[fname])
                         ft.add_input(token_part)
                         ft.add_output(token_part)
@@ -757,12 +758,10 @@ class LegateRun(RunSerial):
         if env is not None:
             return env
         # Exclusive GPU streams are absent from the CPU batch: synthesise the
-        # L1 metadata from GPUBAT1, exactly as GpuEventManager does.  This runs
-        # after _bins_for_batch, so such an event never reached the binning
-        # reader; it takes NO_BIN and is counted here so the summary does not
-        # under-report.
-        if getattr(self, "_bin_stats", None) is not None:
-            self._bin_stats.n_no_dgram += 1
+        # L1 metadata from GPUBAT1, exactly as GpuEventManager does.  Such an
+        # event never reached the binning reader and takes NO_BIN; it is
+        # counted in dispatch (where every rank sees every batch), not here,
+        # which runs only for the batches this rank owns.
         dgrams = [None] * len(self.configs)
         dgrams[0] = _GpuOnlyDgram(ts)
         return EventEnvelope(dgrams=dgrams)
@@ -846,6 +845,17 @@ class LegateRun(RunSerial):
             # _handle_steps.
             for b in work:
                 b.bins = self._bins_for_batch(b.envelopes)
+                # Count GPU-only events HERE, not in _envelope: dispatch runs
+                # on every rank for every batch, so all four BinStats counts
+                # are then global and comparable.  _envelope runs only for the
+                # batches a rank owns, which made n_no_dgram per-rank and the
+                # summary line a mix of the two scopes.
+                if b.bins is not None:
+                    stats_obj = getattr(self, "_bin_stats", None)
+                    if stats_obj is not None:
+                        stats_obj.n_no_dgram += sum(
+                            1 for _e_idx, ts, _hg in b.events
+                            if int(ts) not in b.envelopes)
             if not work:
                 return _Wave(batches, {}, {}, None, 0, 1, 0, max_events)
             n_tasks = n_tasks_run
@@ -901,6 +911,11 @@ class LegateRun(RunSerial):
                 task.add_output(part)
             task.add_output(token_part)
             task.add_scalar_arg(wave_id, lg_types.int64)
+            # Passed, not read from the run context inside the task: launches
+            # are asynchronous, so by the time this wave's task runs the
+            # coordinator may have bumped the counter for a later wave, and the
+            # task would then refresh to constants its own events never used.
+            task.add_scalar_arg(int(ctx.constants_generation), lg_types.int64)
             task.execute()
             if timing:
                 wt["dispatch_ms"] = (time.perf_counter() - t0) * 1000
@@ -1088,13 +1103,31 @@ class LegateRun(RunSerial):
                     # The merge launches are asynchronous: wait for them
                     # before dropping the accumulators they read.
                     rt.issue_execution_fence(block=True)
+                    unmerged = []
                     for dev in list(lt._pending_aggregates):
                         acc = lt.take_pending_aggregates(dev)
                         if acc is not None:
+                            # Free first: this is a finally, and a leftover must
+                            # not turn cleanup into a leak.
+                            left = lt.unmerged_scopes(acc)
                             acc.free()
+                            unmerged += [f"dev{dev}:{s}" for s in left]
+                    # Every scope the merge consumed was popped, so a leftover
+                    # means a GPU's contribution never reached the merged store
+                    # -- a short result, which must not pass quietly.  Only an
+                    # error for a run that completed: a failed run legitimately
+                    # leaves scopes whose merge was never launched.
+                    if unmerged and status == "complete":
+                        raise RuntimeError(
+                            "declared aggregate scopes were never merged: "
+                            + ", ".join(unmerged)
+                            + "; the delivered result is missing their contribution")
         bstats = getattr(self, "_bin_stats", None)
-        if bstats is not None and bstats.n_no_bin:
-            print(f"[gpu-binning] rank {nid}: {bstats}", file=sys.stderr, flush=True)
+        # Every count comes from dispatch, which runs identically on every
+        # rank, so these are global totals and the same on all of them: print
+        # once rather than n_ranks identical lines that must not be summed.
+        if bstats is not None and bstats.n_no_bin and nid == 0:
+            print(f"[gpu-binning] {bstats}", file=sys.stderr, flush=True)
         print(f"[legate] rank {nid}/{n_ranks} summary: batches_seen={stats['batches']}"
               f"  waves={stats['waves']}  events_yielded={stats['yielded']}",
               file=sys.stderr, flush=True)

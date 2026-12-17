@@ -354,3 +354,36 @@ def test_run_tile_passes_none_when_no_binning_is_declared():
     lt.run_tile(tile_of([b0]), 0, {"out": np.zeros((1, 3, 2), np.float32)},
                 wave, ex=ex)
     assert ex.bins == [None]
+
+
+# ------------------------------------------------- constants generation (E3)
+
+def test_constants_refresh_uses_the_launched_generation_not_the_live_counter():
+    """Launches are asynchronous: by the time a wave's task runs, the
+    coordinator may already have bumped the counter for a later wave.  A task
+    that read the live value would refresh to constants its own events never
+    used, so the generation travels as a scalar argument of the launch.
+    """
+    refreshed = []
+    ex = NS(_constants_generation=0,
+            ctx=NS(constants_generation=7,          # coordinator is ahead
+                   dsparms=NS(calibconst={"jungfrau": "v7"})),
+            constants=NS(refresh=lambda src, **kw: refreshed.append(src)))
+
+    # A task launched at generation 0 must ignore the live counter.
+    lt.GpuTaskExecutor.refresh_constants_if_needed(ex, 0)
+    assert refreshed == [] and ex._constants_generation == 0
+
+    # A task launched at 7 refreshes, once.
+    lt.GpuTaskExecutor.refresh_constants_if_needed(ex, 7)
+    assert refreshed == [{"jungfrau": "v7"}] and ex._constants_generation == 7
+    lt.GpuTaskExecutor.refresh_constants_if_needed(ex, 7)
+    assert len(refreshed) == 1
+
+
+def test_get_executor_without_a_generation_leaves_constants_alone():
+    """Serial/MPI, probes and tests pass no generation; they must not trigger a
+    refresh against whatever the context happens to hold."""
+    import inspect
+    sig = inspect.signature(lt.get_executor)
+    assert sig.parameters["constants_generation"].default is None

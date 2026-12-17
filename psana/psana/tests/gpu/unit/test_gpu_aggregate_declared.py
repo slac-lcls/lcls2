@@ -474,13 +474,13 @@ def test_fold_input_is_a_transposed_tiling_matching_the_launch_shape():
         "fold must read the transposed mailbox"
     assert src_part.colors == fold.launch_shape, \
         f"colour space {src_part.colors} != launch shape {fold.launch_shape}"
-    # destination is passed read-write so each owner accumulates in place
-    assert fold.inputs[1] is fold.outputs[0]
-    # ...and a read-write store counts in BOTH directions, so the launch must
-    # pass exactly as many of each as _bd_agg_fold_cpu declares: 3 InputArray
-    # (src, dst_in, token_in) and 2 OutputArray (dst, token).  Legate rejects
-    # the launch outright when these disagree.
-    assert (len(fold.inputs), len(fold.outputs)) == (3, 2)
+    # The destination is WRITE-ONLY: exactly one fold writes each block, so it
+    # is not passed as an input and there is no shared-instance question.  The
+    # launch must pass exactly as many of each kind as _bd_agg_fold_cpu
+    # declares -- 2 InputArray (src, token_in), 2 OutputArray (dst, token) --
+    # or Legate rejects the launch outright.
+    assert (len(fold.inputs), len(fold.outputs)) == (2, 2)
+    assert fold.inputs[0] is src_part
 
 
 def test_every_partition_has_the_same_rank_as_its_launch_domain():
