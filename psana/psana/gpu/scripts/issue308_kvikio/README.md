@@ -1,5 +1,10 @@
 # Issue 308: matched SDF B/C fallback-copy experiment
 
+Decision (2026-12-17): retain stock KvikIO. C is a completed experiment, not an
+adopted dependency or the normal runtime configuration. The scripts, patch and
+reports below preserve the investigation; their commands explicitly opt into
+reproducing that experiment. Current refill/submission/retirement order is retained.
+
 C changes KvikIO 24.08.02's private fallback-copy stream to nonblocking.
 It preserves copy completion, read futures and psana slot/consumer retirement.
 The isolated package also changes the shared fallback-write stream; callers must

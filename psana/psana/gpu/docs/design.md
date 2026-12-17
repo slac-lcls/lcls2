@@ -307,7 +307,17 @@ still controls selected envelopes while every planned subbatch is submitted.
 This stage establishes multiple outstanding subbatch reads when multiple slots
 are free, notably at startup or after a flush. With a full ring, existing ordered
 retirement normally still allows one pending read plus depth-1 executions.
-CUDA submission barriers and ordered read waits remain. Replacing avoidable
-barriers with explicit dependencies, further controller progress and physical
-overlap/performance evidence remain subsequent work; no speedup is claimed here.
+The unconditional null-stream join at execution submission has been removed;
+ordered read collection, submission, retirement and public delivery are retained
+by agreement for this change. Ready-first scheduling and opportunistic retirement
+remain deferred. Real-data Nsight captures demonstrate execution overlap under
+the tested conditions; they do not establish a universal throughput improvement.
 Debug logs identify admitted batch/subbatch/slot and blocked admission reasons.
+
+Stock KvikIO remains the supported dependency. Its CPU-fallback copies can still
+wait for legacy default-stream work; removing the psana submission join does not
+remove that dependency. An isolated C experiment changed KvikIO's private copy
+stream to nonblocking and demonstrated the source of the delay. That patch is
+not adopted: it changes library ordering behavior shared by fallback reads and
+writes. The experiment is retained as evidence only. A future change must preserve
+explicit buffer dependencies and separately justify its API/compatibility contract.

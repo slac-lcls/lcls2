@@ -1,5 +1,10 @@
 # Isolated KvikIO C validation, SDF 2026-12-16
 
+Decision (2026-12-17): the user chose not to adopt C. Keep stock KvikIO and current
+refill order. Passing experiment checks/review establish the measured behavior,
+not approval to change KvikIO's general ordering contract. Preserve this evidence
+and describe the attempted patch in the PR as an experiment only.
+
 Scope: implement the reviewed fallback-copy stream change and produce an inspectable
 C report. This is an isolated dependency experiment, not shared-package adoption.
 The earlier plan and PASS review are in `../issue308-datasource/kvikio-fix-plan*`.

@@ -26,5 +26,8 @@
     "KIO-IMPL-05: runtime source hashes for micro/device probes",
     "KIO-IMPL-06: automatic per-variant header hashing in future builds"
   ],
-  "initial_review_block": "Automatic approval review rejected sending private code/context to external Claude without explicit destination authorization; no review executed."
+  "initial_review_block": "Automatic approval review rejected sending private code/context to external Claude without explicit destination authorization; no review executed.",
+  "adoption": "not-adopted",
+  "decision_date": "2026-12-17",
+  "decision": "Keep stock KvikIO; retain C as experimental evidence only. Keep current refill/submission/retirement order."
 }
