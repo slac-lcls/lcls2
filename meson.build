@@ -22,6 +22,16 @@ numpy_inc = run_command(py, ['-c', 'import numpy; print(numpy.get_include())'], 
 
 numpy_dep = declare_dependency(include_directories: include_directories(numpy_inc))
 
+# Python 3.12 (Legate) build: the interpreter comes from legate_env, but
+# headers/libs come from the psana env passed as -Dconda_prefix (see
+# psana/psana/gpu/scripts/build_py312.sh).  That env is not the active one, so
+# its include/ is not on CXXFLAGS; add it explicitly.  Harmless for the normal
+# build, where conda_prefix IS the active env.
+if conda_base != ''
+  add_project_arguments(['-isystem' + join_paths(conda_base, 'include')],
+                        language: 'cpp')
+endif
+
 # Have to set the linker flags manually, as nvcc's linker conflicts with
 # the gcc linker args that conda sets.
 # Only applies when a Conda environment is actually in use (conda_prefix set).

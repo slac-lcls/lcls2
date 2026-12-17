@@ -28,3 +28,24 @@ subprojects/cuszp/
 subprojects/lc/
 subprojects/pfpl/
 subprojects/sleek/
+
+# Legate (Python 3.12) build artefacts; legate_env is a symlink to the shared env
+/legate_env
+/builddir_py312/
+/install_py312/
+/.alloc/
+/.legate-notes/
+cufile.log
+
+# Batch-job output from the GPU validation and benchmark wrappers: their
+# #SBATCH -o lands here, and a single sweep is tens of MB. Results worth
+# keeping belong in a doc, not as a committed log.
+psana/psana/tests/gpu/*.out
+psana/psana/tests/gpu/*.samples
+psana/psana/tests/gpu/*.procs
+psana/psana/tests/gpu/*.log
+psana/psana/tests/gpu/*.json
+psana/psana/tests/gpu/*.npz
+psana/psana/tests/gpu/legate_prof_*/
+psana/psana/tests/gpu/legate_profile_*/
+psana/psana/tests/gpu/legate_h2d_*/
