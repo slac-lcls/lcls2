@@ -59,10 +59,11 @@ FileWriter::FileWriter(size_t bufferSize, bool dio) :
     logging::error("Cannot read cuFile capabilities.");
     return;
   }
-  if (m_bufferSize > devProps.max_device_pinned_mem_size) {
-    logging::warning("cuFile Buffer size is limited to max_device_pinned_mem_size %u; request was %zu",
-                     devProps.max_device_pinned_mem_size, m_bufferSize);
-    m_bufferSize = devProps.max_device_pinned_mem_size;
+  auto maxPinned = size_t(devProps.max_device_pinned_mem_size) * 1024; // cuFile reports KB
+  if (m_bufferSize > maxPinned) {
+    logging::warning("cuFile Buffer size is limited to max_device_pinned_mem_size %zu B; request was %zu",
+                     maxPinned, m_bufferSize);
+    m_bufferSize = maxPinned;
   }
 
   if (chkError(cudaMalloc(&m_buffer_d, m_bufferSize))) {

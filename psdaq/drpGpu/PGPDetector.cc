@@ -117,7 +117,7 @@ void TebReceiver::setup(cudaExecutionContext_t green_ctx)
   // Set up the file writers
   // NB: this fails when done in _recorder() due to cuFileDriverOpen() hanging
   auto bufSize = memPool.reduceBufsSize() + memPool.reduceBufsReserved();
-  size_t maxBufSize = 32 * 1024 * 1024UL; // Max pinned memory size
+  size_t maxBufSize = 256 * 1024 * 1024UL; // Writes this large reach the FFB's single-stream rate
   auto dio{getDioFlag(m_para)};
   // Reset first: assigning would construct the new writer while the old one still
   // holds its cuFile buffer registration.
