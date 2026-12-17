@@ -1,0 +1,83 @@
+{
+  "reviewed_commit": "1dda75a2aa556fb347f8844c106e873f726b5766",
+  "verdict": "changes_requested",
+  "summary": "Re-review of the doc-only performance plan/handoff (validation/issue308-performance/{plan.md,TASK.md,bootstrap.sh}) at 1dda75a2a. PERF-PLAN-01 is resolved: H's toolkit and template docs were readable at build/review-inputs/toolkit and the plan's H-dependent claims were checked against them. The frozen settings (batch20, n_gpu_streams=1, 8 GiB, bulk ON, target 1 MiB, workers4, task 1 MiB, bounce 16 MiB, compat ON, GDS off, SMD 1000, FAKESTEP 0, EB1/SRV0) match native_contract.py:91-99 exactly and the exact-dictionary guard claim (plan.md:77-78) matches native_contract.py:98; 200-event separate warmup, two mincore zero-residency checks, no public-input eviction, A/A with one manifest for both arms, six balanced pairs, \u00b15%, two-sided 95% Student-t, positive=slower, overlap inconclusive, A/A-equivalent-before-A/B, loop-primary with separate setup/first-batch/process/close and no summed maxima, controller timeout > 2*step+120 s, 16-reserved/4-bound CPUs per rank, one visible GPU at capture, api_base/private-API review, #387 handling, and the unavailable GPU/pinned/scan/kernel metrics all agree with README.md, NATIVE.md, RUNTIME.md, SITE.md, CLEANUP.md, OVERHEAD.md, campaign.py and perlmutter_adapter.py. PERF-PLAN-02..05 fixes are present (plan.md:104-109; plan.md:83-86; TASK.md:48-53; TASK.md:18-20). No performance result, job or qualification is claimed anywhere; the 152 offline tests are correctly described as offline only. Four new non-blocking findings: (06) on Perlmutter the \u22650.9 RX/selected-bytes gate in plan.md:132 is enforced by H only in the SDF adapter path and the full-prefix accounting driver, not per campaign sample, and the campaign summary's RX ratio uses netdev counters H records as not covering workload traffic; (07) the 2-hour qualification and initial 4-hour six-cell cohort figures conflict with H's own documented allocation requests and recorded 10k sample durations; (08) the plan should name H's api_base 199575205 contract explicitly; (09) Campaign 2 should cite the concrete-mechanism justification H's component policy requires for any multi-stream case. None blocks the handoff; they are documentation corrections to stop the receiving agent misreading what H enforces or under-requesting allocations.",
+  "checks": [
+    "Read plan.md, TASK.md, bootstrap.sh in full at 1dda75a2a; A/B/H SHAs identical in plan.md:29-31 and bootstrap.sh:8-10; status.json/review-01.json/response-01.md read for prior context.",
+    "Settings consistency: plan.md:53-59 vs native_contract.py:91-99 (fixed dict) and :99 (environment PS_FAKESTEP_FLAG=0, PS_SRV_NODES=0, PS_EB_NODES=1, MPICH_GPU_SUPPORT_ENABLED=0); direct I/O read/write OFF vs NATIVE.md:111-112; KvikIO 26.10 requirement vs NATIVE.md:13 and RUNTIME.md:14. All match.",
+    "Guard claim plan.md:77-78 vs native_contract.py:98 require(settings == fixed) and load_contract name: matches.",
+    "Statistics: plan.md:66-69 vs campaign.py:299-314 (T95 table, two-sided interval, equivalent/regression/improvement/inconclusive), campaign.py:64 (even pairs 2..30), :134 (balanced alternation), :261-262 (A/A must be equivalent before ab), README.md:45-50,66-72. All match.",
+    "Cache/warmup: plan.md:63-65 vs native_contract.cold_cache (two observations, <=3 attempts), NATIVE.md:31-34,115, profile.json warmup 200 separate-process; matches.",
+    "Timing definitions: plan.md:70-72 vs perlmutter_adapter.py:272 timing string and NATIVE.md:35-49; matches, including explicit close and no summed maxima.",
+    "Timeout/allocation: plan.md:158-159 vs native_contract.py:117 and NATIVE.md:147-149; formula matches. Compared plan.md:153-155 time budgets with SITE.md:31-35, CLEANUP.md:6, SMOKE.md:13, ACCOUNTING.md:8-11,90-91 and OVERHEAD.md:61 (see PERF-PLAN-07).",
+    "NIC semantics: plan.md:132 vs perlmutter_adapter.py:255-258 (0.9 floor only when site=='sdf'), native_worker.py:309,350,391 (Perlmutter nic from netdev, CXI retained separately), accounting_probe.py:32 and ACCOUNTING.md:37 (0.9 floor in full-prefix qualification), SMOKE.md:53-54 (netdev did not account for workload traffic) (see PERF-PLAN-06).",
+    "A/A manifest reuse: plan.md:66 vs NATIVE.md:17, RUNTIME.md:121-122, native_contract.py:164-165; matches.",
+    "Placement/allocation: plan.md:143-147 vs SITE.md:43-53 (16 reserved/4 bound per rank, 64 cores, lowest A100), RUNTIME.md:76,179-180 (one visible GPU at capture), CLEANUP.md:3 (premium lcls_g); matches.",
+    "Same-allocation requirement: campaign.py:265-267,346-349 require correctness/aa/ab in one SLURM_JOB_ID; plan.md:153-157 cohort description (correctness + A/A + A/B, predeclared independent cohorts) is consistent.",
+    "Qualification flags/receipts: campaign.py:82-106 vs plan.md:111-116 and pr-regression.md:58-62 (single-site identity evidence, no cross-site claim); consistent.",
+    "Component contract: perlmutter_adapter.py:305 requires hashed component_contract artifact for every sample; plan.md:126 requires it before candidate timing (noted in PERF-PLAN-06 requested change).",
+    "Unavailable metrics plan.md:135 vs NATIVE.md:63-65 and perlmutter_adapter.py:225; matches.",
+    "PERF-PLAN-02 fix verified at plan.md:104-109 (stack divergence stated; run51 identity/bytes/work/placement and device checks required before A/A or A/B timing).",
+    "PERF-PLAN-03 fix verified at plan.md:83-86 (raw full-image sum, 250 ms delay, per-dgram reads, calibration skipped) against psana/psana/gpu/scripts/issue308_datasource/README.md as cited in review-01.",
+    "PERF-PLAN-04 fix verified at TASK.md:48-53 (SHA given, byte-identical rename, evidence_sha256 map); results.json:102+ keys are job-relative paths as TASK.md states.",
+    "PERF-PLAN-05 fix verified at TASK.md:18-20 (objects/FETCH_HEAD/worktree registrations, no refs/checkout change) against bootstrap.sh:19-23.",
+    "Correctness/PR consistency re-confirmed: plan.md:168-172 and PR draft lines 33-41 vs validation/issue308-correctness/README.md and results.json all_green=false, performance_started=false.",
+    "Campaign 2 vs H policy: component-regression.md:9,130-132 and pr-regression.md:30-32 reviewed; plan.md:76-95 honestly separates scope, requires a new H, and does not bypass the guard (see PERF-PLAN-09 for the missing justification sentence).",
+    "Toolkit inventory file build/review-inputs/toolkit-git-blobs.txt lists 44 paths; all 44 files present under build/review-inputs/toolkit. toolkit-offline-tests.log shows 'Ran 152 tests ... OK' consistent with status.json."
+  ],
+  "limitations": [
+    "No commands were run. The exported toolkit files could not be hashed against toolkit-git-blobs.txt, and their correspondence to aa9d283d758e42bc68d65aaac22fbae77a9d3559 is accepted from the coordinator's git archive statement.",
+    "The correctness archive SHA in TASK.md:50 and the renamed-copy claim could not be verified here; the tarball, SHA256SUMS and the Git bundle are transfer-only and not in this checkout.",
+    "Perlmutter facts (SCRATCH, dataset directory layout, build Python, canonical untracked files) and the SDF --test-only estimate are accepted from site-check.txt and the coordinator; not independently observed. Whether the prior run51 directory matches native_contract's required layout/ownership is unverified and remains a receiving-task check.",
+    "The prior reference byte count 335,571,760,000 appears only in psana/psana/gpu/docs/performance/evidence/read_staging.json; the event digest in plan.md:114 appears nowhere in this checkout. Both remain uncorroborated, as plan.md itself instructs to verify rather than copy.",
+    "Reviewed SHA taken from the coordinator and the environment git snapshot (HEAD detached at 1dda75a2a); the worktree HEAD ref file was not read.",
+    "No native, hardware or performance qualification exists; the 152-test log is offline only. Nothing in this review asserts runtime compatibility of A or B with H's adapter."
+  ],
+  "findings": [
+    {
+      "id": "PERF-PLAN-01",
+      "severity": "high",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 39,
+      "evidence": "Resolved. H's regression toolkit and template docs were readable at build/review-inputs/toolkit/... and every H-dependent claim in plan.md (settings dict, exact-equality guard, warmup/cache semantics, A/A policy, statistics, timing definitions, timeout formula, CPU reservation/binding, unavailable metrics) was checked and found consistent, as itemised in checks. Remaining mismatches are new findings 06-09.",
+      "requested_change": "None; close this finding. Keep the export described as review input only (response-01.md:13-14)."
+    },
+    {
+      "id": "PERF-PLAN-06",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 132,
+      "evidence": "plan.md:132 lists 'physical NIC RX covers >=90% of selected bytes' as a component requirement, and plan.md:64-65/123 treat cache/NIC checks together. In H, perlmutter_adapter.py:255-258 applies the 0.9 floor only when request['site']=='sdf' (ethtool rx_bytes_phy). For Perlmutter, native_worker.py:391 fills row['nic'] from kernel netdev counters, which SMOKE.md:53-54 records 'did not account for the workload data traffic' in job 61503769; CXI HNI snapshots are only retained (perlmutter_adapter.py:268) and the 0.9 HNI floor is enforced solely by accounting_probe.py:32 / ACCOUNTING.md:37 during full-prefix qualification. campaign.py:360-366 computes rx_per_selected_byte from the netdev value. Separately, perlmutter_adapter.py:305 requires the hashed component_contract artifact for every sample (correctness and A/A included), while plan.md:126 requires it only 'before candidate timing'.",
+      "requested_change": "In the component table state: 'On Perlmutter the >=0.9 coverage floor is enforced by the full-prefix accounting qualification (CXI HNI good octets), not per A/A or A/B sample; per-sample CXI before/after snapshots are retained in resources.json and the receiving agent must compute and report HNI RX/selected-byte ratios from them, treating the campaign summary's netdev-based ratio as unqualified. Physical ethtool counters apply only to SDF.' Also amend plan.md:126 to say the hashed component contract artifact must exist before the first correctness sample because the adapter requires it for every sample."
+    },
+    {
+      "id": "PERF-PLAN-07",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 153,
+      "evidence": "plan.md:153-155 plans 'up to 2 hours for qualification' then an 'initially four-hour cohort' covering all six cells, 6 A/A + 6 A/B pairs, two arms, warmups and correctness. H's drivers each require their own fresh batch allocation with documented requests: SITE.md:31-35 (28 min for 180 s steps), CLEANUP.md:6 (15 min), SMOKE.md:13 (75 min), ACCOUNTING.md:8-11 (5-hour deadline for the 10k full-prefix mode; 1950 s per adapter), plus a GPU allocation for RUNTIME.md capture. For sample durations, OVERHEAD.md:61 records that prior 10k timings imply 8-10 hours for 72 samples, and ACCOUNTING.md:90-91 uses 900 s step / 1950 s controller deadlines per 10k cell. The planned cohort is 12 correctness + 72 A/A + 72 A/B = 156 samples in one allocation (campaign.py:265-267 requires one SLURM_JOB_ID), roughly four to five times the four-hour figure at H's recorded rates. The escape clause at plan.md:155-157 exists, but the stated starting numbers would lead to a truncated cohort that H rejects.",
+      "requested_change": "Replace the 2-hour/4-hour figures with H-derived budgets: list the separate qualification allocations and their documented requests (site ~30 min, cleanup 15 min, smoke 75 min, full-prefix accounting up to 5 h, runtime capture), and size the measurement cohort from OVERHEAD.md's ~7-8 min per 10k sample (156 samples for six cells). Recommend predeclaring per-cell or two-cell cohorts (each with its own correctness, A/A and A/B in one allocation) as the default, not a fallback, and keep the 15-minute cleanup headroom and 900/1950 s deadlines as the starting timeout choice."
+    },
+    {
+      "id": "PERF-PLAN-08",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 100,
+      "evidence": "plan.md:100-102 asks to review A/B private-API compatibility (Events batch-end observation, GpuTask callback signatures, reader io_stats reset, tail accounting) but does not name H's concrete contract: native_contract.py:168 requires runtime manifest api_base == '199575205' and NATIVE.md:12-16 states the observer was inspected at features/psana2-gpu 199575205 (PR298), with api_base an API contract rather than proof of compatibility. B (8a560b9f0) changes producer readiness and admission paths that native_worker observes via Events._emit_batch_end and io_stats, so a mismatch would require an H extension and a new H (plan.md:41-42), not a manifest edit.",
+      "requested_change": "Add to the Qualification section: 'H's adapter is pinned to API base 199575205 (PR298); both A and B runtime manifests must truthfully declare compatibility with that observer contract after source review of Events._emit_batch_end, GpuTask callback signature and reader io_stats on each revision. Any incompatibility is resolved by extending and reviewing the common toolkit (new H), never by declaring api_base or editing manifests.'"
+    },
+    {
+      "id": "PERF-PLAN-09",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 80,
+      "evidence": "plan.md:80-95 proposes a two-stream GPU raw events extension. H's component policy (component-regression.md:9) says 'A known multi-stream issue is not a reason to add a multi-stream acceptance case' and (:130-132) 'multi-stream extensions require a concrete uncovered performance mechanism'. The plan's justification is implicit (plan.md:76: the one-stream screen 'is not a measurement of two-slot concurrency'), but it never states the mechanism argument in H's terms, so a reader of H alone could view Campaign 2 as conflicting with the common policy.",
+      "requested_change": "Add one sentence at the start of Campaign 2: 'Per the common component policy, this extension is justified by a concrete uncovered mechanism: issue308's bounded concurrent admission and producer-readiness dependencies only execute with two GPU slots, which the one-stream contract cannot exercise; it is not added because of a known multi-stream bug or for correctness coverage.'"
+    }
+  ]
+}

@@ -74,6 +74,11 @@ Freeze the native contract's supported settings:
 ## Campaign 2: issue308 concurrency performance coverage
 
 The first screen is not a measurement of two-slot concurrency or budget splitting.
+The concrete uncovered performance mechanism is concurrent read admission into
+two free slots and overlap through producer-readiness dependencies. One slot can
+exercise readiness correctness/cost but cannot demonstrate this overlap. This
+extension measures that mechanism, not merely a known multi-stream bug or another
+copy of correctness coverage, as required by H's component policy.
 H currently enforces `n_gpu_streams=1` and budget8 GiB by exact dictionary equality
 in `native_contract.load_contract`. Do not bypass this guard or merely change JSON.
 
@@ -100,6 +105,12 @@ Read the frozen H guide and referenced RUNTIME/SITE/PREPARE/CLEANUP/SMOKE/
 ACCOUNTING/OVERHEAD instructions. Review A/B private-API compatibility, especially
 Events batch-end observation, GPU task callback signatures, reader io_stats reset
 and tail accounting. Offline tests do not prove native compatibility.
+H's observer contract has API base `199575205` (PR298); that label is not proof
+of compatibility with A/B. Review each revision's `Events._emit_batch_end`,
+`GpuTask` callback signature and reader `io_stats` reset/tail semantics, then use
+the normal capture-generated manifests. If incompatible, extend/review the
+common toolkit and pin new H; never force an api_base declaration or hand-edit
+manifests to pass the gate.
 
 The SDF correctness evidence uses Python3.9/KvikIO24.08.02/Open MPI, and does
 not qualify the new KvikIO26.10/Cray MPI environment (historical Python3.11).
@@ -123,16 +134,26 @@ crash #387 remains a diagnostic reference; a new crash fails the cohort and must
 be investigated, not silently dropped. The two user-accepted CPU correctness
 exceptions do not waive a performance-case failure.
 
-Predeclare and review a hashed component contract before candidate timing:
+Predeclare and review a hashed component contract before the first correctness
+sample; H requires this artifact for every correctness/A/A/A/B sample:
 
 | Observation | Requirement / limit |
 | --- | --- |
 | Events and useful/read bytes | Exact independent reference; no lost/duplicate events, no new read amplification |
 | Work and dispatch sizes | Preserve declared raw work; record callbacks/execution-size distributions and EB/L1/drain accounting |
-| Placement/cache/network | Exact frozen masks/UUID; two zero-residency checks; physical NIC RX covers >=90% of selected bytes |
+| Placement/cache/network | Exact frozen masks/UUID; two zero-residency checks; Perlmutter full-prefix accounting qualification enforces CXI HNI good-octet RX >=90% of selected bytes; per-sample HNI ratios are separately computed/reported diagnostics |
 | Clean loop time | Required A/A and complete paired A/B; ±5%/95% interval per cell |
 | Scheduling / lifetime costs | Separate profile-phase call counts/self times, io_stats deltas, explicit close and CPU seconds; baseline-qualify any numerical component bound before B timing |
 | Missing metrics | GPU/pinned peaks, inner scan work units and kernel counts remain unavailable at H; never fill with zero or imply full component acceptance |
+
+H does not enforce the HNI >=0.9 floor on each Perlmutter campaign sample.
+Compute/report per-sample HNI RX/TX and RX/selected-byte ratios from the retained
+CXI before/after snapshots in resources.json, using H's accounting conversion.
+The campaign summary's Perlmutter ratio uses netdev counters, whose workload
+coverage is unqualified; do not substitute it for HNI coverage. Physical ethtool
+counters and the adapter's per-sample >=0.9 gate apply to SDF only. Investigate
+unexpected HNI ratios and retain them; never silently drop samples. Required
+full-prefix accounting failure blocks timing qualification.
 
 If a required numerical component bound or observer overhead cannot be qualified,
 retain the limitation and report a scoped timing result; no full PR performance
@@ -150,13 +171,25 @@ Receiving agent checks `iris user "$USER" --json` before every submission and
 alerts if personal or project remaining charged-hours balance is below20%.
 No Iris check or GPU job was needed for this file-transfer stage.
 
-Plan up to2 hours for qualification, then size a separate initially four-hour
-cohort from measured qualification durations (all six cells, 6 A/A + 6 A/B pairs,
-two arms, fresh warmups and correctness), including at least15 minutes cleanup
-headroom. If it cannot fit, request enough time before launch or divide cells
-into predeclared independent cohorts, each with complete A/A/A/B. Do not truncate
-pairs. Per-step timeout must be compatible with measured runtime and controller
-timeout >2*step_timeout+120 seconds. Check remaining walltime before each sample.
+Use separate qualification allocations as required by H's drivers: runtime
+capture, site/placement (~30 minutes), cleanup (15 minutes), native smoke
+(75 minutes), full-prefix accounting (up to5 hours), and applicable overhead
+qualification sized from its protocol. These are starting requests from H's
+documentation, not guarantees or a single two-hour qualification budget.
+
+Default to six predeclared independent **per-cell** measurement cohorts. Each has
+two correctness samples +12 A/A samples +12 A/B samples =26 samples, including
+their fresh warmups, and runs in one allocation with its own site/campaign
+artifacts. Across six cells this is156 samples. H's historical ~7–8 minutes per
+10k sample suggests18–21 hours total measurement time, before extra headroom;
+do not request one four-hour allocation for the full matrix. Start planning near
+four hours per cell, but derive each actual request from current qualification
+durations, provenance/warmup/cache/cleanup costs, and at least15 minutes cleanup
+headroom before submission. Longer requests are required when that estimate
+does not fit. Do not truncate pairs or pool allocations. Starting timeout values
+are900 seconds per native step and1950 seconds per adapter; adjust prospectively
+if qualification requires it, always controller >2*step_timeout+120 seconds.
+Check remaining walltime before each sample.
 
 No simultaneous campaign allocations. A new allocation/profile/H requires fresh
 site/campaign artifacts; never resume a failed cohort, pool its partial pairs,
