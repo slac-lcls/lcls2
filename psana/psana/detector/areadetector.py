@@ -112,7 +112,7 @@ class AreaDetector(DetectorImpl):
 
 
     def _info_calibconst(self):
-        return 'det.raw._info_calibconst for %s\n' % self._det_name\
+        return f'det.raw._info_calibconst for\n  _det_name: {self._det_name}\n  _dettype: {self._dettype}\n'\
              + self._calibconstants().info_calibconst()
 
 
@@ -527,13 +527,19 @@ class AreaDetectorRaw(AreaDetector):
         if stack_timing is not None and t0 is not None:
             stack_timing['segments'] += time.perf_counter() - t0
         if is_none(segs, 'self._segments(evt) is None'): return None
+
         if len(segs) == 1:
             ind = self._segment_numbers[0]
-            return segs[ind].raw
+            arr = segs[ind].raw # for epixhr2x2: shape=(288, 384)
+            if self._dettype == 'epixhr2x2':
+                arr = reshape_to_3d(segs[ind].raw) # shape=(1, 288, 384)
+            #print('XXXX arr.shape:', arr.shape, ' _segment_numbers:', self._segment_numbers, ' ind:', ind)
+            return arr
 
         first_seg = segs[self._segment_numbers[0]].raw
         dtype = first_seg.dtype
         shape = (len(self._segment_numbers),) + first_seg.shape
+
         if self._raw_buf is None or self._raw_shape != shape or self._raw_dtype != dtype:
             self._raw_buf = np.empty(shape, dtype=dtype)
             self._raw_shape = shape
