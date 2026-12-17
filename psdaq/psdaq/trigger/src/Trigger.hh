@@ -31,6 +31,8 @@ namespace Pds {
                              Pds::Eb::ResultDgram&      result) = 0;
       virtual void     transition(Pds::Eb::ResultDgram& result) {}
       virtual void     shutdown() {};
+      // The largest Configure Result: it may carry a payload beyond the Result's fields
+      virtual size_t   configureSize() const { return size(); }
     public:
       static size_t size() { return sizeof(Pds::Eb::ResultDgram); }
     };

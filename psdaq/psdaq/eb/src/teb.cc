@@ -71,6 +71,7 @@ namespace Pds {
     {
       unsigned first;
       unsigned count;
+      size_t   tail;                    // Bytes of its last Result beyond one slot
     };
 
     class Teb : public EbAppBase
@@ -94,8 +95,9 @@ namespace Pds {
       int      _setupMetrics(const std::shared_ptr<MetricExporter>);
       void     _queueMrqBuffers();
       void     _monitor(ResultDgram* rdg);
-      void     _tryPost(const ResultDgram* rdg, const EbEvent* event);
-      void     _append(unsigned dst, unsigned idx, const ResultDgram* rdg);
+      size_t   _resultSize(ResultDgram* rdg) const;
+      void     _tryPost(const ResultDgram* rdg, const EbEvent* event, size_t size);
+      void     _append(unsigned dst, unsigned idx, const ResultDgram* rdg, size_t size);
       void     _post(unsigned dst);
       void     _postAll();
       uint64_t _receivers(unsigned rogs) const;
@@ -381,8 +383,8 @@ int Teb::configure(Trigger* trigger)
   // maxResultSize becomes known during Configure
   _maxResultSize = _trigger->size();
   _batchMask     = ~uint64_t(_prms.maxEntries - 1);
-  _result.resize(_maxResultSize);
-  _spans.assign(_l3Links.size(), {0, 0});
+  _result.resize(std::max(_trigger->configureSize(), _maxResultSize));
+  _spans.assign(_l3Links.size(), {0, 0, 0});
   _spanDsts      = 0;
   _batchEntries  = 0;
   _mirrors.resize(_l3Links.size(), nullptr);
@@ -398,6 +400,12 @@ int Teb::configure(Trigger* trigger)
     {
       logging::error("Results region of %zu B for DRP ID %u exceeds 4 GiB: lower its pebbleBufCount",
                      size, dst);
+      return EINVAL;
+    }
+    if (size < _result.size())          // The Configure Result lands at index 0
+    {
+      logging::error("Results region of %zu B for DRP ID %u is smaller than the trigger's Configure Result (%zu B): "
+                     "raise its pebbleBufCount", size, dst, _result.size());
       return EINVAL;
     }
     // Only grow: a freed region reallocated at the same address would keep its stale MR
@@ -464,7 +472,7 @@ int Teb::configure(Trigger* trigger)
     }
   }
 
-  rc = _trigger->initialize(bufferSizes(), _maxResultSize);
+  rc = _trigger->initialize(bufferSizes(), _result.size());
   if (rc)
   {
     logging::error("%s:\n  Failed to initialize trigger", __PRETTY_FUNCTION__);
@@ -713,7 +721,7 @@ void Teb::process(EbEvent* event)
               svc, rdg, ctl, pid, env, sz, src, dsts, pld[0], pld[1]);
     }
 
-    _tryPost(rdg, event);
+    _tryPost(rdg, event, _resultSize(rdg));
   }
   else if (ImmData::flg(imm) == ImmData::NoResponse_Transition) // "Non-selected" TEB case
   {
@@ -775,7 +783,25 @@ void Teb::flush()
   if (_spanDsts)  _postAll();
 }
 
-void Teb::_tryPost(const ResultDgram* rdg, const EbEvent* event)
+// Only a Configure may outgrow its slot: indices restart at 0 there, and the slots its
+// payload spills into are next written for BeginRun, after every DRP replied to Configure
+size_t Teb::_resultSize(ResultDgram* rdg) const
+{
+  if (rdg->isEvent())  return _maxResultSize;
+
+  auto limit = rdg->service() == TransitionId::Configure ? _result.size() : _maxResultSize;
+  auto size  = sizeof(EbDgram) + rdg->xtc.sizeofPayload();
+  if (size > limit) [[unlikely]]
+  {
+    logging::error("%s Result of %zu B exceeds %zu B: truncated",
+                   TransitionId::name(rdg->service()), size, limit);
+    rdg->xtc.extent -= size - limit;
+    size = limit;
+  }
+  return std::max(size, _maxResultSize);
+}
+
+void Teb::_tryPost(const ResultDgram* rdg, const EbEvent* event, size_t size)
 {
   // A batch holds the Results of one epoch of pulse IDs and ends with a transition
   // other than a SlowUpdate.  Within it, each DRP gets its own Results only.
@@ -788,7 +814,7 @@ void Teb::_tryPost(const ResultDgram* rdg, const EbEvent* event)
   auto add = [&](const EbDgram* const* ctrb)
   {
     auto src = (*ctrb)->xtc.src.value();
-    _append(src, bufIndex(src, *ctrb), rdg);
+    _append(src, bufIndex(src, *ctrb), rdg, size);
   };
   for (auto ctrb = event->begin();  ctrb != event->end();  ++ctrb)  add(ctrb);
   for (auto ctrb = event->obegin(); ctrb != event->oend(); ++ctrb)  add(ctrb);
@@ -803,7 +829,7 @@ void Teb::_tryPost(const ResultDgram* rdg, const EbEvent* event)
   }
 }
 
-void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg)
+void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg, size_t size)
 {
   if (idx >= _prms.numBuffers[dst]) [[unlikely]]
   {
@@ -813,19 +839,27 @@ void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg)
     abort();
   }
 
+  if (idx * _maxResultSize + size > _prms.numBuffers[dst] * _maxResultSize) [[unlikely]]
+  {
+    logging::critical("%s:\n  %s Result of %zu B at index %u overruns the Results region of DRP %u",
+                      __PRETTY_FUNCTION__, TransitionId::name(rdg->service()), size, idx, dst);
+    abort();
+  }
+
   // A span is posted as one write, so it holds consecutive indices only
   auto& span = _spans[dst];
   auto  bit = 1ull << dst;
-  if ((_spanDsts & bit) && ((idx != span.first + span.count) || (span.count == _prms.maxEntries)))
+  if ((_spanDsts & bit) && ((idx != span.first + span.count) || (span.count == _prms.maxEntries) || span.tail))
     _post(dst);
   if (!(_spanDsts & bit))
   {
-    span     = {idx, 0};
+    span     = {idx, 0, 0};
     _spanDsts |= bit;
   }
 
-  memcpy(_mirrors[dst] + idx * _maxResultSize, rdg, _maxResultSize);
+  memcpy(_mirrors[dst] + idx * _maxResultSize, rdg, size);
   ++span.count;
+  span.tail = size - _maxResultSize;
 }
 
 void Teb::_postAll()
@@ -851,6 +885,7 @@ void Teb::_post(unsigned dst)
   uint64_t data   = ImmData::value(ImmData::NoResponse_Buffer, _prms.id, span.first);
 
   last->setEOL();                       // Terminate the batch
+  extent += span.tail;
 
   if (_prms.verbose >= VL_BATCH) [[unlikely]]
   {

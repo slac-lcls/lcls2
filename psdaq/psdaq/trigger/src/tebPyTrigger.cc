@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <chrono>
 #include <vector>
+#include <algorithm>
 
 #include <unistd.h>
 #include <string>
@@ -45,6 +46,7 @@ namespace Pds {
                  const Pds::EbDgram**       end,
                  Pds::Eb::ResultDgram&      result) override;
       void transition(Pds::Eb::ResultDgram& result) override;
+      size_t configureSize() const override { return MaxConfigureSize; }
       void shutdown() override;
       void cleanup();
     private:
@@ -60,6 +62,9 @@ namespace Pds {
       int _send(int mqId, const char*, size_t);
       int _recv(int mqId, char*, size_t, unsigned msTmo);
     private:
+      // Must fit every DRP's Results region from index 0, or the TEB refuses Configure
+      static constexpr size_t MaxConfigureSize = 16 * 1024;
+    private:
       std::string _connectMsg;
       std::string _pythonScript;
       unsigned    _rogRsrvdBuf[Pds::Eb::NUM_READOUT_GROUPS];
@@ -73,6 +78,7 @@ namespace Pds {
       int                _resShmId;
       std::vector<void*> _inpData;
       void*              _resData;
+      size_t             _resSize;
     };
   };
 };
@@ -96,7 +102,8 @@ Pds::Trg::TebPyTrig::TebPyTrig() :
   _resMqId (0),
   _inpShmId(0),
   _resShmId(0),
-  _resData (nullptr)
+  _resData (nullptr),
+  _resSize (0)
 {
   _tebPyTrigger = this;
 
@@ -179,6 +186,7 @@ int Pds::Trg::TebPyTrig::configure(const json&              connectMsg,
   _inpData  .clear();
   _resShmId = 0;
   _resData  = nullptr;
+  _resSize  = 0;
 
   return rc;
 }
@@ -355,6 +363,8 @@ int Pds::Trg::TebPyTrig::initialize(const std::vector<size_t>& inputsSizes,
     inpData     = (char*)inpData + inputsSizes[i];
   }
 
+  _resSize = resultsSize;                // What the TEB's Result buffer holds
+
   // Round up to an integral number of pages
   resultsSize = (resultsSize + pageSize - 1) & ~(pageSize - 1);
 
@@ -517,9 +527,9 @@ void Pds::Trg::TebPyTrig::event(const Pds::EbDgram* const* start,
   //  result = *(Pds::Eb::ResultDgram*)_resData;
 
   Pds::Eb::ResultDgram* r = (Pds::Eb::ResultDgram*)_resData;
-  // The Python result types count their fields in the payload a second time, and a Cube
-  // Configure appends JSON: copy only what the Result buffer holds (Trigger::size())
-  memcpy((void*)&result, r, sizeof(*r));
+  // A Configure may carry a payload, which the TEB forwards; the Python result types
+  // count their fields in the payload a second time, so this may copy a little extra
+  memcpy((void*)&result, r, std::min(sizeof(Pds::EbDgram) + r->xtc.sizeofPayload(), _resSize));
 }
 
 void Pds::Trg::TebPyTrig::transition(Pds::Eb::ResultDgram& result)
