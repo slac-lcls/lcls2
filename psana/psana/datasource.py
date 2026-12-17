@@ -240,9 +240,14 @@ def DataSource(*args, **kwargs):
         elif mode == "none":
             return SerialDataSource(*args, **kwargs)
 
+        elif mode == "legate":
+            # Imported lazily: legate/cupynumeric exist only in legate_env.
+            from psana.psexp.legate_ds import LegateDataSource
+            return LegateDataSource(*args, **kwargs)
+
         else:
             raise InvalidDataSource(
-                "Incorrect mode. DataSource mode only supports either mpi or none (non parallel mode)."
+                "Incorrect mode. DataSource mode only supports mpi, none or legate."
             )
 
     # ==== from XTC file(s) ====

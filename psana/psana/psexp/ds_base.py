@@ -83,7 +83,10 @@ class DsParms:
                 raise TypeError("gpu_fn must be a GpuTask declaration")
             if not self.gpu_enabled:
                 raise ValueError("gpu_fn requires gpu_det or hybrid_det")
-            self.gpu_fn.validate_detectors(self.gpu_detector_names)
+            # gpu_det is exclusive: it removes the stream from the CPU batch, so
+            # a binning detector named there would be missing for every event.
+            self.gpu_fn.validate_detectors(
+                self.gpu_detector_names, exclusive=self._detector_names(self.gpu_det))
         if self.gpu_d2h_chunk_size:
             raise ValueError("gpu_d2h_chunk_size is retired: automatic calibrated-image D2H was removed")
         if type(self.gpu_bulk_target_bytes) is not int:
