@@ -95,9 +95,13 @@ def test_failure_with_two_pending_owners_drains_every_read(
         if failure == 'cpu':
             # Both reads are still pending. A failed first collection during
             # close must not prevent the other owner from being drained.
+            assert all(f.gets == 0 for f in io.futures)
             io.fail_get = 0
             with pytest.raises(RuntimeError, match='completion'):
                 m.close()
+            assert all(f.gets == 1 for f in io.futures)
+            assert not m._gpu_submissions and m.event_pool.reserved_count == 0
+            assert m._gpu_budget._held == 0 and not m._closed
         m.close()
     assert all(f.gets == 1 for f in io.futures)
     assert all(h.closed for h in io.handles)

@@ -89,6 +89,7 @@ def test_early_close_cancels_future_small_group_uses(io, monkeypatch, mixed_pack
 
 def assert_closed(m, io):
     assert m._closed and not m.event_pool.active_count
+    assert not m._gpu_submissions and not m.event_pool.reserved_count
     assert not m._group_inputs.live_keys and not m.gpu_reader._pending
     assert not any(m.gpu_reader._input_holds.values())
     assert m._gpu_budget._held == 0

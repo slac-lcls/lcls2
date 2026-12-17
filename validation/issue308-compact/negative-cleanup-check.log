@@ -1,0 +1,23 @@
+Controlled host-only mutation: stop cleanup after first failed read owner; leave later owners for retry.
+Production files are unchanged; method replacement lasts only for each selected test.
+cwd: /sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation
+/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/lib/python3.9/site-packages/pytest_asyncio/plugin.py:208: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_failure_with_two_pending_owners_drains_every_read[cpu-False] _______
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:102: in test_failure_with_two_pending_owners_drains_every_read
+    assert all(f.gets == 1 for f in io.futures)
+E   assert False
+E    +  where False = all(<generator object test_failure_with_two_pending_owners_drains_every_read.<locals>.<genexpr> at 0x7f4dd488bc80>)
+_______ test_failure_with_two_pending_owners_drains_every_read[cpu-True] _______
+psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py:102: in test_failure_with_two_pending_owners_drains_every_read
+    assert all(f.gets == 1 for f in io.futures)
+E   assert False
+E    +  where False = all(<generator object test_failure_with_two_pending_owners_drains_every_read.<locals>.<genexpr> at 0x7f4dd47c5350>)
+=========================== short test summary info ============================
+FAILED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-False]
+FAILED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-True]
+2 failed, 14 deselected in 0.69s

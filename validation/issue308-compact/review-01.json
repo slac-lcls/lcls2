@@ -1,0 +1,43 @@
+{
+  "reviewed_commit": "51f8b4b1b990cf74a9f1e9a15e720fd69d62e13f",
+  "verdict": "changes_requested",
+  "summary": "Test consolidation and documentation changes against cleanup base b456ef05c are mostly sound: the grouped failure matrix retains the deleted standalone test's [1,1,0]/single-owner/zero-hold checks, the audit and focused-tests.log agree on 51 passing IDs across the three host modules, and the README, user_kernels.md and design.md statements match the inspected _fill_gpu_reads, _wait_gpu_read, _drain_pending_gpu_read, _retire_issue_and_yield, the _process_batch FIFO loop and EventPool.submit (no explicit default-stream join; comment at gpu_stream.py:254). One blocking coverage loss: the deleted synthetic test in test_gpu_submission_ownership.py pinned that a single cleanup drain attempts every per-dgram owner after a completed-read failure and leaves no registry/hold/reservation when it raises. Its designated replacement (the 'cpu' case in test_gpu_concurrent_admission.py) only asserts after a second, successful close, so a regression that stopped at the first failed owner would still pass for the per-dgram path. The grouped path remains pinned by test_close_drains_every_group_key_even_when_first_fails. Fix is two assertions inside the existing test; no runtime change is needed. One low non-blocking note on a dropped post-close assertion in the group-runtime matrix.",
+  "checks": [
+    "Read validation/issue308-compact/audit.md and focused-tests.log; log lists 51 PASSED IDs (11 ownership + 16 concurrent admission + 24 group runtime) matching the audit's '51 tests in 0.62 s'.",
+    "Compared each deleted test's assertions (from the supplied diff) with the surviving real-controller cases in test_gpu_group_runtime.py and test_gpu_concurrent_admission.py.",
+    "Inspected gpu_events.py _issue_gpu_read, _fill_gpu_reads, _wait_gpu_read, _drain_pending_gpu_read, _release_submission, _retire_issue_and_yield, _process_batch (lines 1543-1771), _close_resources and close.",
+    "Inspected gpu_kvikio_read.py wait_batch (failed reads are marked completed before raising) and gpu_input_group.py drain_reads/read/reads_complete.",
+    "Inspected gpu_stream.py EventPool.submit (lines 224-436) for the removed null-stream join claim; only failure-path stream.synchronize remains.",
+    "Checked design.md intro and lines 260-325, README.md lines 43-50 and user_kernels.md lines 56-60 against the above code paths.",
+    "Confirmed the two-slot A/B/C walkthrough in design.md matches _process_batch: fill reserves A,B; C blocked until begin_retire_next frees slot 0.",
+    "Confirmed the fake io fixture in test_gpu_bulk_read.py counts Future.get exactly once and injects fail_get/fail_submit/short by request number."
+  ],
+  "limitations": [
+    "Read-only review: no tests were executed; pass/fail status is taken from the committed focused-tests.log.",
+    "Could not verify the test or runtime SHA-256 hashes, the byte comparison against 0df637d1c, or that the installed package at the kvikio-c-01 worktree path in the log matches this worktree's sources.",
+    "The log command uses relative test paths and does not record the working directory, so which worktree's test files were collected cannot be confirmed from the log alone.",
+    "The claim that stock KvikIO CPU-fallback copies wait on legacy default-stream work rests on the C experiment described in audit.md/design.md; the external captures and KvikIO source were not inspected.",
+    "Git history and the cleanup-base diff were not independently reproduced; the coordinator-supplied diff was treated as evidence and cross-checked against the current files.",
+    "GPU integration tests and full suites were not rerun, per agreed scope."
+  ],
+  "findings": [
+    {
+      "id": "TC-01",
+      "severity": "medium",
+      "blocking": true,
+      "file": "psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py",
+      "line": 99,
+      "evidence": "The deleted test_cleanup_attempts_each_registered_owner_after_a_completed_read_error asserted, immediately after the failing _drain_pending_gpu_read, that waits == [a, b], _gpu_submissions is empty, held == 0 and reserved_count == 0, and that a's hold was released before b's wait. audit.md line 33 says the extended 'cpu' case replaces it for both paths. The replacement runs `with pytest.raises(...): m.close()` then `m.close()` and only checks gets == 1 / empty registry / zero hold after the second close (lines 102-105). gpu_kvikio_read.py:413 marks a failed read completed, so gpu_events.py:1477-1478 releases owner 0 even if the loop at 1467 stopped after its first error; the second close would then drain owner 1 and every final assertion would still pass. For grouped=True the contract remains pinned by test_gpu_group_runtime.py:551-557 (asserts [1,1,1] and empty registry right after the failing close); for grouped=False (per-dgram wait_batch branch at gpu_events.py:1471-1472) no remaining test asserts single-drain completeness.",
+      "requested_change": "Inside the `if failure == 'cpu':` block, after the failing close and before the retry close, add assertions that the first drain already attempted every owner and released everything, e.g. `assert all(f.gets == 1 for f in io.futures)`, `assert not m._gpu_submissions and m.event_pool.reserved_count == 0`, `assert m._gpu_budget._held == 0`, and `assert not m._closed`. Optionally also assert `io.futures[1].gets == 0` is False only before close to keep the 'both pending' premise explicit. No production change."
+    },
+    {
+      "id": "TC-02",
+      "severity": "low",
+      "blocking": false,
+      "file": "psana/psana/tests/gpu/unit/test_gpu_group_runtime.py",
+      "line": 116,
+      "evidence": "The deleted test_failed_first_group_wait_still_collects_second_before_reader_close ended with `assert not m._gpu_submissions and not m.event_pool.reserved_count` after close. The folded fail_get-0 case relies on assert_closed (lines 90-97), which checks _closed, active_count, live_keys, reader _pending, input holds, held bytes, windows, gets and handles but not the controller registry or reservation count. Coverage is largely implied because _closed is only set after _drain_pending_gpu_read returns, so this is a style/robustness note.",
+      "requested_change": "Optional: add `assert not m._gpu_submissions and not m.event_pool.reserved_count` to assert_closed so every caller in the module retains the explicit post-close ownership check."
+    }
+  ]
+}

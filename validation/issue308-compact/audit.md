@@ -39,12 +39,15 @@ test framework or combining unrelated failure contracts into one large test.
 | integration/test_gpu_producer_device.py | Keep actual CuPy current-stream inheritance/restoration, two distinct execution streams and exact arithmetic; the host no-join test cannot establish these device semantics. |
 | Remaining six modified fixtures/tests | Retain minimal initialization/signature/instrumentation migrations: gpu_group_fixture.py, test_gpu_admission_device.py, group_test_support.py, test_gpu_process_batch_transitions.py, test_gpu_producer.py and test_gpu_task.py. Existing assertions remain. |
 
-Regression test code is 30 physical lines smaller (+17/-47 versus the audit start),
+Regression test code is 25 physical lines smaller (+22/-47 versus the audit start),
 with one fewer collected test instance. Against original feature base `ad27ccad8`,
-the 14 test files now total +867/-28 (previously +894/-25). No new helper layer or GPU workload was
-introduced. All affected host modules passed: **51 tests in 0.62 s**. The log
+the 14 test files now total +872/-28 (previously +894/-25). No new helper layer or GPU workload was
+introduced. All affected host modules passed: **51 tests in 0.61 s**. The round-two log
 records the command, every test ID, test hashes, actual import and runtime hashes.
 This is focused verification of the cleanup, not a new full-suite/device acceptance.
+A host-only negative control that stops at the first failed owner is rejected by
+both grouped/per-dgram cases at the immediate post-error assertion. Production
+files were not modified; see negative-cleanup-check.log.
 
 ## Documentation consistency
 

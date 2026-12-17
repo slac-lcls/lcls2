@@ -5,11 +5,19 @@
   "runtime_unchanged": true,
   "runtime_commit": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
   "checks": [
-    "51 focused host tests passed",
+    "51 focused host tests passed (round two)",
+    "both cleanup negative-control cases fail at intended assertion",
     "installed/source/reviewed runtime byte equality",
+    "54 local documentation link targets exist",
     "git diff --check passed"
   ],
-  "round": 1,
+  "round": 2,
   "round_limit": 3,
-  "review_pending": true
+  "review_pending": true,
+  "prior_code": "51f8b4b1b990cf74a9f1e9a15e720fd69d62e13f",
+  "prior_verdict": "changes_requested",
+  "findings_fixed_pending_review": [
+    "TC-01",
+    "TC-02"
+  ]
 }

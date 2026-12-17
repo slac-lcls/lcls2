@@ -1,0 +1,80 @@
+{
+  "command": [
+    "/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "-rA",
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py",
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py",
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_group_runtime.py"
+  ],
+  "cwd": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation",
+  "python": "3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) \n[GCC 13.3.0]",
+  "psana_import": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/psana/install_psana/lib/python3.9/site-packages/psana/__init__.py",
+  "runtime_commit": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+  "test_sha256": {
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py": "c7dfc960a2dcf9101e706b6d37ba7c1b40f645aef79789868c09a6c2feccb135",
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py": "4970681fa62fefad2d221fdbd546ba24179566a3d325e04a58e2bfb8f138202f",
+    "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/implementation/psana/psana/tests/gpu/unit/test_gpu_group_runtime.py": "fb0ff799e05258c7a1b89f9a7c4969ed132f6e8b078ca50c9d9d699bd1dcae29"
+  }
+}
+/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/lib/python3.9/site-packages/pytest_asyncio/plugin.py:208: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...................................................                      [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_distinct_reservations_exhaust_capacity_without_advancing_submission
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_stale_foreign_and_duplicate_reservations_do_not_release_other_owner
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_reservation_cannot_be_bypassed_or_submitted_out_of_order
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_cancelling_head_keeps_later_reservation_behind_ring_head
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_failed_execution_transfers_reservation_only_when_quarantined[False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_failed_execution_transfers_reservation_only_when_quarantined[True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_ready_read_retains_its_token_hold_and_captured_context_until_submit
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_unknown_read_completion_keeps_claim_and_hold_until_cleanup_retry
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_trim_rejects_reserved_slots_and_read_records
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_manager_releases_unused_hold_but_not_quarantined_execution
+PASSED psana/psana/tests/gpu/unit/test_gpu_submission_ownership.py::test_early_close_drains_per_dgram_owner_before_reader_close_once
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[1-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[1-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_controller_fills_reads_before_wait_and_refills_in_order[2-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[read-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[read-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[cpu-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[submit-False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_failure_with_two_pending_owners_drains_every_read[submit-True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_max_events_and_generator_close_release_prefetched_reads[False]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_max_events_and_generator_close_release_prefetched_reads[True]
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_multiple_records_keep_separate_holds_and_fifo_submission
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_real_pre_io_pressure_submits_pending_then_trims_and_retries
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_ordered_admission_query_never_skips_an_occupied_head
+PASSED psana/psana/tests/gpu/unit/test_gpu_concurrent_admission.py::test_parser_exhaustion_fails_before_io_and_returns_execution_claim
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_interleaves_requests_and_releases_all_group_inputs[1048576-5]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_interleaves_requests_and_releases_all_group_inputs[20-10]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_early_close_cancels_future_small_group_uses
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_partial_io_failure_drains_all_groups[fail_submit-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_partial_io_failure_drains_all_groups[fail_get-0]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_partial_io_failure_drains_all_groups[fail_get-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_partial_io_failure_drains_all_groups[short-1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_parser_failure_returns_holds_and_keeps_close_retryable
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_max_events_retires_undelivered_planned_uses[1]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_max_events_retires_undelivered_planned_uses[3]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_max_events_retires_undelivered_planned_uses[7]
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_missing_streams_partial_tail_and_two_batches
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_minimum_event_budget_rejects_before_io
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_retained_view_blocks_next_batch_and_close_until_released
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_controller_yields_transitions_after_the_events_they_follow
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_transition_completion_failure_preserves_owner_and_retries
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_hybrid_cpu_envelopes_keep_their_payload
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_packet_plan_scopes_events_before_a_trailing_beginstep
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_a_replayed_beginstep_does_not_advance_the_generation_twice
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_submission_uses_the_subbatch_scope_not_the_advanced_generation
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_every_subbatch_of_a_packet_carries_the_same_scope
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_partial_group_pressure_cannot_retry_or_release_the_read_owner
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_close_drains_every_group_key_even_when_first_fails
+PASSED psana/psana/tests/gpu/unit/test_gpu_group_runtime.py::test_group_submission_uses_its_captured_context
+51 passed in 0.61s
