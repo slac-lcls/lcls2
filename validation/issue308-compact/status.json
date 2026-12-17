@@ -1,0 +1,15 @@
+{
+  "phase": "implementation-review",
+  "scope": "Compact issue308 tests and align docs; full correctness/performance campaigns deferred",
+  "base": "b456ef05c74547e703df5c761b67afd63d11d518",
+  "runtime_unchanged": true,
+  "runtime_commit": "0df637d1cfd24fdd40307394b27ca716c6bf548c",
+  "checks": [
+    "51 focused host tests passed",
+    "installed/source/reviewed runtime byte equality",
+    "git diff --check passed"
+  ],
+  "round": 1,
+  "round_limit": 3,
+  "review_pending": true
+}

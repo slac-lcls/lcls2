@@ -92,6 +92,12 @@ def test_failure_with_two_pending_owners_drains_every_read(
         assert m._input_batch_id == batch_id
         assert not m.event_pool.active_count
     finally:
+        if failure == 'cpu':
+            # Both reads are still pending. A failed first collection during
+            # close must not prevent the other owner from being drained.
+            io.fail_get = 0
+            with pytest.raises(RuntimeError, match='completion'):
+                m.close()
         m.close()
     assert all(f.gets == 1 for f in io.futures)
     assert all(h.closed for h in io.handles)

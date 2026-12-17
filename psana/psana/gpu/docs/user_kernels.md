@@ -53,7 +53,8 @@ function or a worker's `process()`. Ordinary CuPy operations therefore use that
 stream without another `with stream:` in user code. Psana restores the caller's
 current stream when the callback returns.
 
-Submission does not synchronize unrelated default-stream work. A helper that
+Execution submission has no explicit default-stream join; this does not remove
+the default-stream ordering of stock KvikIO's CPU-fallback copies. A helper that
 explicitly switches streams must establish producer-readiness and consumer-done
 dependencies and retain its storage; publishing or retaining an array alone does
 not establish cross-stream ordering. Prefer keeping work on the supplied stream.

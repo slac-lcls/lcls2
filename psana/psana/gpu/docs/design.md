@@ -1,9 +1,10 @@
 # Current GPU pipeline design
 
-Reviewed against the implementation at `fa40ec52a` on 2026-09-29, with the
-subsequent GPU default batch-size change to 20 included below. External
-algorithms are unchanged since `6ba5fa586`. This is the implemented
-experiment/run path for `RunSerial` and MPI `RunParallel`.
+The base design was reviewed at `fa40ec52a` on 2026-09-29. This page includes
+the subsequent GPU default batch-size change to 20 and issue #308 concurrency
+changes through runtime commit `0df637d1c`. External algorithms are unchanged
+since `6ba5fa586`. This is the implemented experiment/run path for `RunSerial`
+and MPI `RunParallel`.
 
 ## Responsibilities and execution flow
 
@@ -38,9 +39,9 @@ RunParallel.events -> _events_impl -> BigDataNode.start
 ```
 
 `_batch_envelopes` posts a request for the next EB batch before yielding the
-current one. `GpuEventManager` does not own MPI communication. It can issue one
-GPU read ahead of CPU event materialization, waits for that read, then submits
-the GPU execution. CPU and GPU event identity remains correlated by timestamp
+current one. `GpuEventManager` does not own MPI communication. It fills available
+execution slots with independent subbatch reads before CPU event materialization,
+then collects reads and submits GPU work in order. CPU and GPU event identity remains correlated by timestamp
 and original batch event index. No separate GPU event loop is required in user
 code. In serial mode `RunSerial` owns a `GpuEventManager` iterator fed by the
 SMD reader/EventBuilder, and materializes the same public Event interface.
@@ -282,7 +283,7 @@ before raising; unknown completion retains both the reservation and hold for a
 retry. Cache trimming requires no occupied executions, reserved slots or read
 records, so it cannot invalidate an outstanding growth estimate.
 
-Stage two fills empty execution slots with pending reads before CPU envelope
+The controller fills empty execution slots with pending reads before CPU envelope
 preparation and before collecting the next read. For an empty two-slot pool and
 subbatches A/B/C, it issues A and B, waits/submits A then B, and admits C after
 ordered retirement releases slot 0. Each pending record reserves the exact parser
@@ -304,7 +305,7 @@ owners cannot be reentered; later records after a failed head are drained only b
 cleanup. Public delivery, submission and retirement remain ordered. max_events
 still controls selected envelopes while every planned subbatch is submitted.
 
-This stage establishes multiple outstanding subbatch reads when multiple slots
+Multiple subbatch reads can be outstanding when multiple slots
 are free, notably at startup or after a flush. With a full ring, existing ordered
 retirement normally still allows one pending read plus depth-1 executions.
 The unconditional null-stream join at execution submission has been removed;

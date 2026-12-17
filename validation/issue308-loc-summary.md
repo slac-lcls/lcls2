@@ -1,5 +1,9 @@
 # Issue 308 change inventory, 2026-12-17
 
+Historical snapshot recorded with `b456ef05c`. Subsequent test/doc cleanup is
+recorded in [the compactness audit](issue308-compact/audit.md); these original
+counts are retained rather than presented as the latest branch totals.
+
 Comparison: original feature-branch base `ad27ccad866b4f2b6c11e3b8a60522a83854d4de` to the current issue308 branch plus the decision/PR-description records in this commit. This is the cumulative stages 1–3 and profiling work, not only the latest C experiment. The base is the recorded original features/psana2-gpu starting point; no claim that it is the current remote feature tip.
 
 Counts are Git added/deleted physical lines, including comments and blank lines. They are not final file lengths or semantic LOC. Generated evidence is separated from executable code and maintained documentation. Unrelated untracked `slurm-63258886.out`, external builds/Nsight reports, and this inventory itself are excluded. C files remain archived experiment tooling; stock KvikIO is the selected runtime dependency.

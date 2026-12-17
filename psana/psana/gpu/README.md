@@ -44,8 +44,10 @@ The callback runs with the supplied CUDA stream already current, before public
 event delivery. Ordinary CuPy operations in `process()` or a function callback
 do not need an additional `with stream:`. Keep task declarations, factories and
 constructors host-only (no CUDA allocations or launches); allocate persistent
-worker device state in `begin_run` through `ctx.state`. Submission does not join unrelated default-stream work. Helpers that
-explicitly use another stream must manage dependencies and storage lifetimes.
+worker device state in `begin_run` through `ctx.state`. Execution submission has
+no explicit default-stream join. Stock KvikIO's CPU-fallback copies can still
+wait for legacy default-stream work. Helpers that explicitly use another stream
+must manage dependencies and storage lifetimes.
 
 Automatic result copies use `gpu_d2h_pinned_bytes` (64 MiB per BD by default).
 Allow enough reusable pinned capacity for outstanding publication groups to avoid

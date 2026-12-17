@@ -9,8 +9,6 @@ from test_gpu_input_window import Token
 from psana.gpu.gpu_input_group import InputGroupPool
 from psana.gpu.gpu_input_window import InputWindow
 from psana.gpu.gpu_kvikio_read import KvikioGpuReader
-
-
 from psana.gpu.gpudgram.batch import GpuXtcBatchPool
 
 
@@ -99,13 +97,21 @@ def assert_closed(m, io):
     assert all(h.closed for h in io.handles)
 
 
-@pytest.mark.parametrize('failure', ['fail_submit', 'fail_get', 'short'])
-def test_controller_partial_io_failure_drains_all_groups(io, monkeypatch, mixed_packet, failure):
+@pytest.mark.parametrize('failure,index', [
+    ('fail_submit', 1), ('fail_get', 0), ('fail_get', 1), ('short', 1),
+])
+def test_controller_partial_io_failure_drains_all_groups(io, monkeypatch, mixed_packet, failure, index):
     m = build(io, monkeypatch)
-    setattr(io, failure, 1)  # first request succeeded; second request fails
+    setattr(io, failure, index)
     packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
     with pytest.raises(RuntimeError, match='file='):
         list(m._process_batch({}, {0: (packet, [])}, {}))
+    if failure == 'fail_get' and index == 0:
+        # The failed owner's second group drains before the error returns;
+        # the next owner's read remains pending until close.
+        assert [f.gets for f in io.futures] == [1, 1, 0]
+        assert len(m._gpu_submissions) == m.event_pool.reserved_count == 1
+        assert m._gpu_budget._held == 0
     m.close()
     assert_closed(m, io)
     m.close()  # terminal cleanup must not retrieve futures twice
@@ -534,26 +540,10 @@ def test_partial_group_pressure_cannot_retry_or_release_the_read_owner(io, monke
     assert_closed(m, io)
 
 
-def test_failed_first_group_wait_still_collects_second_before_reader_close(io, monkeypatch, mixed_packet):
-    m = build(io, monkeypatch)
-    packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
-    io.fail_get = 0
-    with pytest.raises(RuntimeError, match='completion'):
-        list(m._process_batch({}, {0: (packet, [])}, {}))
-    assert len(io.futures) == 3 and [f.gets for f in io.futures] == [1, 1, 0]
-    assert len(m._gpu_submissions) == m.event_pool.reserved_count == 1
-    assert m._gpu_budget._held == 0
-    m.close()
-    assert_closed(m, io)
-    assert not m._gpu_submissions and not m.event_pool.reserved_count
-
-
 def test_close_drains_every_group_key_even_when_first_fails(io, monkeypatch, mixed_packet):
     m = build(io, monkeypatch)
     packet = mixed_packet(n_events=12, fast_size=10, slow_size=1024**2, interval=3)
-    owner_seen = []
     def stop_before_wait(owner):
-        owner_seen.append(owner)
         raise RuntimeError('stop before collection')
     monkeypatch.setattr(m, '_wait_gpu_read', stop_before_wait)
     with pytest.raises(RuntimeError, match='stop before collection'):

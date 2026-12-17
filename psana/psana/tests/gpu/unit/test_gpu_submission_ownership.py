@@ -246,32 +246,6 @@ def test_manager_releases_unused_hold_but_not_quarantined_execution(monkeypatch)
     assert pool.active_count == 0
 
 
-def test_cleanup_attempts_each_registered_owner_after_a_completed_read_error(pool):
-    # Exercise cleanup's registry independently of the stage-one serial admission
-    # guard. Each record has its own hold, and no two holds are entered together.
-    from psana.gpu.gpu_events import _GpuSubmission
-    manager, _ = manager_with_read(pool)
-    a, b = NS(completed=False), NS(completed=False)
-    owners = [_GpuSubmission(None, pool.reserve_slot(slot), 0, None,
-                             hold=manager._gpu_budget.hold(size), pending=pending)
-              for slot, size, pending in ((0, 30, a), (1, 40, b))]
-    manager._gpu_submissions = dict(enumerate(owners))
-    waits = []
-    def wait(pending):
-        waits.append(pending)
-        pending.completed = True
-        if pending is a:
-            raise RuntimeError('first read failed after completion')
-        assert manager._gpu_budget._held == 40
-    manager.gpu_reader.wait_batch = wait
-    with pytest.raises(RuntimeError, match='first read failed'):
-        manager._drain_pending_gpu_read()
-    assert waits == [a, b] and not manager._gpu_submissions
-    assert manager._gpu_budget._held == 0 and pool.reserved_count == 0
-    manager._drain_pending_gpu_read()
-    assert waits == [a, b]
-
-
 def test_early_close_drains_per_dgram_owner_before_reader_close_once(pool):
     manager, pending = manager_with_read(pool)
     manager._closed = manager._closing = False
