@@ -149,12 +149,26 @@ key space fixed for the run. Undeclared outputs may use the plain
 
 See `examples/fly_bin_cube.py:117-123` (`declared_outputs`) for this in use.
 
-**Sizing:** a declared output currently costs more device memory than its own
-size. Each GPU holds a full `(keys, *shape)` accumulator per scope in psana's
-share of the device, and the merge launch gives every point a reduction
-instance of the whole output inside `--fbmem`. For the example above with
-`n_bins=64`, `n_segments=32`, that is 8 GiB per copy, so budget for the
-accumulator *and* the reduction instance on top of the worker banks.
+**Sizing:** a declared output costs several times its own size in device
+memory. Per GPU, for one (output, scope), with `C` = `keys * prod(shape) *
+itemsize`:
+
+| | default path | `PS_LEGATE_AGG_FOLD=1` |
+| --- | --- | --- |
+| accumulator (psana's share) | `C` | `C` |
+| merge instance (`--fbmem`) | `C`, broadcast to every point | publish row `C` + gather tile `C` |
+| merged result | `C` | `C / P` |
+| **peak per GPU** | **~2C** | **~3C** |
+
+For the example above (`n_bins=64`, `n_segments=32`) `C` is 8 GiB, so budget
+~16 GiB per GPU on the default path and ~25 GiB with the fold flag, on top of
+the worker banks. At 256 bins neither fits an 80 GB A100.
+
+The fold path trades footprint for movement: each GPU pulls only the off-GPU
+blocks — `(P-1)/P` of one copy — and nothing is folded from broadcast
+instances. Its gather tile is `(W, P)` with `W * P == keys * prod(shape)`, i.e.
+a full output, which is why its peak is higher rather than lower. That is why
+it is off by default.
 
 ## Environment variables
 
