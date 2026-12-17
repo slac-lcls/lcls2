@@ -37,7 +37,12 @@ Collection
     Each rank yields events of the tiles it owns (round robin over task
     points).  An event's results are the rows of its batch's tile, mapped by
     GPUBAT1 batch_event_index.  Materialisation is lazy: get_child_store()
-    gives a device view of the owned tile (this is the Legion fence).
+    gives a device view of the owned tile (this is the Legion fence).  That
+    fence only covers the task's copies because the task body drains them
+    before returning and Legate issues a device-wide cuCtxSynchronize at the
+    end of every GPU task -- see the elide_device_ctx_sync note in
+    legate_tasks.py; the copies run on psana's slot streams, which Legate does
+    not track.
 
 Environment
 -----------
@@ -418,28 +423,85 @@ class LegateRun(RunSerial):
         # behaviour, so this can over-allocate but never under-allocate.
         step_ts = [int(b) for b in ctx.scope_begin_ts] if step_emits else []
         scopes = [(b, False) for b in step_ts] + [(None, True)]
+        # Delivery is by key BLOCK, not by key: each rank maps one block of the
+        # merged store and copies only that, instead of every rank copying the
+        # whole cube to its host.  One block per rank, so every rank issues the
+        # same number of inline mappings -- the same constraint tile_layout
+        # obeys by making n_tasks a multiple of n_ranks.  The key dimension is
+        # padded to n_ranks*key_block so the tiling is exact (ragged tilings are
+        # avoided everywhere else here too); the padding keys are never touched
+        # and stay zero.
+        # PS_LEGATE_AGG_FOLD=1 selects the mailbox path (publish to own tile,
+        # then fold by owner).  One block per POINT there, so the fold runs on
+        # every GPU; the reduction path needs only as many blocks as there are
+        # ranks to deliver.  Either way n_blocks is a multiple of n_ranks, so
+        # every rank maps the same number of blocks.
+        fold = bool(getattr(lt, "_AGG_FOLD", False)) and getattr(lt, "bd_agg_fold", None)
+        n_blocks = n_points if fold else n_ranks
+        self._agg_parts = {}
         for tag, name in enumerate(ctx.agg_names):
             agg = ctx.agg_layouts[name]
             layout = agg.layout()
+            key_block = -(-agg.keys // n_blocks)        # ceil
+            padded_keys = key_block * n_blocks
             for begin_ts, _run_level in scopes:
-                stores = {}
+                stores, parts, pub, fold_in, shapes = {}, {}, {}, {}, {}
                 for fname, (shape, dt) in layout.items():
                     lt_dt = dtype_of.get(np.dtype(dt))
                     if lt_dt is None:
                         raise TypeError(f"Aggregate {name!r}.{fname}: unsupported dtype {dt}")
-                    st = rt.create_store(lt_dt, (agg.keys,) + tuple(shape))
-                    rt.issue_fill(st, 0)
+                    shape = tuple(shape)
+                    shapes[fname] = shape
+                    if fold:
+                        # Flattened 2-D so one tiling works for any row shape,
+                        # as the wave output stores do.  W is one block's
+                        # payload; see the mailbox comment in legate_tasks.
+                        elems = max(1, int(np.prod(shape, dtype=np.int64)))
+                        w = key_block * elems
+                        src = rt.create_store(lt_dt, (n_points, padded_keys * elems))
+                        rt.issue_fill(src, 0)
+                        st = rt.create_store(lt_dt, (n_blocks, w))
+                        rt.issue_fill(st, 0)
+                        pub[fname] = src.partition_by_tiling(
+                            tile_shape=(1, padded_keys * elems))
+                        # Transposed, so the colour space is (n_blocks, 1) and
+                        # point d gets its own block from every source.
+                        fold_in[fname] = src.transpose((1, 0)).partition_by_tiling(
+                            tile_shape=(w, n_points))
+                        parts[fname] = st.partition_by_tiling(tile_shape=(1, w))
+                    else:
+                        st = rt.create_store(lt_dt, (padded_keys,) + shape)
+                        rt.issue_fill(st, 0)
+                        parts[fname] = st.partition_by_tiling(
+                            tile_shape=(key_block,) + shape)
                     stores[fname] = st
+                owned = list(range(nid, n_blocks, n_ranks))
+                self._agg_parts[(name, begin_ts)] = (parts, key_block, agg.keys,
+                                                     shapes, owned, bool(fold))
                 # keys counters + one trailing "GPUs that reported this step
                 # truncated" counter
                 touched = rt.create_store(lg_types.int64, (agg.keys + 1,))
                 rt.issue_fill(touched, 0)
-                task = rt.create_manual_task(lt.bd_aggregate.library, lt.bd_aggregate.task_id,
+                which = lt.bd_agg_publish if fold else lt.bd_aggregate
+                task = rt.create_manual_task(which.library, which.task_id,
                                              launch_shape=(n_points, 1))
-                fields = list(stores.values())
+                fields = list(layout)
                 for k in range(4):
-                    if k < len(fields):
-                        task.add_reduction(fields[k], lg_types.ReductionOpKind.ADD)
+                    if k < len(fields) and fold:
+                        task.add_output(pub[fields[k]])
+                    elif k < len(fields):
+                        task.add_reduction(stores[fields[k]], lg_types.ReductionOpKind.ADD)
+                    elif fold:
+                        # Unused output slot of the fixed task signature.  It
+                        # must still be a PARTITION whose colour shape has the
+                        # same rank as the launch domain: a 1-D (1,) store
+                        # tiled (1,) gives a 1-D colour against a 2-D launch
+                        # and Legate rejects the whole launch with "the launch
+                        # domain must be 1D if the color shape has a different
+                        # number of dimensions".
+                        dummy = rt.create_store(lg_types.int64, (n_points, 1))
+                        rt.issue_fill(dummy, 0)
+                        task.add_output(dummy.partition_by_tiling(tile_shape=(1, 1)))
                     else:
                         dummy = rt.create_store(lg_types.int64, (1,))
                         rt.issue_fill(dummy, 0)
@@ -450,18 +512,36 @@ class LegateRun(RunSerial):
                 task.add_scalar_arg(tag, lg_types.int64)
                 task.add_scalar_arg(-1 if begin_ts is None else begin_ts, lg_types.int64)
                 task.execute()
+                if fold:
+                    # One fold launch per field: the fields have different
+                    # dtypes, so they cannot share a store, and a per-field
+                    # signature avoids four dummy stores per launch.
+                    for fname in fields:
+                        ft = rt.create_manual_task(lt.bd_agg_fold.library,
+                                                   lt.bd_agg_fold.task_id,
+                                                   launch_shape=(n_blocks, 1))
+                        ft.add_input(fold_in[fname])
+                        ft.add_input(parts[fname])
+                        ft.add_output(parts[fname])
+                        ft.add_input(token_part)
+                        ft.add_output(token_part)
+                        ft.execute()
                 self._aggregates[(name, begin_ts)] = dict(stores, _touched=touched)
 
         run_truncated = status != "complete"
-        # Control replication: every rank must issue the SAME inline mappings
-        # in the same order, so each rank maps every touched row of every
-        # (output, scope) -- one row (one key) at a time, so the host copy is
-        # bounded by one record -- and only the sink call is rank-specific.
-        # (Mapping only the rows a rank delivers made the ranks diverge and
-        # deadlock.)
+        # Control replication still requires every rank to issue the same
+        # NUMBER of inline mappings in the same order, but not the same ones:
+        # collect() already maps only the tiles a rank owns (see the `if not
+        # owns: continue` before tile() below), and that is a child of a
+        # partition every rank built identically.  What diverged before was
+        # st.slice(), which builds a fresh transform per rank -- so this maps
+        # through the shared partition instead, one block per rank.  Each rank
+        # now copies keys/n_ranks of the cube to its host rather than all of it.
         for name in ctx.agg_names:
             for begin_ts, run_level in scopes:
                 merged = self._aggregates[(name, begin_ts)]
+                (parts, key_block, n_keys, shapes,
+                 owned, is_fold) = self._agg_parts[(name, begin_ts)]
                 phys = merged["_touched"].get_physical_store()
                 counts = np.asarray(phys.get_inline_allocation()).copy()
                 del phys
@@ -470,22 +550,30 @@ class LegateRun(RunSerial):
                 # stream (here: any GPU, OR-ed over its streams) said so; the
                 # run-level record if the run did not reach EndRun.
                 truncated = run_truncated if run_level else trunc_gpus > 0
-                for key in np.flatnonzero(hit):
-                    key = int(key)
-                    fields = {}
-                    for fname, st in merged.items():
-                        if fname == "_touched":
-                            continue
-                        row = st.slice(0, slice(key, key + 1)).get_physical_store()
-                        fields[fname] = np.asarray(row.get_inline_allocation()).reshape(
-                            st.extents[1:]).copy()
-                        del row
-                    if key % n_ranks != nid:
-                        continue                 # another rank delivers this key
-                    sink(AggregateRecord(name, ctx.run_instance, begin_ts, key, fields,
-                                         complete=not truncated, seq=0,
-                                         streams=("gpu-merged",), final=True,
-                                         truncated=truncated))
+                # This rank's blocks, mapped unconditionally so the count of
+                # mappings matches on every rank even when a block is empty.
+                for blk in owned:
+                    block = {}
+                    for fname, part in parts.items():
+                        shape = shapes[fname]
+                        # fold: merged is 2-D (n_blocks, W) -> colour (blk, 0).
+                        # reduction: (padded_keys,)+shape -> colour (blk, 0...).
+                        color = (blk, 0) if is_fold else (blk,) + (0,) * len(shape)
+                        child = part.get_child_store(*color)
+                        block[fname] = np.asarray(
+                            child.get_physical_store().get_inline_allocation()
+                        ).reshape((key_block,) + shape)
+                    lo = blk * key_block
+                    for local in range(key_block):
+                        key = lo + local
+                        if key >= n_keys or not hit[key]:
+                            continue             # padding key, or never emitted
+                        fields = {f: block[f][local].copy() for f in parts}
+                        sink(AggregateRecord(name, ctx.run_instance, begin_ts, key,
+                                             fields, complete=not truncated, seq=0,
+                                             streams=("gpu-merged",), final=True,
+                                             truncated=truncated))
+                    del block
 
     def retain_outputs(self):
         """Keep every wave's output stores for whole-run analysis.
@@ -669,7 +757,12 @@ class LegateRun(RunSerial):
         if env is not None:
             return env
         # Exclusive GPU streams are absent from the CPU batch: synthesise the
-        # L1 metadata from GPUBAT1, exactly as GpuEventManager does.
+        # L1 metadata from GPUBAT1, exactly as GpuEventManager does.  This runs
+        # after _bins_for_batch, so such an event never reached the binning
+        # reader; it takes NO_BIN and is counted here so the summary does not
+        # under-report.
+        if getattr(self, "_bin_stats", None) is not None:
+            self._bin_stats.n_no_dgram += 1
         dgrams = [None] * len(self.configs)
         dgrams[0] = _GpuOnlyDgram(ts)
         return EventEnvelope(dgrams=dgrams)
@@ -785,7 +878,13 @@ class LegateRun(RunSerial):
             stores, parts = {}, {}
             task = rt.create_manual_task(lt.bd_gputask.library, lt.bd_gputask.task_id,
                                          launch_shape=(n_tasks, 1))
-            task.set_concurrent(True)
+            # No set_concurrent(True) here, deliberately.  Concurrent launch
+            # asks Legion to co-schedule every point; it is required only when
+            # points block on one another, and these never do -- no NCCL, no
+            # IPC, no barrier, and RequestedConstants is per-executor.  Index
+            # launch points already run in parallel without it, an A/B measured
+            # no effect either way, and it is slated for removal in Legion.
+            # Do not add it back.
             task.add_input(view_store.partition_by_tiling(tile_shape=(btpt, M)))
             task.add_input(token_part)
             for k in range(MAX_OUTPUTS):

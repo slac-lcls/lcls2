@@ -244,6 +244,13 @@ class RunContext:
         # point index -> highest wave id that point has STARTED in this
         # process (set by the task body before it reads its WaveInfo)
         self.started = {}
+        # point index -> CUDA device it ran on.  Several invariants assume one
+        # point per GPU: the per-GPU wave ordering of a stateful worker, the
+        # single DeviceAggregates per device, and owned_rows' round-robin
+        # tile ownership.  The launch shape makes it true by construction
+        # (n_tasks is derived from the GPU count), so this only has to catch a
+        # placement that breaks it -- see note_wave_started.
+        self.point_device = {}
         # {name: (row_shape, dtype)}; None until probe_publications() ran
         self.output_schema = output_schema
         # bumped by the coordinator to make executors refresh constants
@@ -302,10 +309,35 @@ def lookup_wave(ctx, wave_id):
         return ctx.waves.get(wave_id), sorted(ctx.waves)
 
 
-def note_wave_started(ctx, point, wave_id):
+def note_wave_started(ctx, point, wave_id, dev=None):
+    """Record that ``point`` has started ``wave_id`` here, on device ``dev``.
+
+    Also enforces one point per GPU.  Three things assume it: a stateful
+    worker's per-GPU wave ordering (the token orders a POINT's waves, so two
+    points sharing a GPU would interleave their steps), the one
+    DeviceAggregates per device that bd_aggregate consumes, and owned_rows'
+    round-robin tile ownership.  The launch shape makes it true -- n_tasks
+    comes from the GPU count -- so a violation means Legate placed points
+    differently than assumed, and every one of those would fail silently.
+    """
     with ctx._waves_lock:
         if wave_id > ctx.started.get(point, -1):
             ctx.started[point] = wave_id
+        if dev is not None:
+            seen = ctx.point_device.setdefault(point, dev)
+            if seen != dev:
+                raise RuntimeError(
+                    f"legate task: point {point} ran on device {dev} after "
+                    f"device {seen}; one point per GPU is assumed by the "
+                    f"per-GPU wave ordering, the per-device aggregate merge "
+                    f"and owned_rows")
+            other = [p for p, d in ctx.point_device.items() if d == dev and p != point]
+            if other:
+                raise RuntimeError(
+                    f"legate task: points {sorted(other + [point])} all ran on "
+                    f"device {dev}; one point per GPU is assumed by the per-GPU "
+                    f"wave ordering, the per-device aggregate merge (which would "
+                    f"count an accumulator once per point) and owned_rows")
 
 
 def release_started_waves(ctx):
@@ -697,7 +729,15 @@ class GpuTaskExecutor:
     def enqueue_copy(self, record, row, ts_to_index, out_tiles):
         """Copy a batch's publications into row ``row`` of the output tiles,
         on the batch's own stream (ordered after the kernels that produced
-        them).  Completed by the stream sync in retire_oldest()/drain()."""
+        them).  Completed by the stream sync in retire_oldest()/drain().
+
+        The slot stream is not the Legate task stream, so what makes the copy
+        visible to Legion is the drain before the body returns, backed by the
+        end-of-task cuCtxSynchronize of ``elide_device_ctx_sync=False``.
+        Returning without that drain would not be made safe by chaining the
+        copy onto the body's current stream: that stream is not the task
+        stream either.
+        """
         with _phase(self.timer, "copy_enqueue"):
             with record.stream:
                 for ts, outputs in record.publications_by_ts.items():
@@ -900,7 +940,11 @@ def finish_executors(status):
             with cp.cuda.Device(ex.device_id):
                 ex.finish(status)
                 if ex.agg is not None:
-                    cp.cuda.Device().synchronize()       # end_run adds landed
+                    # Needed: this runs on the COORDINATOR thread, not in a
+                    # Legion task, so no end-of-task barrier covers it.  The
+                    # end_run adds were issued on the workers' streams and must
+                    # land before ex.agg is handed to a later task.
+                    cp.cuda.Device().synchronize()
                     with _pending_lock:
                         _pending_aggregates[ex.device_id] = ex.agg
                     ex.agg = None
@@ -1158,6 +1202,7 @@ MAX_OUTPUTS = 4   # fixed task signature: up to 4 published names per GpuTask
 
 
 if _LEGATE_AVAILABLE:
+    from legate.core import VariantOptions as _VariantOptions
     from legate.core.task import PyTask as _PyTask
 
     # Output stores are 2-D (rows, max_events * row_elems) of the row dtype,
@@ -1185,7 +1230,7 @@ if _LEGATE_AVAILABLE:
         import cupy as cp
         ctx = get_run_context()
         point = int(token.data().domain.lo[0])
-        note_wave_started(ctx, point, int(wave_id))
+        note_wave_started(ctx, point, int(wave_id), dev=cp.cuda.runtime.getDevice())
         wave, kept = lookup_wave(ctx, int(wave_id))
         if wave is None:
             raise RuntimeError(f"legate task: wave {wave_id} not registered "
@@ -1209,6 +1254,10 @@ if _LEGATE_AVAILABLE:
             run_tile(view_np, global_base, tiles, wave)
         # Token: read-write, so this write orders the next wave's point after
         # this one.  token_in and token may or may not share an instance.
+        # NB this is a cupy op on the current (null) stream, which is NOT the
+        # Legate task stream; it is covered only by the end-of-task
+        # cuCtxSynchronize that `elide_device_ctx_sync=False` buys us (see the
+        # registration below).  Do not read this as Legion tracking the write.
         t_in, t_out = cp.asarray(token_in), cp.asarray(token)
         t_out[...] = t_in + 1
         if tt is not None:
@@ -1241,26 +1290,33 @@ if _LEGATE_AVAILABLE:
         name = ctx.agg_names[int(tag)]
         begin_ts = None if int(scope) < 0 else int(scope)
         dev = cp.cuda.runtime.getDevice()
+        outs = (f0, f1, f2, f3)
+        dbg = os.environ.get("PS_LEGATE_AGG_DEBUG")
+        # Take this scope's accumulator rather than peeking at it: the adds
+        # below are not idempotent, so if this GPU is ever handed a second
+        # point of the launch the same contribution would be counted twice.
+        # One point per GPU is what makes that impossible (asserted in
+        # note_wave_started), and popping keeps it from being silent if that
+        # ever stops holding.
         with _pending_lock:
             mine = _pending_aggregates.get(dev)
-        outs = (f0, f1, f2, f3)
-        acc = None if mine is None else mine.acc.get((name, begin_ts))
-        dbg = os.environ.get("PS_LEGATE_AGG_DEBUG")
+            have = None if mine is None else sorted(str(k[1]) for k in mine.acc if k[0] == name)
+            acc = None if mine is None else mine.acc.pop((name, begin_ts), None)
+            touched_keys = () if mine is None else mine.touched.pop((name, begin_ts), ())
         if dbg == "2":   # light: no D2H of the accumulators before the adds
             print(f"[agg-debug] merge dev={dev} name={name} scope={begin_ts} hit={acc is not None}",
                   file=sys.stderr, flush=True)
         elif dbg:
             print(f"[agg-debug] merge dev={dev} name={name} scope={begin_ts} "
-                  f"have={None if mine is None else sorted((str(k[1]) for k in mine.acc if k[0] == name))} "
+                  f"have={have} "
                   f"hit={acc is not None} "
                   f"vals={None if acc is None else {f: cp.asnumpy(v).reshape(v.shape[0], -1)[:, 0].tolist() for f, v in acc.items()}}",
                   file=sys.stderr, flush=True)
-        # Order: the accumulators were written on the workers' streams, and
-        # Legion initialises/reads the reduction instances on its own task
-        # stream.  A full device sync before and after the adds makes both
-        # orderings explicit (this task runs once per (output, scope) per
-        # GPU at end of run, so the cost is irrelevant).
-        cp.cuda.Device().synchronize()
+        # No device sync here.  The accumulators were written on the workers'
+        # streams by earlier tasks, and a task does not complete until the
+        # end-of-task cuCtxSynchronize has drained the whole context, so by the
+        # time Legion starts this task that work has landed.  The same barrier
+        # covers the adds below before this task returns.
         if mine is not None and begin_ts is not None and mine.step_truncated.get(begin_ts):
             # flag slot: touched has keys+1 elements; the last counts GPUs that
             # reported this step truncated
@@ -1269,34 +1325,167 @@ if _LEGATE_AVAILABLE:
             agg = mine.layouts[name]
             for k, fname in enumerate(agg.layout()):
                 dst = cp.asarray(outs[k])
-                dst += acc[fname].astype(dst.dtype, copy=False)
+                # The merged store's key dimension is padded up to a whole
+                # number of per-rank blocks (see _merge_aggregates), so it can
+                # be longer than the accumulator.  Add into the real keys only;
+                # the padding stays zero and is never delivered.
+                src = acc[fname].astype(dst.dtype, copy=False)
+                dst[:src.shape[0]] += src
             t = cp.asarray(touched)
-            for key in mine.touched[(name, begin_ts)]:
+            for key in touched_keys:
                 t[key] += 1                      # t[-1] is the truncated flag
         t_in, t_out = cp.asarray(token_in), cp.asarray(token)
         t_out[...] = t_in + 1
-        cp.cuda.Device().synchronize()
         if dbg == "2" and acc is not None:
             print(f"[agg-debug] after  dev={dev} scope={begin_ts} "
                   f"acc={ {f: cp.asnumpy(v).reshape(v.shape[0], -1)[:, 0].tolist() for f, v in acc.items()} } "
                   f"dst={ [cp.asnumpy(cp.asarray(o)).reshape(-1)[:2].tolist() for o in outs[:len(acc)]] }",
                   file=sys.stderr, flush=True)
 
+    # Both GPU variants do their real work on streams Legate does not know
+    # about: every EventPool slot stream, plus the token write below, which
+    # lands on cupy's current (null) stream.  What makes that safe is
+    # `elide_device_ctx_sync=False`, under which Legate issues the equivalent
+    # of cuCtxSynchronize() at the end of each GPU task -- a device-wide
+    # barrier that covers every stream in the context, not just the task's.
+    #
+    # That is Legate's default today, but variant_options.h states the default
+    # "may default to `true` in the future", and `true` is "in effect, a
+    # promise that the user task does not perform work on a stream other than
+    # the task's stream" -- which this task cannot make.  Were it to flip, the
+    # output-tile copies and the token write would stop being covered and the
+    # wave ordering would silently stop ordering anything.  So pin it rather
+    # than inherit it.
+    # ---------------------------------------------------------------- fold
+    # PS_LEGATE_AGG_FOLD=1 replaces the broadcast ADD reduction with the
+    # mailbox pattern the bin-owner prototype measured as both the safest and
+    # the fastest routing (hand-tiled, no constraints):
+    #
+    #   publish  point p WRITES its accumulator into row p of a (P, P*W) store
+    #   fold     point d reads src.transpose((1,0)).partition_by_tiling((W, P))
+    #            -- its own key block from EVERY source -- and adds the P
+    #            contributions into row d of a (P, W) merged store.
+    #
+    # Why that beats add_reduction(whole_store): a reduction on an unpartitioned
+    # store is broadcast, so every point gets a reduction instance the size of
+    # the WHOLE declared output inside --fbmem, and Legion then folds P of them.
+    # Here each point touches one block, and Legion copies only the off-GPU
+    # blocks ((P-1)/P of each accumulator) with no full-size instances at all.
+    #
+    # The colour space of every tiling must equal the launch shape -- that is
+    # what the transpose buys: (P, P*W) tiled (1, P*W) is (P, 1) for publish,
+    # and transposed to (P*W, P) tiled (W, P) is (P, 1) again for the fold.
+    _AGG_FOLD = os.environ.get("PS_LEGATE_AGG_FOLD", "0") == "1"
+
+    def _bd_agg_publish_cpu(s0: OutputArray, s1: OutputArray, s2: OutputArray,
+                            s3: OutputArray, touched: _RedStore[_ADD],
+                            token_in: InputArray, token: OutputArray,
+                            tag: int, scope: int) -> None:
+        """CPU stub; the accumulators live on the GPU."""
+
+    def _bd_agg_publish_gpu(s0: OutputArray, s1: OutputArray, s2: OutputArray,
+                            s3: OutputArray, touched: _RedStore[_ADD],
+                            token_in: InputArray, token: OutputArray,
+                            tag: int, scope: int) -> None:
+        """Write this GPU's accumulator for (output, scope) into its own tile.
+
+        Same bookkeeping as _bd_aggregate_gpu -- pop the scope so a second
+        point cannot publish it twice, bump `touched` so the coordinator knows
+        which keys exist -- but a WRITE into one tile rather than an ADD into a
+        broadcast instance.
+        """
+        import cupy as cp
+        ctx = get_run_context()
+        name = ctx.agg_names[int(tag)]
+        begin_ts = None if int(scope) < 0 else int(scope)
+        dev = cp.cuda.runtime.getDevice()
+        outs = (s0, s1, s2, s3)
+        with _pending_lock:
+            mine = _pending_aggregates.get(dev)
+            acc = None if mine is None else mine.acc.pop((name, begin_ts), None)
+            touched_keys = () if mine is None else mine.touched.pop((name, begin_ts), ())
+        # No device sync: see _bd_aggregate_gpu.  The end-of-task
+        # cuCtxSynchronize of an earlier task already landed the accumulator,
+        # and this task's own covers the writes below.
+        if mine is not None and begin_ts is not None and mine.step_truncated.get(begin_ts):
+            cp.asarray(touched)[-1] += 1
+        if acc is not None:
+            agg = mine.layouts[name]
+            for k, fname in enumerate(agg.layout()):
+                dst = cp.asarray(outs[k]).reshape(-1)
+                src = acc[fname].astype(dst.dtype, copy=False).reshape(-1)
+                # The row is padded past the real keys so the tiling is exact;
+                # the tail stays zero and is never delivered.
+                dst[:src.size] = src
+            t = cp.asarray(touched)
+            for key in touched_keys:
+                t[key] += 1
+        t_in, t_out = cp.asarray(token_in), cp.asarray(token)
+        t_out[...] = t_in + 1
+
+    # A read-write store must appear in the signature TWICE -- once as an
+    # InputArray and once as an OutputArray -- and the launch adds it with both
+    # add_input and add_output.  Declaring it only as an output while adding it
+    # to both makes Legate count the arguments and reject the launch ("Expected
+    # Nargs(2) input arguments, have 3").  The add_input calls must also come in
+    # the order the InputArray parameters appear.
+    def _bd_agg_fold_cpu(src: InputArray, dst_in: InputArray, dst: OutputArray,
+                         token_in: InputArray, token: OutputArray) -> None:
+        """CPU stub; the fold is GPU-only."""
+
+    def _bd_agg_fold_gpu(src: InputArray, dst_in: InputArray, dst: OutputArray,
+                         token_in: InputArray, token: OutputArray) -> None:
+        """Add this block's contribution from every source into the owner row.
+
+        ``src`` is the transposed tile (W, P): W payload elements of THIS
+        block, one column per source point.  Summing axis 1 in a fixed order
+        keeps the result bit-identical run to run, which the parity test
+        requires.
+        """
+        import cupy as cp
+        # No device sync either side: the publish task that filled `src` did
+        # not complete until its end-of-task cuCtxSynchronize returned, and
+        # this task's own barrier lands the adds before it completes.
+        s = cp.asarray(src)
+        d = cp.asarray(dst).reshape(-1)
+        d += s.reshape(d.size, -1).sum(axis=1, dtype=d.dtype)
+        t_in, t_out = cp.asarray(token_in), cp.asarray(token)
+        t_out[...] = t_in + 1
+
+    _CTX_SYNC = _VariantOptions(elide_device_ctx_sync=False)
+
     _agg_pytask = _PyTask(func=_bd_aggregate_cpu,
                           variants=(VariantCode.CPU, VariantCode.GPU),
-                          constraints=[])
+                          constraints=[], options=_CTX_SYNC)
     _agg_pytask.gpu_variant(_bd_aggregate_gpu)
     _agg_pytask.complete_registration()
     bd_aggregate = _agg_pytask
 
     _bd_pytask = _PyTask(func=_bd_gputask_cpu,
                          variants=(VariantCode.CPU, VariantCode.GPU),
-                         constraints=[])
+                         constraints=[], options=_CTX_SYNC)
     _bd_pytask.gpu_variant(_bd_gputask_gpu)
     _bd_pytask.complete_registration()
     bd_gputask = _bd_pytask
+
+    _pub_pytask = _PyTask(func=_bd_agg_publish_cpu,
+                          variants=(VariantCode.CPU, VariantCode.GPU),
+                          constraints=[], options=_CTX_SYNC)
+    _pub_pytask.gpu_variant(_bd_agg_publish_gpu)
+    _pub_pytask.complete_registration()
+    bd_agg_publish = _pub_pytask
+
+    _fold_pytask = _PyTask(func=_bd_agg_fold_cpu,
+                           variants=(VariantCode.CPU, VariantCode.GPU),
+                           constraints=[], options=_CTX_SYNC)
+    _fold_pytask.gpu_variant(_bd_agg_fold_gpu)
+    _fold_pytask.complete_registration()
+    bd_agg_fold = _fold_pytask
 else:
     bd_aggregate = None
+    bd_agg_publish = None
+    bd_agg_fold = None
+    _AGG_FOLD = False
 
     def bd_gputask(*args, **kwargs):
         raise RuntimeError(
