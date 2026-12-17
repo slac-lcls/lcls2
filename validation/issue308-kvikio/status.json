@@ -1,5 +1,5 @@
 {
-  "phase": "implementation-review",
+  "phase": "review-blocked-awaiting-authorization",
   "production_psana": "220dcd0704727fc370eddc3053f2ad995d308d96",
   "harness": "1d22b2fae",
   "profile_job": 50007107,
@@ -9,5 +9,9 @@
   "review_pending": true,
   "profile_job_result": "COMPLETED 0:0",
   "failure_job_result": "COMPLETED 0:0",
-  "round_limit": 3
+  "round_limit": 3,
+  "implementation_commit": "326690fa6761422db7b897a750155aa0c254e619",
+  "review_verdict": null,
+  "review_block": "Automatic approval review rejected sending private code/context to external Claude without explicit destination authorization; no review executed.",
+  "checks_passed": true
 }
