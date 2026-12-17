@@ -1,0 +1,22 @@
+{
+  "phase": "plan_rereview",
+  "baseline": "ad27ccad866b4f2b6c11e3b8a60522a83854d4de",
+  "candidate": "8a560b9f03f2afc8b75254ce96500390b5f35a4e",
+  "toolkit": "aa9d283d758e42bc68d65aaac22fbae77a9d3559",
+  "plan_commit": "46d23b2d8765c4d1763a325594378437fc0c3952",
+  "review_round": 2,
+  "review_limit": 3,
+  "toolkit_offline_tests": {
+    "passed": 152,
+    "seconds": 16.954
+  },
+  "performance_jobs_submitted": [],
+  "correctness_exceptions_user_accepted": true,
+  "destination": "/pscratch/sd/m/monarin/agent-work/lcls2/issue308-performance-20261217/transfer",
+  "transfer_verified": false,
+  "review_verdict": "blocked",
+  "reviewed_commit": "46d23b2d8765c4d1763a325594378437fc0c3952",
+  "unresolved_findings": [
+    "PERF-PLAN-01"
+  ]
+}

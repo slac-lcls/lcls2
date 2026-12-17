@@ -81,8 +81,10 @@ After campaign1 qualification, extend/review the **common** adapter for a narrow
 two-stream GPU raw events comparison: one/two BDs sharing one A100, batch20,
 non-splitting budget and a separately qualified splitting budget. Keep every
 other declared raw-work setting and the same A/A/A/B policy. The earlier Nsight
-budget1.46 GiB produced [10,10] with its calibrated/sum workload; it is only a
-starting reference, not a valid raw-adapter budget. Establish a budget using a
+budget1.46 GiB produced [10,10] with a raw full-image-sum callback, a 250 ms
+delay kernel, per-dgram reads (`gpu_bulk_read=False`) and calibration skipped;
+it is only a starting reference, not a valid bulk-read raw-adapter budget.
+Establish a budget using a
 baseline-only preflight and runtime estimates, confirm actual callback sizes and
 budget ownership, then freeze it identically for A/B before candidate timing.
 
@@ -98,6 +100,13 @@ Read the frozen H guide and referenced RUNTIME/SITE/PREPARE/CLEANUP/SMOKE/
 ACCOUNTING/OVERHEAD instructions. Review A/B private-API compatibility, especially
 Events batch-end observation, GPU task callback signatures, reader io_stats reset
 and tail accounting. Offline tests do not prove native compatibility.
+
+The SDF correctness evidence uses Python3.9/KvikIO24.08.02/Open MPI, and does
+not qualify the new KvikIO26.10/Cray MPI environment (historical Python3.11).
+Before any A/A or A/B timing, require exact run51 timestamps/event identity,
+selected bytes, callback work and placement checks on the actual Perlmutter A
+and B installs, plus relevant GPU readiness/read-lifetime device checks in that
+dependency stack. Retain their receipts; a successful capture probe is insufficient.
 
 Reuse the prior private dataset only after rechecking ownership, nlink=1, metadata,
 SMD hashes, reference identity, selected-range hashes and current compute access.

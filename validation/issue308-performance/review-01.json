@@ -1,0 +1,71 @@
+{
+  "reviewed_commit": "46d23b2d8765c4d1763a325594378437fc0c3952",
+  "verdict": "blocked",
+  "summary": "Doc-only review of validation/issue308-performance/{plan.md,TASK.md,bootstrap.sh} at 46d23b2d8. The three files are consistent with validation/issue308-correctness (README.md, results.json, scheduler.txt), the PR draft (validation/issue308-pr-description.md) and the coordinator-stated facts: A=ad27ccad8, B=8a560b9f0 and H=aa9d283 are distinct full SHAs used identically in plan.md:29-31 and bootstrap.sh:8-10; the Ampere --test-only estimate (plan.md:11-14), Ada/L40S unsupported (plan.md:15-17), Perlmutter SSH/SCRATCH/ownership facts (plan.md:19-23) are reported as predictions/existence checks, not as submitted jobs or qualification; results.json has all_green=false and performance_started=false, and the PR draft states no performance campaign started. The statistical semantics (six balanced pairs, \u00b15%, positive=slower, boundary overlap inconclusive, A/A before A/B) match the in-repo convention at psana/psana/gpu/notes/master_sync_20261117/validation.md:138-142, and the cache/NIC semantics (two zero-residency checks, RX >= 0.9x selected bytes) match lines 115-116 of the same note. Campaign 1 vs Campaign 2 are honestly separated: plan.md:76-78 states the first screen does not measure two-slot concurrency and that the H guard must not be bypassed; plan.md:92-93 requires reporting one-stream coverage with two-stream performance outstanding if the extension cannot be qualified. bootstrap.sh only verifies hashes, verifies/fetches a bundle and adds two detached worktrees; it touches no data, submits no job and refuses to run if the target worktree paths exist. The plan mandates the common toolkit and forbids an issue-specific controller or reviving C (plan.md:36-42, TASK.md:3-5,45-46). However, the agreed scope required checking plan assumptions against H's campaign guide, NATIVE.md, RUNTIME.md, SITE.md and native_contract.py; every read of /sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/performance-toolkit-aa9d283 was denied by the restricted tool scope, and this checkout contains no copy of those files (psana/psana/gpu/docs/performance has only input_group_bookkeeping.md, read_staging.md, user_kernels.md and evidence JSON). The H-dependent claims in plan.md (exact-dict guard in native_contract.load_contract, batch20/8 GiB/workers4/bounce16 MiB/200-event warmup, timeout formula, Student-t interval definition, phase-time definitions) therefore remain unverified. Because that consistency check is a required input for this review, the verdict is blocked rather than pass. Four non-blocking documentation corrections are listed (dependency-stack divergence between the SDF correctness run and the planned 26.10/3.11 runtimes should be stated explicitly; a mischaracterized Nsight workload; an archive-name mismatch; an incomplete description of what bootstrap writes into the canonical .git).",
+  "checks": [
+    "Read plan.md, TASK.md and bootstrap.sh in full; confirmed the A/B/H SHAs are identical across plan.md:29-31 and bootstrap.sh:8-10 and that A (ad27ccad8) matches the recorded base in validation/issue308-stage1/{scope.md,status.json,validation.md} and validation/issue308-loc-summary.md:7.",
+    "Cross-checked plan.md:159-160 and PR draft lines 33-41 against validation/issue308-correctness/results.json (gpu 2055 passed; cpu_main 471 passed/5 skipped; byhand 9 passed; live_transfer 1 failure; shmem 1 failed_hung; multi_gpu_smoke 100 events, 50/50; all_green=false; performance_started=false) and scheduler.txt (50064838 FAILED 1:0 16m05s, 50065362 COMPLETED 0:0 2m14s).",
+    "Confirmed B production code unchanged since 0df637d1c claim (plan.md:36) agrees with validation/issue308-compact/status.json runtime_unchanged=true, runtime_commit=0df637d1c.",
+    "Checked statistical semantics in plan.md:66-69 against psana/psana/gpu/notes/master_sync_20261117/validation.md:138-142 (six pairs, \u00b15%, positive=slower, overlap inconclusive, A/A inconclusive not a pass) and cache/NIC semantics in plan.md:64-65,123 against lines 115-116 (double zero-residency, RX >= 0.9x selected bytes).",
+    "Inspected bootstrap.sh line by line: set -euo pipefail; asserts SCRATCH and task_root; sha256sum -c; cat-file checks for baseline before fetch and candidate/toolkit after; bundle verify; refuses if toolkit/candidate-source paths exist; only git fetch + two detached worktree adds; no sbatch/srun, no data path, no edits to the canonical working tree.",
+    "Checked that the plan's Campaign 2 narrative correctly cites the 1.46 GiB/[10,10] origin as a prior admission experiment (psana/psana/gpu/scripts/issue308_datasource/README.md:14-29,49-53; validation/issue308-kvikio/validation.md:51-55) and labels it a starting reference only; found a wording error on its workload (see PERF-PLAN-03).",
+    "Confirmed the KvikIO version used in SDF correctness (24.08.02, Python 3.9.20, CuPy 13.6.0, Open MPI 5.0.6 at correctness/README.md:48) differs from the pinned performance stack (KvikIO 26.10, plan.md:58; Python 3.11 in TASK.md:36), consistent with validation/issue308-compact/audit.md:81-82.",
+    "Verified identity of the reviewed checkout only through the environment git-status snapshot (HEAD detached, top commit 46d23b2d8 'Record full correctness outcomes and plan issue308 performance handoff'); the worktree .git file points to the implementation repository's worktrees metadata, which was unreadable (see limitations).",
+    "Searched the repository for the prior reference byte count 335,571,760,000 and event digest 2034208363befd6a...: the byte count appears only in validation/issue159-202610 Perlmutter records; the digest appears nowhere in this checkout, so plan.md:104-106 values could not be corroborated from repository text."
+  ],
+  "limitations": [
+    "All reads under /sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/performance-toolkit-aa9d283 (toolkit H) were denied: the file tools are confined to the review worktree. The common campaign guide, NATIVE.md, RUNTIME.md, SITE.md, native_contract.py and component guidance were not inspected; no H-consistency claim in this review is verified.",
+    "Could not read the worktree HEAD ref (implementation/.git/worktrees/performance-plan-review-01/HEAD is outside the restricted scope); the reviewed SHA is taken from the environment-provided git status snapshot listing 46d23b2d8 as the current detached commit.",
+    "Transfer-only artifacts referenced by TASK.md/bootstrap.sh (SHA256SUMS, issue308-runtime-toolkit.bundle, correctness-evidence.tar.gz) are not in the repository; bundle contents, ref names and hash lists could not be checked.",
+    "Perlmutter facts (SCRATCH path, prior run51 dataset, build Python, canonical untracked files) and the SDF --test-only estimate are accepted from the coordinator's statement; not independently observed.",
+    "No commands were run and no tests or measurements executed; all pass/fail counts are taken from committed records.",
+    "No prior review IDs exist for the performance-plan scope; new IDs use the PERF-PLAN- prefix."
+  ],
+  "findings": [
+    {
+      "id": "PERF-PLAN-01",
+      "severity": "high",
+      "blocking": true,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 39,
+      "evidence": "plan.md:39-42, 53-72, 77-78 and 149-150 make specific claims about H (campaign.py/prepare_runtime.py usage, exact-dictionary guard in native_contract.load_contract for n_gpu_streams=1/8 GiB, frozen settings batch20/workers4/task1 MiB/bounce16 MiB/200-event warmup, loop-time definitions, controller timeout > 2*step_timeout+120 s). The agreed scope required checking these against the frozen toolkit at performance-toolkit-aa9d283, but every Glob/Read there was denied (restricted to the review worktree), and this checkout has no copy: psana/psana/gpu/docs/performance contains only input_group_bookkeeping.md, read_staging.md, user_kernels.md and evidence/*.json; there is no psana/psana/gpu/scripts/performance directory and validation/issue308-compact/audit.md:70 confirms results/psana2-gpu-scaling is a branch, not a directory here. This is a review-input gap, not an error found in the files.",
+      "requested_change": "Make H inspectable within the review scope (e.g., add a detached worktree or exported file set for aa9d283 under the review directory, or supply the guide/NATIVE/RUNTIME/SITE/native_contract.py text with blob hashes) and re-run this consistency check before the receiving task treats plan.md as reconciled with H. Alternatively, record in TASK.md that reconciling plan.md settings/semantics against H is the first mandatory step on Perlmutter and that any mismatch must be resolved by amending plan.md (with a recorded supplement), not by editing H's JSON or bypassing the guard."
+    },
+    {
+      "id": "PERF-PLAN-02",
+      "severity": "medium",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 50,
+      "evidence": "plan.md:50-51 says the retained run51 correctness/numerical tests 'support correctness separately', and plan.md:58 pins stock KvikIO 26.10 (TASK.md:36 implies Python 3.11, Cray MPI). The correctness evidence being relied on (validation/issue308-correctness/README.md:48) was produced with Python 3.9.20, CuPy 13.6.0, stock KvikIO 24.08.02 and Open MPI 5.0.6 on SDF. validation/issue308-compact/audit.md:81-82 already flagged this stack difference. The plan does not state that the SDF correctness run does not cover the performance dependency stack; plan.md:145 mentions 'correctness' only inside cohort sizing.",
+      "requested_change": "Add one sentence to plan.md (Qualification section) stating that SDF correctness evidence is for the 24.08.02/Python 3.9/Open MPI stack and does not qualify the 26.10/3.11/Cray MPI A/B runtimes, and make the run51 timestamp/event-identity correctness check on the actual Perlmutter A and B runtimes an explicit required gate before any A/B timing (not only a cohort-sizing item)."
+    },
+    {
+      "id": "PERF-PLAN-03",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-performance/plan.md",
+      "line": 84,
+      "evidence": "plan.md:83-85 describes the earlier 1.46 GiB budget as producing [10,10] 'with its calibrated/sum workload'. The source experiment records 'Calibration: skipped; raw detector data only', 'Task output: uint64 full-image sum per event', '250 ms target per subbatch' delay kernel and gpu_bulk_read=False (psana/psana/gpu/scripts/issue308_datasource/README.md:21-29; validation/issue308-kvikio/validation.md:51-54). The workload was raw, not calibrated.",
+      "requested_change": "Reword to: 'The earlier DataSource A/B budget of 1.46 GiB produced [10,10] with a raw full-image-sum callback plus a 250 ms delay kernel, per-dgram reads (bulk_read=False) and calibration skipped; it is only a starting reference, not a valid budget for the bulk-read raw adapter.' This keeps the stated reasons for non-transferability accurate."
+    },
+    {
+      "id": "PERF-PLAN-04",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-performance/TASK.md",
+      "line": 42,
+      "evidence": "TASK.md:42-43 says the correctness evidence 'is preserved in correctness-evidence.tar.gz'. validation/issue308-correctness/README.md:112-113 names the durable archive /sdf/home/m/monarin/issue308-recovery/issue308-correctness-20261217.tar.gz. No archive hash is given in either file, and SHA256SUMS is not in the repository, so the receiving agent cannot bind the transferred tarball to results.json's evidence_sha256 entries without guessing.",
+      "requested_change": "In TASK.md state the archive's SHA-256 and that it is a byte-identical copy (or rename) of issue308-correctness-20261217.tar.gz, and note that its contents can be checked against results.json evidence_sha256."
+    },
+    {
+      "id": "PERF-PLAN-05",
+      "severity": "low",
+      "blocking": false,
+      "file": "validation/issue308-performance/TASK.md",
+      "line": 14,
+      "evidence": "TASK.md:13-16 says bootstrap 'does not check out or modify the canonical working tree'. That is accurate for the working tree, but bootstrap.sh:19 fetches objects into the canonical repository's object store (FETCH_HEAD only; no named refs created) and bootstrap.sh:22-23 registers two worktrees in the canonical .git/worktrees. The candidate/toolkit commits remain reachable only via the detached worktree HEADs. No data path or runtime is touched; no job is submitted.",
+      "requested_change": "State in TASK.md that bootstrap adds objects and two worktree registrations to the canonical .git (no refs, no checkout change), and optionally have bootstrap.sh print `git -C \"$repo\" status --porcelain --untracked-files=all` and `git -C \"$repo\" worktree list` at the end so the receipt shows the four canonical untracked files unchanged."
+    }
+  ]
+}

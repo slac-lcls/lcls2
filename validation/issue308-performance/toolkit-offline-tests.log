@@ -1,0 +1,33 @@
+...............................................................................................{"copied": "/lscratch/monarin/tmp/tmprgvts6vu/copy", "bytes": 81, "sha256": "d776e7e232baaf134d4e015cfd4dd600c4c6fb96b631a09667273e9ea0dcef41"}
+.......Preparing worktree (detached HEAD f4d8ff7)
+HEAD is now at f4d8ff7 fixture
+.Preparing worktree (detached HEAD 508d526)
+HEAD is now at 508d526 fixture
+.Preparing worktree (detached HEAD 508d526)
+HEAD is now at 508d526 fixture
+...Preparing worktree (detached HEAD 37e8479)
+HEAD is now at 37e8479 fixture
+...Preparing worktree (detached HEAD 961b13d)
+HEAD is now at 961b13d failure
+..Preparing worktree (detached HEAD fadb8f4)
+HEAD is now at fadb8f4 fixture
+..Preparing worktree (detached HEAD 852cc47)
+HEAD is now at 852cc47 fixture
+.Preparing worktree (detached HEAD 7c93858)
+HEAD is now at 7c93858 fixture
+.Preparing worktree (detached HEAD 7c93858)
+HEAD is now at 7c93858 fixture
+....................................
+----------------------------------------------------------------------
+Ran 152 tests in 16.954s
+
+OK
+{"receipt": "/lscratch/monarin/tmp/tmp00t94dpz/attempt/build-complete.json", "sha256": "ca741a1df05d6d83d05e93a52083da9ad1e24302ea5422d0b600c8599fdfc5b5"}
+{"receipt": "/lscratch/monarin/tmp/tmp4npx76ia/attempt/build-complete.json", "sha256": "22ed1463299477ab76745ceb00ef0c65ffa7a9848259fac483b129b7226e8ecf"}
+{"receipt": "/lscratch/monarin/tmp/tmpoeo8ey2t/attempt/build-complete.json", "sha256": "b706a8a35b90ae670117498aa18bfe30f9edab2e1f825910d8d043f32e5376d0"}
+{"manifest": "/lscratch/monarin/tmp/tmpoeo8ey2t/runtime0.json", "sha256": "f0d772bab4cb59f99fad12dd8d243b2619b6dde753f01d1abc49c736523acd78"}
+{"receipt": "/lscratch/monarin/tmp/tmpexw8f241/attempt/build-complete.json", "sha256": "d9f187f8509a461287c6fe0fa51003ce6adf4de7b3b116ef7570717479b4d358"}
+{"receipt": "/lscratch/monarin/tmp/tmpfew40g28/attempt/build-complete.json", "sha256": "390e79a73746435940d469d67c2e192bd07e6e6de7a57e60593b3ca46ddba770"}
+{"receipt": "/lscratch/monarin/tmp/tmpp5h1ciza/attempt/build-complete.json", "sha256": "4631f26ac3ef7982145261a1d325f6c62fea651856e96bff73a1902d038cf3ee"}
+{"receipt": "/lscratch/monarin/tmp/tmpjpl04kdu/attempt/build-complete.json", "sha256": "af4dd586575d7e7614632fafd4781115e80811fe76ebb40ed58e26ca5b78845a"}
+{"receipt": "/lscratch/monarin/tmp/tmpffewqgfs/attempt/build-complete.json", "sha256": "68c78c1c8a9b61e0881d03d15c4c6e4b0509343bd9641eee4cd584cecf4b4720"}

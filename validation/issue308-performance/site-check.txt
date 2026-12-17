@@ -1,0 +1,28 @@
+Observed on sdfiana025, 2026-12-17, before selecting Perlmutter fallback.
+
+Command:
+sbatch --test-only --account=lcls:data --qos=normal --partition=ampere --nodes=1 --ntasks=1 --cpus-per-task=16 --gres=gpu:a100:1 --exclusive --mem=0 --time=04:00:00 --wrap=true
+Response:
+sbatch: Job 50066248 to start at 2026-12-18T00:55:47 a using 112 processors on nodes sdfampere016 in partition ampere
+This was test-only: no job was submitted. Predictions can change.
+
+Association inspection:
+lcls:data@ampere|ampere|normal,preemptable
+lcls:prjdat21@ada|ada|normal,preemptable
+No lcls:data Ada association was listed. Ada idle nodes have gpu:l40s:10,
+outside toolkit H's A100 contract. No alternate account was selected.
+
+Perlmutter noninteractive SSH probe (BatchMode, no prompts, normal host checking):
+hostname from first probe: login09
+SCRATCH: /pscratch/sd/m/monarin
+df: shared scratch 44P total / 30P used / 14P available (filesystem capacity,
+not a user/project quota or allocation balance).
+Prior gpu-master-sync-20261119-attempt02 campaign directory exists.
+git cat-file -t ad27ccad866b4f2b6c11e3b8a60522a83854d4de in canonical lcls2: commit
+Private run51 dataset directory: owner monarin, mode700, present.
+Build Python executable: present at ~/.conda-envs/psana-build/bin/python.
+Shared agent-work/lcls2 parent: owner monarin, mode700.
+Canonical unrelated untracked files: .xx.swp, test_mfx.py, tmp/, xx.
+
+No native runtime/data qualification, full-data hash, Iris balance check, or
+performance job has occurred on Perlmutter as part of this transfer preparation.

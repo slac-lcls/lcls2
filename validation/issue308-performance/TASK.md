@@ -15,6 +15,9 @@ bundle into the existing canonical repo and adds new detached source/toolkit
 worktrees under shared scratch; it does not check out or modify the canonical
 working tree. Canonical untracked `.xx.swp`, `test_mfx.py`, `tmp/`, and `xx` were
 observed and must remain untouched. Baseline object availability was verified.
+Bootstrap adds objects/FETCH_HEAD and two worktree registrations to canonical
+`.git`; it changes no named branch refs or canonical checkout. Detached worktree
+HEADs retain the imported candidate/toolkit objects.
 
 Use isolated A/B builds via H's `prepare_runtime.py`; don't reuse old installed
 runtime bytes or mutate active dependency environments. Pin stock KvikIO26.10,
@@ -42,6 +45,13 @@ Scope and permissions:
 - All GPU2055, CPU471, byhand9 tests and 100-event two-GPU smoke evidence is
   preserved in `correctness-evidence.tar.gz`; five existing skips are explicit.
   No new source change is needed to reproduce that acceptance scope.
+  The archive is a byte-identical renamed copy of SDF's
+  `issue308-correctness-20261217.tar.gz`, SHA256
+  `32bb54853032dc66978d5c7f6d34a7224a1baf66a11a75634042191d251c6e45`.
+  After extraction its individual logs/results can be checked against
+  `results.json`'s `evidence_sha256` map; paths are relative to the original
+  correctness artifact root. This archive predates the user's exception and
+  performance plan; the current transfer plan/status supply that later decision.
 - Keep FIFO read collection/submission/refill/retirement/publication; stock
   KvikIO only. Do not activate `issue308_kvikio` dependency C.
 - Continue the previously authorized independent Claude review loop for any
