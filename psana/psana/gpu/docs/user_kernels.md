@@ -33,6 +33,7 @@ referenced detectors must be selected with `gpu_det` or `hybrid_det`.
 | `batch.size` | Number of selected rows in this execution |
 | `batch.timestamps`, `batch.batch_event_indices` | Host tuples preserving selected GPU order and original identity |
 | `batch.timestamps_gpu`, `batch.batch_event_indices_gpu` | uint64 device arrays, uploaded lazily during the callback |
+| `batch.bins`, `batch.bins_gpu` | per-event bin from `GpuTask(binning=Binning(...))`, or None. Host int64; `-1` means the scan value was missing or outside the declared edges, so the event belongs to no bin. `bins_gpu` is a lazy device copy. |
 | `batch.run`, `batch.batch_id`, `batch.step_generation` | Host run/batch/step identifiers; `step_generation` is the step's index |
 | `batch.step_scope` | `StepScope(run, index, begin_ts)` for every event in this execution: the step they were recorded in, identical on every BD (issue #153) |
 | `batch.input("jungfrau.raw")` | Borrowed dense input, leading event dimension |

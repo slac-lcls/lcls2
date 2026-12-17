@@ -88,6 +88,7 @@ for the worked examples.
 | [Read/staging performance](docs/performance/read_staging.md) | Latest full JF and partial JF+feespec cold/warm, bulk off/on matrices |
 | [User-kernel performance](docs/performance/user_kernels.md) | Matched scheduling comparison and calibration/integration scaling |
 | [CPU/GPU complexity](docs/complexity.md) | Measured code size and responsibility comparison |
+| [Legate execution](docs/legate.md) | Experimental `PS_PARALLEL=legate`: building the Python 3.12 environment, launching under `legate`, per-event bins, environment variables, limits |
 | [Device placement and shared constants](docs/device_placement_and_shared_constants.md) | Peer discovery by device identity, per-device budgets and CUDA-IPC constant sharing |
 
 For calibrated images use [calibrate_jungfrau.py](examples/calibrate_jungfrau.py).
