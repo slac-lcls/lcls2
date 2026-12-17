@@ -1,0 +1,500 @@
+{
+  "source": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/profile-01/stress/B.sqlite",
+  "time_units": "report milliseconds; no timestamp shift",
+  "steady_submissions": [
+    {
+      "seq": 4,
+      "batch": 4,
+      "slot": 0,
+      "events": 10,
+      "submit_ms": [
+        5312.37119,
+        5314.476788
+      ],
+      "pool_ms": [
+        5312.40128,
+        5314.31836
+      ],
+      "kernel": {
+        "start_ms": 5323.917554,
+        "end_ms": 5573.9179,
+        "streamId": 13,
+        "correlationId": 4488
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 5,
+      "batch": 4,
+      "slot": 1,
+      "events": 10,
+      "submit_ms": [
+        5370.862864,
+        5372.362641
+      ],
+      "pool_ms": [
+        5370.887124,
+        5372.237163
+      ],
+      "kernel": {
+        "start_ms": 5382.018715,
+        "end_ms": 5632.018677,
+        "streamId": 14,
+        "correlationId": 5372
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 6,
+      "batch": 5,
+      "slot": 0,
+      "events": 10,
+      "submit_ms": [
+        5930.431299,
+        5932.562286
+      ],
+      "pool_ms": [
+        5930.460149,
+        5932.432878
+      ],
+      "kernel": {
+        "start_ms": 5941.732814,
+        "end_ms": 6191.733165,
+        "streamId": 13,
+        "correlationId": 6249
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 7,
+      "batch": 5,
+      "slot": 1,
+      "events": 10,
+      "submit_ms": [
+        5990.796684,
+        5992.298891
+      ],
+      "pool_ms": [
+        5990.816984,
+        5992.166303
+      ],
+      "kernel": {
+        "start_ms": 6001.949898,
+        "end_ms": 6251.949867,
+        "streamId": 14,
+        "correlationId": 7133
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 8,
+      "batch": 6,
+      "slot": 0,
+      "events": 10,
+      "submit_ms": [
+        6549.807928,
+        6551.532781
+      ],
+      "pool_ms": [
+        6549.835677,
+        6551.408823
+      ],
+      "kernel": {
+        "start_ms": 6561.121682,
+        "end_ms": 6811.121973,
+        "streamId": 13,
+        "correlationId": 8010
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 9,
+      "batch": 6,
+      "slot": 1,
+      "events": 10,
+      "submit_ms": [
+        6609.391955,
+        6610.869912
+      ],
+      "pool_ms": [
+        6609.411425,
+        6610.755534
+      ],
+      "kernel": {
+        "start_ms": 6620.544885,
+        "end_ms": 6870.544823,
+        "streamId": 14,
+        "correlationId": 8894
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 10,
+      "batch": 7,
+      "slot": 0,
+      "events": 10,
+      "submit_ms": [
+        7165.941916,
+        7168.000655
+      ],
+      "pool_ms": [
+        7165.991336,
+        7167.844937
+      ],
+      "kernel": {
+        "start_ms": 7177.509451,
+        "end_ms": 7427.510062,
+        "streamId": 13,
+        "correlationId": 9771
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    },
+    {
+      "seq": 11,
+      "batch": 7,
+      "slot": 1,
+      "events": 10,
+      "submit_ms": [
+        7224.688637,
+        7226.310842
+      ],
+      "pool_ms": [
+        7224.715256,
+        7226.182434
+      ],
+      "kernel": {
+        "start_ms": 7235.94338,
+        "end_ms": 7485.943319,
+        "streamId": 14,
+        "correlationId": 10655
+      },
+      "synchronizations": [],
+      "allocation_calls": [],
+      "long_pool_calls": []
+    }
+  ],
+  "pairs": [
+    {
+      "submissions": [
+        4,
+        5
+      ],
+      "overlap_ms": 191.89918500000022,
+      "overlap_interval_ms": [
+        5382.018715,
+        5573.9179
+      ]
+    },
+    {
+      "submissions": [
+        6,
+        7
+      ],
+      "overlap_ms": 189.7832669999998,
+      "overlap_interval_ms": [
+        6001.949898,
+        6191.733165
+      ]
+    },
+    {
+      "submissions": [
+        8,
+        9
+      ],
+      "overlap_ms": 190.577088,
+      "overlap_interval_ms": [
+        6620.544885,
+        6811.121973
+      ]
+    },
+    {
+      "submissions": [
+        10,
+        11
+      ],
+      "overlap_ms": 191.56668200000058,
+      "overlap_interval_ms": [
+        7235.94338,
+        7427.510062
+      ]
+    }
+  ],
+  "overlapping_pairs": 4,
+  "expected_pairs": 4,
+  "host_sync_calls_in_steady_pool_submit": 0,
+  "long_cuda_calls": [
+    {
+      "name": "cuMemHostAlloc",
+      "start_ms": 34.949974,
+      "end_ms": 46.705382,
+      "duration_ms": 11.755408,
+      "correlationId": 26,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaHostAlloc_v3020",
+      "start_ms": 336.570594,
+      "end_ms": 338.180749,
+      "duration_ms": 1.610155,
+      "correlationId": 1689,
+      "nvtx": [
+        "pool/submit",
+        "warmup/submit0/batch2/slot0/n10",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuModuleLoadData",
+      "start_ms": 4090.074048,
+      "end_ms": 4092.54832,
+      "duration_ms": 2.474272,
+      "correlationId": 1726,
+      "nvtx": [
+        "user/process/n10",
+        "pool/submit",
+        "warmup/submit0/batch2/slot0/n10",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 4098.249222,
+      "end_ms": 4390.648384,
+      "duration_ms": 292.399162,
+      "correlationId": 1855,
+      "nvtx": [
+        "pool/retire_begin",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuStreamSynchronize",
+      "start_ms": 4396.68444,
+      "end_ms": 4633.69237,
+      "duration_ms": 237.00793,
+      "correlationId": 2178,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 4757.190757,
+      "end_ms": 4953.197442,
+      "duration_ms": 196.006685,
+      "correlationId": 3624,
+      "nvtx": [
+        "pool/retire_begin",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuStreamSynchronize",
+      "start_ms": 4956.853446,
+      "end_ms": 5254.037313,
+      "duration_ms": 297.183867,
+      "correlationId": 3884,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 5374.605906,
+      "end_ms": 5573.93508,
+      "duration_ms": 199.329174,
+      "correlationId": 5385,
+      "nvtx": [
+        "pool/retire_begin",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuStreamSynchronize",
+      "start_ms": 5579.203388,
+      "end_ms": 5870.99312,
+      "duration_ms": 291.789732,
+      "correlationId": 5645,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 5994.261861,
+      "end_ms": 6191.749862,
+      "duration_ms": 197.488001,
+      "correlationId": 7146,
+      "nvtx": [
+        "pool/retire_begin",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuStreamSynchronize",
+      "start_ms": 6194.854704,
+      "end_ms": 6491.120146,
+      "duration_ms": 296.265442,
+      "correlationId": 7412,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 6612.807542,
+      "end_ms": 6811.138851,
+      "duration_ms": 198.331309,
+      "correlationId": 8907,
+      "nvtx": [
+        "pool/retire_begin",
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cuStreamSynchronize",
+      "start_ms": 6816.791753,
+      "end_ms": 7109.569439,
+      "duration_ms": 292.777686,
+      "correlationId": 9222,
+      "nvtx": [
+        "posix_device_read()"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 7226.42049,
+      "end_ms": 7427.525166,
+      "duration_ms": 201.104676,
+      "correlationId": 10668,
+      "nvtx": [
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cudaStreamSynchronize_v3020",
+      "start_ms": 7428.263924,
+      "end_ms": 7485.950761,
+      "duration_ms": 57.686837,
+      "correlationId": 10678,
+      "nvtx": [
+        "datasource/full_event_loop"
+      ]
+    },
+    {
+      "name": "cudaFreeHost_v3020",
+      "start_ms": 7486.743009,
+      "end_ms": 7724.641875,
+      "duration_ms": 237.898866,
+      "correlationId": 10688,
+      "nvtx": [
+        "datasource/full_event_loop"
+      ]
+    }
+  ],
+  "copy_streams": [
+    {
+      "streamId": 13,
+      "copyKind": 1,
+      "srcKind": 0,
+      "dstKind": 2,
+      "calls": 6,
+      "bytes": 24000
+    },
+    {
+      "streamId": 13,
+      "copyKind": 1,
+      "srcKind": 1,
+      "dstKind": 2,
+      "calls": 6,
+      "bytes": 5040
+    },
+    {
+      "streamId": 14,
+      "copyKind": 1,
+      "srcKind": 0,
+      "dstKind": 2,
+      "calls": 6,
+      "bytes": 24000
+    },
+    {
+      "streamId": 14,
+      "copyKind": 1,
+      "srcKind": 1,
+      "dstKind": 2,
+      "calls": 6,
+      "bytes": 5040
+    },
+    {
+      "streamId": 15,
+      "copyKind": 1,
+      "srcKind": 1,
+      "dstKind": 2,
+      "calls": 1200,
+      "bytes": 4026861120
+    },
+    {
+      "streamId": 16,
+      "copyKind": 2,
+      "srcKind": 2,
+      "dstKind": 1,
+      "calls": 12,
+      "bytes": 960
+    }
+  ],
+  "stream_metadata": [
+    {
+      "streamId": 16,
+      "hwId": 0,
+      "vmId": 1,
+      "processId": 3329478,
+      "contextId": 1,
+      "priority": 0,
+      "flag": 2
+    },
+    {
+      "streamId": 14,
+      "hwId": 0,
+      "vmId": 1,
+      "processId": 3329478,
+      "contextId": 1,
+      "priority": 0,
+      "flag": 2
+    },
+    {
+      "streamId": 15,
+      "hwId": 0,
+      "vmId": 1,
+      "processId": 3329478,
+      "contextId": 1,
+      "priority": 0,
+      "flag": 1
+    },
+    {
+      "streamId": 13,
+      "hwId": 0,
+      "vmId": 1,
+      "processId": 3329478,
+      "contextId": 1,
+      "priority": 0,
+      "flag": 2
+    }
+  ],
+  "limitation": "Overlap and submit joins only; classify all read/retirement/allocation waits separately. No whole-pipeline wait-free claim."
+}

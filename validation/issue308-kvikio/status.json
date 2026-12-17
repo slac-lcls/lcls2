@@ -1,0 +1,13 @@
+{
+  "phase": "implementation-review",
+  "production_psana": "220dcd0704727fc370eddc3053f2ad995d308d96",
+  "harness": "1d22b2fae",
+  "profile_job": 50007107,
+  "failure_job": 50007166,
+  "artifact_root": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01",
+  "host_tests": "112 passed",
+  "review_pending": true,
+  "profile_job_result": "COMPLETED 0:0",
+  "failure_job_result": "COMPLETED 0:0",
+  "round_limit": 3
+}

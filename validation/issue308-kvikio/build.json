@@ -1,0 +1,100 @@
+{
+  "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933",
+  "source": "/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/kvikio",
+  "python": "3.9.20 | packaged by conda-forge | (main, Sep 30 2024, 17:49:10) \n[GCC 13.3.0]",
+  "cython": "3.2.5",
+  "installed": "/sdf/home/m/monarin/.local/lib/python3.9/site-packages/kvikio",
+  "compiler": "g++ (conda-forge gcc 13.3.0-1) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "commands": [
+    [
+      "/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/bin/python",
+      "-m",
+      "cython",
+      "--cplus",
+      "-3",
+      "-I",
+      "/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/kvikio/python/kvikio",
+      "-o",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/libkvikio.cpp",
+      "/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/kvikio/python/kvikio/kvikio/_lib/libkvikio.pyx"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-shared",
+      "-fPIC",
+      "-O3",
+      "-g1",
+      "-pthread",
+      "-DKVIKIO_CUDA_FOUND",
+      "-DKVIKIO_CUFILE_FOUND",
+      "-DKVIKIO_CUFILE_BATCH_API_FOUND",
+      "-DKVIKIO_CUFILE_STREAM_API_FOUND",
+      "-I/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B-include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/pr143-alignment/20261002-cuda126/toolkit/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/cufile/nvidia/cufile/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/thread-pool/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/nvtx/c/include",
+      "-I/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/include/python3.9",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/libkvikio.cpp",
+      "-o",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "-ldl"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-shared",
+      "-fPIC",
+      "-O3",
+      "-g1",
+      "-pthread",
+      "-DKVIKIO_CUDA_FOUND",
+      "-DKVIKIO_CUFILE_FOUND",
+      "-DKVIKIO_CUFILE_BATCH_API_FOUND",
+      "-DKVIKIO_CUFILE_STREAM_API_FOUND",
+      "-I/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C-include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/pr143-alignment/20261002-cuda126/toolkit/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/cufile/nvidia/cufile/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/thread-pool/include",
+      "-I/sdf/scratch/users/m/monarin/gpu-validation/kvikio-fix-validation-20261014-r1/sources/nvtx/c/include",
+      "-I/sdf/group/lcls/ds/ana/sw/conda2/inst/envs/ps_20241122/include/python3.9",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/libkvikio.cpp",
+      "-o",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "-ldl"
+    ]
+  ],
+  "variants": {
+    "B": {
+      "overlay": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B",
+      "stream_flag": false
+    },
+    "C": {
+      "overlay": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C",
+      "stream_flag": true
+    }
+  },
+  "native_files": {
+    "B": {
+      "kvikio/_lib/libnvcomp_gdeflate.so": "433fbe0e088dd71de06102d1a902d1ab1780ffdeeab87b7c79bff0ac14661aa2",
+      "kvikio/_lib/libnvcomp_bitcomp.so": "d68602213a764bf012126bfe2dba1b11a914089726fa66c5f1751a33f46785d5",
+      "kvikio/_lib/libnvcomp.so": "c6404e8a445528d5cf60698d2289f2a90b7ad820bcf2fa4a5e475accc9e78717",
+      "kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so": "487a278d73a99861c0c9bcc40d497f0aaad7c65f8e95dae4591150910165cd0d",
+      "kvikio/_lib/libnvcomp_ll.cpython-39-x86_64-linux-gnu.so": "93ec89fff4392db3af9bb674ee48c5ff91db8549323dbffa433004ae799d77cc",
+      "kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so": "6a86c7c06d5a98bd7c41d70ebe1691ad11031ec39f879d58a1cc2a9ed260182f",
+      "kvikio/_lib/libnvcomp.cpython-39-x86_64-linux-gnu.so": "2d770a1ce514c7b1ab4fe2e10947c622c72c59645588e191c00265fdd3353bae"
+    },
+    "C": {
+      "kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so": "546e486bd34a5cb0212060644f881c30c1b0d43ca58ec904ab13191b695b5a09",
+      "kvikio/_lib/libnvcomp_gdeflate.so": "433fbe0e088dd71de06102d1a902d1ab1780ffdeeab87b7c79bff0ac14661aa2",
+      "kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so": "6a86c7c06d5a98bd7c41d70ebe1691ad11031ec39f879d58a1cc2a9ed260182f",
+      "kvikio/_lib/libnvcomp_ll.cpython-39-x86_64-linux-gnu.so": "93ec89fff4392db3af9bb674ee48c5ff91db8549323dbffa433004ae799d77cc",
+      "kvikio/_lib/libnvcomp.cpython-39-x86_64-linux-gnu.so": "2d770a1ce514c7b1ab4fe2e10947c622c72c59645588e191c00265fdd3353bae",
+      "kvikio/_lib/libnvcomp.so": "c6404e8a445528d5cf60698d2289f2a90b7ad820bcf2fa4a5e475accc9e78717",
+      "kvikio/_lib/libnvcomp_bitcomp.so": "d68602213a764bf012126bfe2dba1b11a914089726fa66c5f1751a33f46785d5"
+    }
+  },
+  "full_manifest": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/build.json",
+  "full_manifest_sha256": "5ac4fc6d0d1532e497ed547e4a366fc7b6f47020ece46ff94c68c2a14e4792d6"
+}

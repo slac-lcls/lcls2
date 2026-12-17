@@ -1,0 +1,682 @@
+{
+  "stress-B": {
+    "refills": [
+      {
+        "batch": 4,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          4954.487302,
+          4956.959944
+        ],
+        "wait_ms": [
+          4957.991048,
+          5312.201023
+        ],
+        "first_copy_api_ms": [
+          4956.829616,
+          4956.852746
+        ],
+        "first_copy_gpu_ms": [
+          5253.616306,
+          5254.029167
+        ],
+        "gpu_start_minus_api_return_ms": 296.76356,
+        "correlation_id": 3871,
+        "pending_backgrounds": [
+          [
+            4753.611741,
+            5253.610898
+          ]
+        ],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 5,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          5574.701768,
+          5579.302137
+        ],
+        "wait_ms": [
+          5580.129854,
+          5930.277581
+        ],
+        "first_copy_api_ms": [
+          5579.176498,
+          5579.202688
+        ],
+        "first_copy_gpu_ms": [
+          5870.764146,
+          5870.984049
+        ],
+        "gpu_start_minus_api_return_ms": 291.561458,
+        "correlation_id": 5630,
+        "pending_backgrounds": [
+          [
+            5370.758653,
+            5870.757874
+          ]
+        ],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 6,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          6192.499391,
+          6194.972992
+        ],
+        "wait_ms": [
+          6195.932778,
+          6549.64721
+        ],
+        "first_copy_api_ms": [
+          6194.834945,
+          6194.853824
+        ],
+        "first_copy_gpu_ms": [
+          6490.699312,
+          6491.111277
+        ],
+        "gpu_start_minus_api_return_ms": 295.845488,
+        "correlation_id": 7400,
+        "pending_backgrounds": [
+          [
+            5990.693229,
+            6490.692368
+          ]
+        ],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 7,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          6811.910659,
+          6816.546697
+        ],
+        "wait_ms": [
+          6817.290785,
+          7165.70247
+        ],
+        "first_copy_api_ms": [
+          6816.753394,
+          6816.790893
+        ],
+        "first_copy_gpu_ms": [
+          7109.292028,
+          7109.555611
+        ],
+        "gpu_start_minus_api_return_ms": 292.501135,
+        "correlation_id": 9221,
+        "pending_backgrounds": [
+          [
+            6609.286711,
+            7109.285948
+          ]
+        ],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      }
+    ],
+    "overlapping_pairs": 4,
+    "submit_syncs": 0,
+    "report_sha256": "34c697b2720eed6e1ae156f4d47fbdf0f1071b34830335c4eb06245acec64826",
+    "dependency": {
+      "arm": "B",
+      "version": "24.08.02",
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/__init__.py",
+      "native": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "native_sha256": "487a278d73a99861c0c9bcc40d497f0aaad7c65f8e95dae4591150910165cd0d",
+      "mappings": [
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_bitcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_gdeflate.so"
+      ],
+      "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933"
+    },
+    "peak_pinned": 8192,
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ]
+  },
+  "stress-C": {
+    "refills": [
+      {
+        "batch": 4,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          764.883922,
+          767.147796
+        ],
+        "wait_ms": [
+          768.133421,
+          827.218817
+        ],
+        "first_copy_api_ms": [
+          767.184516,
+          767.215605
+        ],
+        "first_copy_gpu_ms": [
+          767.214294,
+          767.605715
+        ],
+        "gpu_start_minus_api_return_ms": -0.001311,
+        "correlation_id": 3935,
+        "pending_backgrounds": [
+          [
+            684.845128,
+            1184.845079
+          ]
+        ],
+        "copy_overlaps_background": true,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 5,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1089.507007,
+          1093.949247
+        ],
+        "wait_ms": [
+          1095.078829,
+          1156.410511
+        ],
+        "first_copy_api_ms": [
+          1093.76951,
+          1093.797819
+        ],
+        "first_copy_gpu_ms": [
+          1093.795422,
+          1094.220795
+        ],
+        "gpu_start_minus_api_return_ms": -0.002397,
+        "correlation_id": 5626,
+        "pending_backgrounds": [
+          [
+            684.845128,
+            1184.845079
+          ],
+          [
+            1184.846359,
+            1684.846535
+          ]
+        ],
+        "copy_overlaps_background": true,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 6,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1418.462584,
+          1420.669859
+        ],
+        "wait_ms": [
+          1421.658494,
+          1480.07466
+        ],
+        "first_copy_api_ms": [
+          1420.799017,
+          1420.829347
+        ],
+        "first_copy_gpu_ms": [
+          1420.827652,
+          1421.048322
+        ],
+        "gpu_start_minus_api_return_ms": -0.001695,
+        "correlation_id": 7457,
+        "pending_backgrounds": [
+          [
+            1184.846359,
+            1684.846535
+          ],
+          [
+            1684.847783,
+            2184.847645
+          ]
+        ],
+        "copy_overlaps_background": true,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      },
+      {
+        "batch": 7,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1742.147423,
+          1744.378448
+        ],
+        "wait_ms": [
+          1745.373932,
+          1801.093801
+        ],
+        "first_copy_api_ms": [
+          1744.572895,
+          1744.598715
+        ],
+        "first_copy_gpu_ms": [
+          1744.596413,
+          1744.990907
+        ],
+        "gpu_start_minus_api_return_ms": -0.002302,
+        "correlation_id": 9218,
+        "pending_backgrounds": [
+          [
+            1684.847783,
+            2184.847645
+          ],
+          [
+            2184.848957,
+            2684.848193
+          ]
+        ],
+        "copy_overlaps_background": true,
+        "bytes": 335571760,
+        "background_pending_at_issue": true
+      }
+    ],
+    "overlapping_pairs": 4,
+    "submit_syncs": 0,
+    "report_sha256": "0f79d9113702e29e8608b62eae2587c7afd358dede40bcff6c74d9ee0f6d9e02",
+    "dependency": {
+      "arm": "C",
+      "version": "24.08.02+issue308",
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/__init__.py",
+      "native": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "native_sha256": "546e486bd34a5cb0212060644f881c30c1b0d43ca58ec904ab13191b695b5a09",
+      "mappings": [
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp_bitcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp_gdeflate.so"
+      ],
+      "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933"
+    },
+    "peak_pinned": 8192,
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ]
+  },
+  "natural-B": {
+    "refills": [
+      {
+        "batch": 4,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          781.279433,
+          783.208503
+        ],
+        "wait_ms": [
+          783.919842,
+          848.079049
+        ],
+        "first_copy_api_ms": [
+          783.39543,
+          783.42137
+        ],
+        "first_copy_gpu_ms": [
+          783.420112,
+          783.797261
+        ],
+        "gpu_start_minus_api_return_ms": -0.001258,
+        "correlation_id": 3921,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 5,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          1110.034054,
+          1114.15045
+        ],
+        "wait_ms": [
+          1114.938587,
+          1180.893666
+        ],
+        "first_copy_api_ms": [
+          1114.290887,
+          1114.325617
+        ],
+        "first_copy_gpu_ms": [
+          1114.322682,
+          1114.698872
+        ],
+        "gpu_start_minus_api_return_ms": -0.002935,
+        "correlation_id": 5675,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 6,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          1442.801352,
+          1444.734602
+        ],
+        "wait_ms": [
+          1445.449651,
+          1509.694946
+        ],
+        "first_copy_api_ms": [
+          1444.972818,
+          1444.993708
+        ],
+        "first_copy_gpu_ms": [
+          1444.993063,
+          1445.375268
+        ],
+        "gpu_start_minus_api_return_ms": -0.000645,
+        "correlation_id": 7429,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 7,
+        "stream": 15,
+        "stream_flag": 1,
+        "issue_ms": [
+          1771.74557,
+          1773.990355
+        ],
+        "wait_ms": [
+          1774.96423,
+          1830.799437
+        ],
+        "first_copy_api_ms": [
+          1774.179762,
+          1774.209341
+        ],
+        "first_copy_gpu_ms": [
+          1774.20678,
+          1774.624377
+        ],
+        "gpu_start_minus_api_return_ms": -0.002561,
+        "correlation_id": 9183,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      }
+    ],
+    "overlapping_pairs": 4,
+    "submit_syncs": 0,
+    "report_sha256": "271e1cd6eef152575d7995202309edec64a536146372747fca412938740e93b0",
+    "dependency": {
+      "arm": "B",
+      "version": "24.08.02",
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/__init__.py",
+      "native": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "native_sha256": "487a278d73a99861c0c9bcc40d497f0aaad7c65f8e95dae4591150910165cd0d",
+      "mappings": [
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_bitcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_gdeflate.so"
+      ],
+      "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933"
+    },
+    "peak_pinned": 8192,
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ]
+  },
+  "natural-C": {
+    "refills": [
+      {
+        "batch": 4,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          773.79449,
+          776.079204
+        ],
+        "wait_ms": [
+          777.077388,
+          836.795656
+        ],
+        "first_copy_api_ms": [
+          776.057824,
+          776.088934
+        ],
+        "first_copy_gpu_ms": [
+          776.087349,
+          776.478003
+        ],
+        "gpu_start_minus_api_return_ms": -0.001585,
+        "correlation_id": 3916,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 5,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1098.883584,
+          1103.293235
+        ],
+        "wait_ms": [
+          1104.389078,
+          1166.558207
+        ],
+        "first_copy_api_ms": [
+          1103.403153,
+          1103.438593
+        ],
+        "first_copy_gpu_ms": [
+          1103.436084,
+          1103.822546
+        ],
+        "gpu_start_minus_api_return_ms": -0.002509,
+        "correlation_id": 5675,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 6,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1428.656745,
+          1430.92666
+        ],
+        "wait_ms": [
+          1431.914194,
+          1492.524078
+        ],
+        "first_copy_api_ms": [
+          1431.075337,
+          1431.103957
+        ],
+        "first_copy_gpu_ms": [
+          1431.101745,
+          1431.499119
+        ],
+        "gpu_start_minus_api_return_ms": -0.002212,
+        "correlation_id": 7429,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      },
+      {
+        "batch": 7,
+        "stream": 15,
+        "stream_flag": 2,
+        "issue_ms": [
+          1754.554257,
+          1756.756203
+        ],
+        "wait_ms": [
+          1757.733127,
+          1814.289424
+        ],
+        "first_copy_api_ms": [
+          1756.964559,
+          1756.987639
+        ],
+        "first_copy_gpu_ms": [
+          1756.986329,
+          1757.391222
+        ],
+        "gpu_start_minus_api_return_ms": -0.00131,
+        "correlation_id": 9183,
+        "pending_backgrounds": [],
+        "copy_overlaps_background": false,
+        "bytes": 335571760,
+        "background_pending_at_issue": false
+      }
+    ],
+    "overlapping_pairs": 4,
+    "submit_syncs": 0,
+    "report_sha256": "03eba10cac58ffc8497bac9cca38ce73b842be3cf79aafb56a4755f227d24eb1",
+    "dependency": {
+      "arm": "C",
+      "version": "24.08.02+issue308",
+      "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/__init__.py",
+      "native": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "native_sha256": "546e486bd34a5cb0212060644f881c30c1b0d43ca58ec904ab13191b695b5a09",
+      "mappings": [
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp_bitcomp.so",
+        "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/C/kvikio/_lib/libnvcomp_gdeflate.so"
+      ],
+      "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933"
+    },
+    "peak_pinned": 8192,
+    "split_sizes": [
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        10,
+        10
+      ]
+    ]
+  }
+}

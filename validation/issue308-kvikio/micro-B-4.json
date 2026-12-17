@@ -1,0 +1,44 @@
+{
+  "dependency": {
+    "arm": "B",
+    "version": "24.08.02",
+    "path": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/__init__.py",
+    "native": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+    "native_sha256": "487a278d73a99861c0c9bcc40d497f0aaad7c65f8e95dae4591150910165cd0d",
+    "mappings": [
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/arr.cpython-39-x86_64-linux-gnu.so",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libkvikio.cpython-39-x86_64-linux-gnu.so",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp.so",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_bitcomp.so",
+      "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/kvikio-c-01/dependency/B/kvikio/_lib/libnvcomp_gdeflate.so"
+    ],
+    "source_commit": "6b80a5c609104ae93b20f4e7ac538d9a1ac99933"
+  },
+  "cases": [
+    {
+      "stress": true,
+      "pending_before": true,
+      "pending_after": false
+    },
+    {
+      "stress": false,
+      "pending_before": false,
+      "pending_after": false
+    },
+    {
+      "stress": true,
+      "pending_before": true,
+      "pending_after": false
+    },
+    {
+      "stress": false,
+      "pending_before": false,
+      "pending_after": false
+    }
+  ],
+  "bytes_correct": true,
+  "registered_consumer_reuse": true,
+  "fallback_write": true,
+  "repeated_reads": true,
+  "workers": "4"
+}
