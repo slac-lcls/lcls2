@@ -30,6 +30,15 @@ the pinned-output capacity required to avoid blocking publication fallback.
 
 ## Validation
 
+- Full SDF correctness on reviewed source `8a560b9f0`: GPU directory **2055
+  passed**, including slow cases; remaining CPU group **471 passed, 5 existing
+  skips**; all **9 byhand cases passed** after shortening fixture paths to avoid
+  the existing 200-character filename limit. Two isolated CPU slow cases reproduce
+  the recorded live-logbook fixture mismatch and shmem calibration shape error
+  (#351); the latter required stopping its hung parent. This is not a green full
+  suite. Two-GPU transport passed with 100 unique events, 50 per GPU. Commands,
+  failed attempts and final outcomes are in `validation/issue308-correctness`.
+  No performance campaign has started.
 - Stage-two admission regressions fail on the prior serial implementation and pass
   for both grouped and per-dgram reads. Source/installed suites each passed 1487
   tests, serial regressions 67, and A100 integration cases 33.
@@ -45,5 +54,5 @@ the pinned-output capacity required to avoid blocking publication fallback.
   validation/issue308-kvikio; the latter is explicitly experimental.
 
 Related to #308. This PR is a scoped increment: broader ready-first progress,
-multi-rank acceptance and repeated 100,000-event performance campaigns remain
+calibrated multi-rank acceptance and repeated 100,000-event performance campaigns remain
 outside the completed evidence. It should not automatically close the full issue.

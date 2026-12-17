@@ -1,0 +1,152 @@
+{
+  "tested_revision": "8a560b9f03f2afc8b75254ce96500390b5f35a4e",
+  "artifact_root": "/sdf/scratch/users/m/monarin/agent-work/lcls2/issue308-recovery/correctness-20261217-01",
+  "groups": {
+    "gpu": {
+      "counts": {
+        "passed": 2055
+      },
+      "evidence": "job-50064838/results/gpu.xml",
+      "exceptional": []
+    },
+    "cpu_main": {
+      "counts": {
+        "passed": 471,
+        "skipped": 5
+      },
+      "evidence": "job-50064838/results/cpu.xml",
+      "exceptional": [
+        {
+          "test": "test_calib_xtc::test_calib_pickle_roundtrip",
+          "outcome": "skipped",
+          "message": "calibration pickle not present"
+        },
+        {
+          "test": "test_psalg::test_hexanode",
+          "outcome": "skipped",
+          "message": "roentdek library not found"
+        },
+        {
+          "test": "test_timetool::test_timetool_psana",
+          "outcome": "skipped",
+          "message": "calibration constants not in database in march 2025?"
+        },
+        {
+          "test": "test_xtc.Test::test_serial_loop_callback",
+          "outcome": "skipped",
+          "message": "Skipping this test for now \u2013 needs fix."
+        },
+        {
+          "test": "test_xtc.Test::test_serial_steps_w_ts_filter",
+          "outcome": "skipped",
+          "message": "Skipping this test for now \u2013 needs fix."
+        }
+      ]
+    },
+    "byhand": {
+      "counts": {
+        "passed": 9
+      },
+      "evidence": "job-50065362/byhand.xml",
+      "exceptional": []
+    },
+    "live_transfer": {
+      "counts": {
+        "failure": 1
+      },
+      "evidence": "job-50064838/results/test_live_transfer.xml",
+      "exceptional": [
+        {
+          "test": "test_live_transfer::test_live_mode_detects_completed_transfers",
+          "outcome": "failure",
+          "message": "SystemExit: 1"
+        }
+      ]
+    },
+    "shmem_calibration": {
+      "counts": {
+        "failed_hung": 1
+      },
+      "exit_code": 2,
+      "seconds": 156,
+      "reason": "All three clients exited with (32,512,1024) versus (6,512,1024) ValueError; parent waited on server. Captured diagnostics preserved; process group stopped with SIGINT. Pytest XML has no completed testcase."
+    }
+  },
+  "reconciled_unique_tests": {
+    "collected_automatic": 2533,
+    "collected_byhand": 9,
+    "passed": 2535,
+    "skipped": 5,
+    "failed": 1,
+    "failed_hung": 1
+  },
+  "multi_gpu_smoke": {
+    "exit_code": 0,
+    "events": 100,
+    "unique": true,
+    "bd_events": [
+      50,
+      50
+    ],
+    "pci": [
+      "0000:01:00.0",
+      "0000:41:00.0"
+    ],
+    "exp": "mfx100852324",
+    "run": 77,
+    "batch_size": 5,
+    "pool_depth": 2
+  },
+  "all_green": false,
+  "performance_started": false,
+  "evidence_sha256": {
+    "job-50064838/logs/shmem-live-stdout.log": "9297c331a11cde5fbc95f896daf5270ed8230bae512a9a6b830c1c7e8c7a0111",
+    "job-50064838/logs/byhand_run_steps.command": "4c09f0ce02119080c0be9bb90c5bfb8d01862d4507d1fa0dc52fb949fa42a796",
+    "job-50064838/logs/gpu-all.command": "4c435b4d3ddf4cc1b806ed4f699a0cdd9578b2ac26969fcb78c84cfc1dbe45df",
+    "job-50064838/logs/test_calib_prefetch_cache_shmem.log": "3d3cd77162882be924df94a44f770e7a8172d5d23d662ed7c0c3c43ddc8f9ff9",
+    "job-50064838/logs/byhand_mpi.command": "787a01deeb47fe6e9ec48f580355b2fd680eb0a71d67fdb0dd4fd97e8a415b83",
+    "job-50064838/logs/test_calib_prefetch_cache_shmem.command": "a3a718c640bcd754dc44580207ca3a95337fbdf1894c084578e3066bf4d5048c",
+    "job-50064838/logs/shmem-live-stderr.log": "5dd79ad04e5dde59b52519c9ee9cd8a80f7bebfeda51b7621beea120b78d888d",
+    "job-50064838/logs/test_live_transfer.command": "80386f18df2f832a2cbb38d442c30865ec0e442bc2a9c60c123eeaa1eb427e02",
+    "job-50064838/logs/cpu-all.log": "23590ec03b6e83cfcf5be3a153d3fffd54ab1faccc376b8ca9170edaa054e63e",
+    "job-50064838/logs/collection.log": "e551ce2f5f6bfdb36f74d77154b738b189850a7454510d7935abf62c1bb2bf0b",
+    "job-50064838/logs/byhand_bd_cleanup.log": "dcfec3cf4ff63e25cb497a11520f73d6d707c006a0a00797e53cba2e19fe379d",
+    "job-50064838/logs/test_live_transfer.log": "d7ca20c884fc4f00e75fb99a43674ac538fcf6b7871102ef7392bdf36161bbc4",
+    "job-50064838/logs/byhand_geometry_cache.log": "928d5520af5fc16bfe828611422e7e474e9898fa7ef8020efa39f6b5ad8a0fec",
+    "job-50064838/logs/provenance.command": "8394e2d0f5e11298c4a4e387404c267240c7f777fcb6adb14006f53a59ee770c",
+    "job-50064838/logs/byhand_bd_cleanup.command": "e26340ef3aceb5d720753aecf752cb916a64fc7f70bf31547092214b1773b761",
+    "job-50064838/logs/cpu-all.command": "2d03e80d58032f450b10ede651d9a8bf525b2cadf13da8b7be8c4e10b3e50a4e",
+    "job-50064838/logs/collection.command": "4b7af19704ad2563de5193792983a5270bec21f85e6f600d9d66963eefb99aef",
+    "job-50064838/logs/byhand_mpi.log": "17e33e45f7556dcaf1c863ab9e9a0bc7c0798361882f79eac9672a96d85ec4ee",
+    "job-50064838/logs/multi-gpu.log": "6929199e3400ac0fd147f25e5971a7184cd37976643e1b05f6614855b824efb1",
+    "job-50064838/logs/provenance.log": "7f9c93d5961494f569ace8db12e991f8a7167be6c307f583a6f7d76268064316",
+    "job-50064838/logs/multi-gpu.command": "f284a281e681331741bbe976b025c01e53133c07271bd0ee99179d90550afd1f",
+    "job-50064838/logs/byhand_run_steps.log": "8b1ee8e5c0b35fd818453fd9f1fdff30596605d05e58f070bd3fcbe1d8a35cf0",
+    "job-50064838/logs/gpu-all.log": "d1b19f3a605cdb7ba29f80170e21b6e6cb7e14e083a5f4a2545fbd7eef79b0ba",
+    "job-50064838/logs/byhand_geometry_cache.command": "86f810dc38d73ccab7299dcd998ef9166f94a10236fe417d0fe23acff7764a36",
+    "job-50064838/results/byhand_bd_cleanup.xml": "233efa3e59e91b5f44d509ad7c87d16863b8aafdc32cca3ecc1c2806f1f916c0",
+    "job-50064838/results/byhand_geometry_cache.xml": "313be97973ac52807af7ab211928f8177c5e514e63b6998c61886e592097a565",
+    "job-50064838/results/source-status-after.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "job-50064838/results/storage.txt": "00d0dfbbe655547887517c83f4090e5e07172397c14e7b29af4425af623e602e",
+    "job-50064838/results/cpu.xml": "922fa7e9272bf58828bcb83aad29bae499ad0309297843cf0fdf25effcc2c853",
+    "job-50064838/results/gpu.xml": "cf0bc0b8b6a8f3bcd45dd3c341cecbdcd654a9530f7f4c187b88912aa306d12c",
+    "job-50064838/results/stages.tsv": "83060b274087e7b848f62ef6535e16f2cd524144089045e68fd97ef796925817",
+    "job-50064838/results/test_calib_prefetch_cache_shmem.xml": "d3b2e2038eea4166e4ec283191317e7a712585255de8363e413a364ca7175bff",
+    "job-50064838/results/nvidia-smi.txt": "a015fdf20b27fbd15d6fac37250658a23051c7273af8c159baff48ddc4c0986b",
+    "job-50064838/results/host.txt": "f70d9b3ef8be0e4fa99d42e9ab971ab8cd1efb2ddb092c1ef0efea0fe441ac59",
+    "job-50064838/results/byhand_run_steps.xml": "92e114aef58d734811a98ec6caed8c88564ce6718974ace53b91c23caface760",
+    "job-50064838/results/shmem-stop.txt": "e0e5146c55b22d118bea9ac56cee9b2ff3f988c70c1a569bb8ca04def35f783e",
+    "job-50064838/results/test_live_transfer.xml": "fc5fb70e72fef803d2ce972e740c80dc46d2c67a92adaaed545484242ca992ff",
+    "job-50064838/results/byhand_mpi.xml": "5ff00de92e64a6843ba63767b230aee976cc22345abb3c1788669f53593f8841",
+    "job-50065362/host.txt": "c7fb2ac1aa5ed5979b46a01b6ef71d6a694a02a3614ef37bd8c37d92b149bc06",
+    "job-50065362/byhand.xml": "bb64d9debf8ecd92718af1c1a85facaba42ebecfd6b47c254985f4d95a7860bb",
+    "job-50065362/revision.txt": "6198da6dec0680875eeb517e9f041b1d7b567e88e05aeb680fa6520cb99ab15f",
+    "job-50065362/temporary-path.txt": "080862ce75c8885a3040155519e53a4d7d612bdfbd620c83766ebecd1096a8c0",
+    "job-50065362/byhand.log": "546bbdd7eab06091695cb650f8a985d1e5d482fb50a492cf97aaedf98c0f7547",
+    "harness/provenance.py": "8ed641cd4d4d1e579a43acac3a8ab4a9ab2dafe324517e9ee6ff67cd947cd338",
+    "harness/run.sbatch": "9d1ed17aaef53aed9c2d4c322fb99a462f00b8f9eba0c65efe1e0cf4b5454212",
+    "harness/retry-byhand.sbatch": "f5fe1e5e436086edc0bb959d8c6ed0a872bc3d2228caf0d7739f96e95e51ae8e",
+    "harness/env.sh": "4330ec178c7a0d0fc89b454b2b4bf7ced36cc415948d95feadecf0cb557501f8",
+    "harness/overlay/sitecustomize.py": "35ec853c837d28b0f6bb36069d50a44756776d32b823bbc0fa731056b98771c6"
+  }
+}

@@ -1,0 +1,13 @@
+JobID|Account|QOS|State|ExitCode|Elapsed|NodeList
+50064838|lcls:data@ampere|normal|FAILED|1:0|00:16:05|sdfampere033
+50064838.batch|lcls:data@ampere||FAILED|1:0|00:16:05|sdfampere033
+50064838.extern|lcls:data@ampere||COMPLETED|0:0|00:16:05|sdfampere033
+50064838.0|lcls:data@ampere||COMPLETED|0:0|00:00:00|sdfampere033
+50064838.1|lcls:data@ampere||COMPLETED|0:0|00:00:00|sdfampere033
+50064838.2|lcls:data@ampere||COMPLETED|0:0|00:00:00|sdfampere033
+50064838.3|lcls:data@ampere||COMPLETED|0:0|00:00:00|sdfampere033
+50064838.4|lcls:data@ampere||COMPLETED|0:0|00:00:00|sdfampere033
+50064838.5|lcls:data@ampere||COMPLETED|0:0|00:00:52|sdfampere033
+50065362|lcls:data@milano|normal|COMPLETED|0:0|00:02:14|sdfmilan258
+50065362.batch|lcls:data@milano||COMPLETED|0:0|00:02:14|sdfmilan258
+50065362.extern|lcls:data@milano||COMPLETED|0:0|00:02:14|sdfmilan258
