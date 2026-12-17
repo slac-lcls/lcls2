@@ -61,9 +61,12 @@ PS_PARALLEL=legate PS_LEGATE_RANKS=2 legate --ranks-per-node 2 \
     --launcher mpirun --gpu-bind 0/1 --gpus 1 --utility 4 --fbmem 24576 script.py
 ```
 
-`PS_LEGATE_RANKS` must match `--ranks-per-node`: psana uses it to size the
-launch, Legion uses the flag to create the machine, and a mismatch means rows
-are assigned to ranks that do not exist.
+`PS_LEGATE_RANKS` is a guard, not a setting. psana takes the actual rank count
+from Legion (`node_count`); this variable only says how many ranks you *meant*
+to start, so that a launch which silently came up single-rank fails loudly
+instead of having every rank yield every event. It falls back to
+`SLURM_NTASKS` when unset, so under Slurm you often need not set it at all —
+set it to `1` for a deliberate single-rank run inside a multi-task allocation.
 
 Use `--launcher mpirun`. `--launcher srun` does not bootstrap a multi-rank
 Legion machine with `legate_env`'s OpenMPI.
@@ -123,21 +126,42 @@ Declaring an aggregate output with its full layout lets the backend merge it on
 the GPU across ranks instead of reducing on the host:
 
 ```python
-from psana.gpu import Aggregate
+import numpy as np
+from psana.gpu import Aggregate, GpuTask
 
-task = GpuTask(fn, ..., aggregates=[Aggregate(keys=('bin',), fields=('sum', 'count'))])
+task = GpuTask(factory=make_worker, aggregate_sink=sink,
+               aggregate_outputs={'cube': Aggregate(keys=n_bins, fields={
+                   'sums':   ((n_segments, 512, 1024), np.uint64, 'sum'),
+                   'counts': ((1,),                    np.uint64, 'sum')})})
 ```
 
+`keys` is the **number** of keys: `ctx.emit(name, key=k, ...)` must satisfy
+`0 <= k < keys`, so for a binned output it is the bin count. `fields` is
+`{field: (shape, dtype, op)}` giving the per-record shape of each array. Both
+are validated in `Aggregate.__post_init__`, so a wrong form raises at
+construction rather than mid-run. `aggregate_outputs` and `aggregate_sink` go
+together — declaring one without the other is an error.
+
 A declared aggregate needs a stateful task, at most 4 fields per output, and a
-key space fixed for the run. Undeclared outputs still go through the per-rank
-host reducer and `aggregate_sink`.
+key space fixed for the run. Undeclared outputs may use the plain
+`{field: op}` form and still go through the per-rank host reducer and
+`aggregate_sink`.
+
+See `examples/fly_bin_cube.py:117-123` (`declared_outputs`) for this in use.
+
+**Sizing:** a declared output currently costs more device memory than its own
+size. Each GPU holds a full `(keys, *shape)` accumulator per scope in psana's
+share of the device, and the merge launch gives every point a reduction
+instance of the whole output inside `--fbmem`. For the example above with
+`n_bins=64`, `n_segments=32`, that is 8 GiB per copy, so budget for the
+accumulator *and* the reduction instance on top of the worker banks.
 
 ## Environment variables
 
 | Variable | Meaning |
 | --- | --- |
 | `PS_PARALLEL=legate` | select this backend |
-| `PS_LEGATE_RANKS` | number of ranks; must equal `--ranks-per-node` |
+| `PS_LEGATE_RANKS` | how many ranks you meant to start; checked against Legion's `node_count` to catch a launch that came up single-rank. Defaults to `SLURM_NTASKS` |
 | `PS_LEGATE_WINDOW` | waves kept in flight (dispatch depth) |
 | `PS_LEGATE_PIPELINE` | overlap batch assembly with task execution |
 | `PS_LEGATE_PREFETCH_SMD` | read SMD on a prefetch thread |
