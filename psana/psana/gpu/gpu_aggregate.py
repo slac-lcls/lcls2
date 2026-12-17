@@ -48,6 +48,12 @@ class Aggregate:
                 ``0 <= k < keys`` (for example a bin index)
     ``fields``  ``{field: (shape, dtype, op)}``, every record of this output
                 has exactly these arrays
+    ``keyed_by`` what the key means, when it is one of the things psana can
+                check.  ``'bin'`` says ``key`` is the bin of a declared
+                ``Binning``, which lets ``GpuTask`` reject a Binning with more
+                bins than this output has keys at declaration rather than
+                mid-run.  ``None`` (default) means the key is the worker's own
+                business and only the run-time range check applies.
 
     Optional.  The plain form ``{field: op}`` keeps working everywhere.  A
     declared output means the same to the host reducer (serial, MPI): only
@@ -57,12 +63,16 @@ class Aggregate:
     """
     keys: int
     fields: dict
+    keyed_by: object = None
 
     def __post_init__(self):
         if isinstance(self.keys, bool) or not isinstance(self.keys, (int, np.integer)) \
                 or self.keys <= 0:
             raise ValueError(f'Aggregate.keys must be a positive int, got {self.keys!r}')
         object.__setattr__(self, 'keys', int(self.keys))
+        if self.keyed_by not in (None, 'bin'):
+            raise ValueError(
+                f"Aggregate.keyed_by must be None or 'bin', got {self.keyed_by!r}")
         norm = []
         for fname, spec in dict(self.fields).items():
             try:

@@ -245,17 +245,52 @@ def test_gputask_rejects_more_bins_than_the_aggregate_declares():
     def sink(record):
         pass
 
-    def make(n_bins, keys):
+    def make(n_bins, keys, keyed_by='bin'):
         edges = tuple(float(i) for i in range(n_bins + 1))
         return GpuTask(factory=factory, aggregate_sink=sink,
                        aggregate_outputs={'cube': Aggregate(
-                           keys=keys, fields={'s': ((1,), np.uint64, 'sum')})},
+                           keys=keys, keyed_by=keyed_by,
+                           fields={'s': ((1,), np.uint64, 'sum')})},
                        binning=Binning('feespec', 'raw.f11ENRC', edges))
 
     make(4, 4)       # exactly enough
     make(3, 4)       # fewer bins than keys is fine
     with pytest.raises(ValueError, match="only 4 keys"):
         make(5, 4)
+    # Only outputs that say they are keyed by bin are checked: an output keyed
+    # by something else may legitimately have fewer keys than there are bins.
+    make(5, 4, keyed_by=None)
+
+
+def test_gputask_does_not_reject_an_aggregate_keyed_by_something_else():
+    """A task may declare a bin-keyed cube alongside a small output keyed by
+    anything it likes (a per-step summary, say).  Checking every aggregate
+    against the bin count would reject that."""
+    import numpy as np
+    from psana.gpu import Aggregate, GpuTask
+
+    def factory(*a, **k):
+        pass
+
+    def sink(record):
+        pass
+
+    GpuTask(factory=factory, aggregate_sink=sink,
+            aggregate_outputs={
+                'cube': Aggregate(keys=8, keyed_by='bin',
+                                  fields={'s': ((1,), np.uint64, 'sum')}),
+                'summary': Aggregate(keys=4,            # keyed by step, not bin
+                                     fields={'n': ((1,), np.uint64, 'sum')})},
+            binning=Binning('feespec', 'raw.f11ENRC',
+                            tuple(float(i) for i in range(9))))
+
+
+def test_aggregate_rejects_an_unknown_keyed_by():
+    import numpy as np
+    from psana.gpu import Aggregate
+    with pytest.raises(ValueError, match="keyed_by"):
+        Aggregate(keys=4, keyed_by='timestamp',
+                  fields={'s': ((1,), np.uint64, 'sum')})
 
 
 def test_metadata_extent_reserves_a_column_only_when_binning_is_declared():

@@ -118,7 +118,7 @@ class FlyBinCube(GpuTaskWorker):
     def declared_outputs(n_bins, n_segments, rows=512, cols=1024):
         """OUTPUTS with the full layout, for backends that merge on the GPUs
         (LegateDataSource): bounded keys (bins) and fixed field shapes."""
-        return {'cube': Aggregate(keys=int(n_bins), fields={
+        return {'cube': Aggregate(keys=int(n_bins), keyed_by='bin', fields={
             'sums': ((n_segments, rows, cols), np.uint64, 'sum'),
             'counts': ((1,), np.uint64, 'sum')})}
 
