@@ -2,23 +2,24 @@
 
 ## Build instructions:
 
+### DAQ-only build
+
+To build the DAQ part only. Set up the environment for the daq first, then run the
+build script.
+
 ```bash
 
-# build all packages in the repository and install them in ./install, option to choose build type
-# most developers can eliminate all the arguments to build_all.sh
-source setup_env.sh
-./build_all.sh
+source setup_env_daq.sh
+./build_daq.sh
 
 Possible flags:
 -c Compile only - does not make entry points
 -f Force clean - recompiles all targets
--d Build daq (automatically set on psbuild)
-
+-r Reconfigure meson
+-j N Parallel build jobs (default: 8)
 ```
 
-To run the psana automated tests run "pytest psana/psana/tests/" in your git root directory.
-
-You can read the above build_all.sh script to see how to build individual packages.
+You can read the above build_daq.sh script to see how to build individual packages.
 
 ### Analysis-only psana build
 
@@ -38,6 +39,8 @@ psana into `./install_psana`, creates all Python command-line entry points,
 and verifies the installed package. Run `./build_psana.sh --help` for custom
 prefixes, incremental Python-only refreshes, CUDA builds, and generation of a
 Perlmutter runtime setup script.
+
+To run the psana automated tests run "pytest psana/psana/tests/" in your git root directory.
 
 #### Shared Perlmutter build and activation
 
