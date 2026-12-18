@@ -36,6 +36,20 @@ class AlgSchemaValidationError(Exception):
     pass
 
 
+def value_fits_numeric_widget(value: Any, integer: bool) -> bool:
+    """Return True when *value* is a number a Qt spin box can accept.
+
+    ``QSpinBox.setValue`` requires an ``int`` and ``QDoubleSpinBox.setValue``
+    requires an ``int`` or ``float``; booleans are rejected because PyQt5
+    treats them as a separate type.
+    """
+    if isinstance(value, bool):
+        return False
+    if integer:
+        return isinstance(value, int)
+    return isinstance(value, (int, float))
+
+
 def uint64_to_int64(val: Any) -> Any:
     """Convert unsigned 64-bit int (or list/tuple/dict) to signed 2's complement."""
     if isinstance(val, int) and not isinstance(val, bool):

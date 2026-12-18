@@ -37,6 +37,7 @@ from psdaq.configdb.alg_parameter_manager import DrpAlgParamManager
 from psdaq.configdb.alg_parameter_validator import (
     typerange,
     validate_parameters_against_schema,
+    value_fits_numeric_widget,
     AlgValidationError,
 )
 from psdaq.configdb.configdb_endpoints import normalize_version
@@ -158,7 +159,7 @@ def make_param_widget(spec):
     return widget_line, widget_line.text
 
 
-def set_param_widget(widget, spec, value) -> None:
+def set_param_widget(widget, spec, value, name: Optional[str] = None) -> None:
     if isinstance(widget, QCheckBox):
         widget.setChecked(bool(value))
     elif isinstance(widget, QComboBox):
@@ -166,6 +167,14 @@ def set_param_widget(widget, spec, value) -> None:
         if value in opts:
             widget.setCurrentIndex(opts.index(value))
     elif isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+        if not value_fits_numeric_widget(value, integer=isinstance(widget, QSpinBox)):
+            logger.warning(
+                "Parameter %s: stored value %r (type %s) does not match the %s "
+                "schema type %r; leaving the widget unchanged.",
+                name or "<unknown>", value, type(value).__name__,
+                type(widget).__name__, spec.get("type"),
+            )
+            return
         widget.setValue(value)
     elif isinstance(widget, QLineEdit):
         widget.setText(json.dumps(value) if spec.get("type") == "array" else str(value))
@@ -977,7 +986,7 @@ class CGWDrpAlgManagerSplitPanel(QWidget):
         for name, value in params.items():
             if name in self.field_widgets:
                 widget, _, spec = self.field_widgets[name]
-                set_param_widget(widget, spec, value)
+                set_param_widget(widget, spec, value, name)
 
         self.check_plugin()
 
