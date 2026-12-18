@@ -70,15 +70,6 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
                                                         : m_pool.transitionDgrams[index];
     uint64_t pulseId = dgram->pulseId();
 
-    // pass everything except L1 accepts and slow updates to control level
-    if ((transitionId != TransitionId::L1Accept)) {
-        if (transitionId != TransitionId::SlowUpdate) {
-            // send pulseId to inproc so it gets forwarded to the collection
-            json msg = createPulseIdMsg(pulseId);
-            m_inprocSend.send(msg.dump());
-        }
-    }
-
     if (writing()) {                    // Won't ever be true for Configure
         // write event to file if it passes event builder or if it's a transition
         if (transitionId == TransitionId::L1Accept) {
@@ -100,6 +91,13 @@ void TebReceiver::complete(unsigned index, const ResultDgram& result)
                 closeFiles();
             }
         }
+    }
+
+    // Pass transitions but SlowUpdate to control, only once written: a BeginRun could
+    // otherwise open files before EndRun closed them
+    if ((transitionId != TransitionId::L1Accept) && (transitionId != TransitionId::SlowUpdate)) {
+        json msg = createPulseIdMsg(pulseId);
+        m_inprocSend.send(msg.dump());
     }
 
     m_evtSize = sizeof(Dgram) + dgram->xtc.sizeofPayload();

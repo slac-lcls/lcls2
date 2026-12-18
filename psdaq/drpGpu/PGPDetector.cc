@@ -520,14 +520,9 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     }
     //printf("*** TebRcvr::recorder: 2 dg[%u] pid %014lx, env %08x\n", index, pulseId, dgram->env);
 
-    // pass everything except L1 accepts and slow updates to control level
     TransitionId::Value transitionId = dgram->service();
     if (transitionId != TransitionId::L1Accept) {
       if (transitionId != TransitionId::SlowUpdate) {
-        // send pulseId to inproc so it gets forwarded to the collection
-        json msg = createPulseIdMsg(pulseId);
-        m_inprocSend.send(msg.dump());
-
         logging::info("Recorder   saw %12s @ %u.%09u (%014lx)",
                       TransitionId::name(transitionId),
                       dgram->time.seconds(), dgram->time.nanoseconds(),
@@ -693,6 +688,13 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
       }
     }
     //printf("*** TebRcvr::recorder: 5 sz %zu, writing %d\n", dgSize, writing());
+
+    // Pass transitions but SlowUpdate to control, only once written: a BeginRun could
+    // otherwise open files before EndRun closed them
+    if ((transitionId != TransitionId::L1Accept) && (transitionId != TransitionId::SlowUpdate)) {
+      json msg = createPulseIdMsg(pulseId);
+      m_inprocSend.send(msg.dump());
+    }
 
     // Measure latency before sending dgram for monitoring
     if (pulseId - m_latPid > 1300000/14) { // 10 Hz
