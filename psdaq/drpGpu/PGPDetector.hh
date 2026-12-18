@@ -66,11 +66,20 @@ private:
   Reduce _reduce(const Pds::Eb::ResultDgram& result, bool broken) const;
   void _recorder(cudaExecutionContext_t green_ctx);
   void _writeDgram(XtcData::Dgram*, const FileWriter::Part* parts, unsigned nParts);
+  void _release();
 private:
+  struct Release
+  {
+    unsigned       index;
+    bool           raw;                 // Holds a prescale slot
+    Pds::EbDgram*  trDgram;             // Transition buffer, or nullptr
+  };
+  static constexpr size_t MaxReleases = 64;
   Pds::Eb::MebContributor&         m_mon;
   const std::atomic<bool>&         m_terminate;
   cudaStream_t                     m_stream;
   std::unique_ptr<FileWriter>      m_fileWriter;
+  std::vector<Release>             m_releases;    // Awaiting the stream's copies out of them
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
   SPSCQueue<ResultTuple>           m_recordQueue;

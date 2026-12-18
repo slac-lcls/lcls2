@@ -155,6 +155,31 @@ void TebReceiver::teardown()
   }
 }
 
+void TebReceiver::_release()
+{
+  auto& memPool = *m_pool.getAs<MemPoolGpu>();
+  for (const auto& rel : m_releases) {
+    if (rel.raw) {
+      memPool.rawReleased()->fetch_add(1, cuda::std::memory_order_release);
+
+      // The kernel's flag that prescaled raw data may have been overwritten unrecorded
+      if (memPool.rawOverflow()->load(cuda::std::memory_order_acquire)) {
+        logging::critical("Prescale buffers were outrun: %u slots could not keep up "
+                          "with the keepRaw rate, so prescaled raw data may be "
+                          "corrupt.  Raise NPrescaleBuffers in Reducer.cu, or look for "
+                          "a leaked slot: the pebble pool should bound this far below %u.",
+                          memPool.prescaleBufCnt(), memPool.prescaleBufCnt());
+        abort();
+      }
+    }
+    if (rel.trDgram)  m_pool.freeTr(rel.trDgram);
+    m_pool.freePebble(rel.index);
+    ++m_metrics.freeCtr;
+    nvtx3::mark("Pebble released", nvtx3::payload{rel.index});
+  }
+  m_releases.clear();
+}
+
 void TebReceiver::_writeDgram(Dgram* dgram, const FileWriter::Part* parts, unsigned nParts)
 {
   size_t size = sizeof(*dgram) + dgram->xtc.sizeofPayload();
@@ -667,46 +692,24 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //printf("*** TebRcvr::recorder: 7, mon %d\n", m_mon.enabled());
     lStateMon = 10;
 
-    // Release the prescale slot only now that the write and the MEB post have read it,
-    // not in freeBuffers(), which runs before the write.
-    if (dgram->isEvent() && rawSlot != NoRawSlot) {
-      memPool.rawReleased()->fetch_add(1, cuda::std::memory_order_release);
-
-      // The kernel's flag that prescaled raw data may have been overwritten unrecorded
-      if (memPool.rawOverflow()->load(cuda::std::memory_order_acquire)) {
-        logging::critical("Prescale buffers were outrun: %u slots could not keep up "
-                          "with the keepRaw rate, so prescaled raw data may be "
-                          "corrupt.  Raise NPrescaleBuffers in Reducer.cu, or look for "
-                          "a leaked slot: the pebble pool should bound this far below %u.",
-                          memPool.prescaleBufCnt(), memPool.prescaleBufCnt());
-        abort();
-      }
-    }
-
-    // Synchronize before releasing buffers
-    //chkError(cudaStreamSynchronize(m_stream)); // @todo: Needed???
-
-    // Free the transition datagram buffer
-    if (!dgram->isEvent()) {
-        m_pool.freeTr(dgram);
-        //printf("*** TebRcvr::recorder: 8, freeTr %014lx\n", pulseId);
-    }
+    // The writer's copies out of this event's buffers may still be in flight, so release
+    // its pebble and prescale slot only once the stream has drained.  A transition waits
+    // for that, since a quiet spell may follow it, and so does a full list.
+    m_releases.push_back({index, dgram->isEvent() && rawSlot != NoRawSlot,
+                          dgram->isEvent() ? nullptr : dgram});
     lStateMon = 11;
-
-    // Free the pebble datagram buffer
-    m_pool.freePebble(index);
-    //printf("*** TebRcvr::recorder: 8, freePebble %d\n", index);
-    lStateMon = 12;
-
-    //// Free the reduce buffer
-    //m_reducer->release(index);
-    //printf("*** TebRcvr::recorder: 8, released reduce buffer %u\n", index);
-    ++m_metrics.freeCtr;
-    nvtx3::mark("Pebble released", nvtx3::payload{index});
+    auto rc = (!dgram->isEvent() || m_releases.size() == MaxReleases)
+            ? cudaStreamSynchronize(m_stream) : cudaStreamQuery(m_stream);
+    if (rc != cudaErrorNotReady) {
+      chkFatal(rc);
+      _release();
+    }
   }
 
   // Clean up
   if (m_stream) {
+    chkError(cudaStreamSynchronize(m_stream));
+    _release();
     if (m_fileWriter)
       m_fileWriter->deregisterStream(m_stream);
     chkError(cudaStreamDestroy(m_stream));
