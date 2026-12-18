@@ -182,6 +182,7 @@ namespace Pds
   public:
     bool push(const T& item);
     bool pop(T& item);
+    bool empty() const;                 // Locked: other threads push and pop
     void pend() const;
     void pend(const std::chrono::milliseconds& tmo) const;
     void pendn() const;
@@ -224,6 +225,14 @@ bool Pds::FifoW<T, L>::pop(T& item)
   _cv.notify_one();
 
   return isempty;
+}
+
+template <class T, class L>
+inline
+bool Pds::FifoW<T, L>::empty() const
+{
+  std::lock_guard<L> lock(_lock);
+  return Fifo<T>::empty();
 }
 
 template <class T, class L>
