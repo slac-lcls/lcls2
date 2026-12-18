@@ -16,7 +16,7 @@
 namespace Drp {
   namespace Gpu {
 
-// The recorder's writers take datagrams in GPU memory, copied on the recorder's stream
+// The recorder's writers: datagram parts in GPU memory are copied on the recorder's stream
 class FileWriter : public Drp::FileWriterBase
 {
 public:
@@ -100,7 +100,7 @@ public:
 private:
   struct Buffer
   {
-    uint8_t* p;
+    uint8_t* data;
     size_t   count;
   };
   void _queue();

@@ -80,6 +80,7 @@ private:
   cudaStream_t                     m_stream;
   std::unique_ptr<FileWriter>      m_fileWriter;
   std::vector<Release>             m_releases;    // Awaiting the stream's copies out of them
+  unsigned                         m_rawsHeld;    // Prescale slots among m_releases
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
   SPSCQueue<ResultTuple>           m_recordQueue;

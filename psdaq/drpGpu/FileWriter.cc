@@ -521,6 +521,8 @@ int HostFileWriter::open(const std::string& fileName)
   if (rc<0) {
     // %m will be replaced by the string strerror(errno)
     logging::error("Error locking file %s: %m", fileName.c_str());
+    ::close(m_fd);
+    m_fd = 0;
     return rc;
   }
 
@@ -586,7 +588,7 @@ void HostFileWriter::writeParts(const Part* parts, unsigned nParts, size_t size,
                       m_bufferSize - buffer.count, size);
     abort();
   }
-  auto dst = buffer.p + buffer.count;
+  auto dst = buffer.data + buffer.count;
   for (unsigned i = 0; i < nParts; ++i) {
     if (parts[i].onGpu)
       chkFatal(cudaMemcpyAsync(dst, parts[i].ptr, parts[i].size, cudaMemcpyDeviceToHost, m_stream));
@@ -599,7 +601,7 @@ void HostFileWriter::writeParts(const Part* parts, unsigned nParts, size_t size,
 
 void HostFileWriter::_writer()
 {
-  logging::info("HostFileWriter is starting with process ID %lu", syscall(SYS_gettid));
+  logging::info("HostFileWriter is starting with process ID %ld", syscall(SYS_gettid));
   if (prctl(PR_SET_NAME, "drp/FileWriter", 0, 0, 0) == -1) {
     perror("prctl");
   }
@@ -615,7 +617,7 @@ void HostFileWriter::_writer()
     m_writing += 1;
     size_t written = 0;
     while (written < buffer.count) {
-      auto rc = ::write(m_fd, buffer.p + written, buffer.count - written);
+      auto rc = ::write(m_fd, buffer.data + written, buffer.count - written);
       if (rc < 0) {
         logging::critical("Writing %zu B to fd %d failed: %m", buffer.count - written, m_fd);
         abort();

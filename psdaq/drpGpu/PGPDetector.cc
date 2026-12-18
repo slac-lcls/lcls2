@@ -57,6 +57,7 @@ TebReceiver::TebReceiver(const Parameters&        para,
   m_mon          (drp.mebContributor()),
   m_terminate    (terminate),
   m_stream       (0),
+  m_rawsHeld     (0),
   m_worker       (0),
   m_recordQueue  (drp.pool.nbuffers()),
   m_bypassResults(drp.pool.nbuffers() * sizeof(ResultDgram)),
@@ -164,11 +165,8 @@ void TebReceiver::_release()
 
       // The kernel's flag that prescaled raw data may have been overwritten unrecorded
       if (memPool.rawOverflow()->load(cuda::std::memory_order_acquire)) {
-        logging::critical("Prescale buffers were outrun: %u slots could not keep up "
-                          "with the keepRaw rate, so prescaled raw data may be "
-                          "corrupt.  Raise NPrescaleBuffers in Reducer.cu, or look for "
-                          "a leaked slot: the pebble pool should bound this far below %u.",
-                          memPool.prescaleBufCnt(), memPool.prescaleBufCnt());
+        logging::critical("Prescale buffers (%u) outrun: prescaled raw data may be corrupt",
+                          memPool.prescaleBufCnt());
         abort();
       }
     }
@@ -178,6 +176,7 @@ void TebReceiver::_release()
     nvtx3::mark("Pebble released", nvtx3::payload{rel.index});
   }
   m_releases.clear();
+  m_rawsHeld = 0;
 }
 
 void TebReceiver::_writeDgram(Dgram* dgram, const FileWriter::Part* parts, unsigned nParts)
@@ -692,14 +691,15 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //printf("*** TebRcvr::recorder: 7, mon %d\n", m_mon.enabled());
     lStateMon = 10;
 
-    // The writer's copies out of this event's buffers may still be in flight, so release
-    // its pebble and prescale slot only once the stream has drained.  A transition waits
-    // for that, since a quiet spell may follow it, and so does a full list.
-    m_releases.push_back({index, dgram->isEvent() && rawSlot != NoRawSlot,
-                          dgram->isEvent() ? nullptr : dgram});
+    // Copies out of the event's buffers may be in flight: release them once the stream drains
+    bool raw = dgram->isEvent() && rawSlot != NoRawSlot;
+    m_releases.push_back({index, raw, dgram->isEvent() ? nullptr : dgram});
+    m_rawsHeld += raw;
     lStateMon = 11;
-    auto rc = (!dgram->isEvent() || m_releases.size() == MaxReleases)
-            ? cudaStreamSynchronize(m_stream) : cudaStreamQuery(m_stream);
+    // Wait at a transition, which a quiet spell may follow, and before either pool runs short
+    bool wait = !dgram->isEvent() || (m_releases.size() == MaxReleases) ||
+                (m_rawsHeld && m_rawsHeld >= memPool.prescaleBufCnt() / 2);
+    auto rc = wait ? cudaStreamSynchronize(m_stream) : cudaStreamQuery(m_stream);
     if (rc != cudaErrorNotReady) {
       chkFatal(rc);
       _release();
