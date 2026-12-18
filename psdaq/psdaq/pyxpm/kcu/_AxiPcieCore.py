@@ -299,7 +299,29 @@ class AxiPcieCore(pr.Device):
         return None
 
     def _start(self):
-        super()._start()
+        # Device._start()'s default recursion (interfaces, then every child's
+        # _start()), with CmsBridge/Si5394 pulled out of the loop -- a CMS
+        # mailbox startup failure (e.g. the 5s HOST_STATUS2_REG timeout in
+        # CmsSubsystem._start()) must not take down PGP/timing/DMA startup.
+        for intf in self._ifAndProto:
+            if hasattr(intf, "_start"):
+                intf._start()
+        for name, d in self.devices.items():
+            if name in ('CmsBridge', 'Si5394'):
+                continue
+            d._start()
+
+        self._cmsOk = True
+        try:
+            if hasattr(self, 'CmsBridge'):
+                self.CmsBridge._start()
+            if hasattr(self, 'Si5394'):
+                self.Si5394._start()
+        except Exception as e:
+            self._cmsOk = False
+            click.secho(f'WARNING: {self.path}: CMS mailbox startup failed, '
+                        f'QSFP monitoring disabled: {e}', bg='cyan')
+
         DMA_SIZE_G = self.AxiVersion.DMA_SIZE_G.get()
         if ( self.numDmaLanes is not DMA_SIZE_G ) and (self.startArmed):
             self.startArmed = False
@@ -314,13 +336,19 @@ class AxiPcieCore(pr.Device):
         # connector via CMS_OP_READ_MODULE_LOW_SPEED_IO, not an I2C transaction
         # to the module, so it's safe to read even with nothing plugged in.
         # 0 = present.
-        if self.boardType == 'C1100' and hasattr(self, 'CmsBridge'):
+        if self._cmsOk and self.boardType == 'C1100' and hasattr(self, 'CmsBridge'):
             for i in range(2):
                 lowSpeedIo = self.CmsBridge.node(f'QsfpLowSpeedIo[{i}]')
                 if lowSpeedIo is None:
                     continue
 
-                present = lowSpeedIo.QSFP_MODPRS_L.get(read=True) == 0
+                try:
+                    present = lowSpeedIo.QSFP_MODPRS_L.get(read=True) == 0
+                except Exception as e:
+                    click.secho(f'WARNING: {self.path}: QSFP_MODPRS_L read failed '
+                                f'for cage {i}, treating as absent: {e}', bg='cyan')
+                    present = False
+
                 xcvr = self._QSFP(i)
                 if present:
                     # Qsfp[i] starts disabled (enabled=False at construction,
