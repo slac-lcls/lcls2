@@ -55,6 +55,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Fixed
 
+- The DRP algorithm manager panel skips a stored value whose type does not match its numeric widget (`QSpinBox` / `QDoubleSpinBox`) and logs a warning naming the parameter, instead of letting `TypeError` abort `control_gui` [#415](https://github.com/slac-lcls/lcls2/issues/415)
 - Fixed MPI cleanup to check every distinct EventBuilder and BigData rank for final transitions and consume follow-up requests before termination. @monarin [#385](https://github.com/slac-lcls/lcls2/pull/385)
 - Fixed `buildAll: 0`: Configure timed out on every DRP left out of `buildDets`, because the TEB took its contract from Connect, not from the trigger config; Configure now fails if no index source DRP is in `buildDets`. @rclaus2 [#411](https://github.com/slac-lcls/lcls2/pull/411)
 - Fixed `Drp::Jungfrau` keeping the first Connect's module IDs after a reconnect, `daqstate` raising TypeError on an unanswered status query, and the GPU DRP's teardown after a Configure that failed part way. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
