@@ -1,6 +1,6 @@
 #pragma once
 
-#include <deque>
+#include <array>
 #include <memory>
 #include <thread>
 #include <atomic>
@@ -75,16 +75,16 @@ private:
     unsigned       index;
     bool           raw;                 // Holds a prescale slot
     Pds::EbDgram*  trDgram;             // Transition buffer, or nullptr
-    cudaEvent_t    copied;              // Recorded after the copies out of it
+    cudaEvent_t    copied;              // Recorded after the copies out of it; kept per slot
   };
   static constexpr size_t MaxReleases = 64;
   Pds::Eb::MebContributor&         m_mon;
   const std::atomic<bool>&         m_terminate;
   cudaStream_t                     m_stream;
   std::unique_ptr<FileWriter>      m_fileWriter;
-  std::deque<Release>              m_releases;    // Awaiting the copies out of them, oldest first
-  std::vector<cudaEvent_t>         m_copyEvents;  // A ring of MaxReleases, one per Release
-  unsigned                         m_copyNext;    // m_copyEvents' next to record
+  std::array<Release, MaxReleases> m_releases;    // A ring awaiting the copies out of them
+  unsigned                         m_relHead;     // The oldest
+  unsigned                         m_relCount;
   unsigned                         m_rawsHeld;    // Prescale slots among m_releases
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers

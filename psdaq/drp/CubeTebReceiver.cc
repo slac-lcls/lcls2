@@ -360,31 +360,7 @@ void CubeTebReceiver::_queueDgram(unsigned index, const Pds::Eb::ResultDgram& re
             }
         }
         else if (transitionId == TransitionId::Unconfigure) {
-            //  Stop threads
-            for(unsigned i=0; i<m_para.nCubeWorkers; i++) {
-                m_workerInputQueues[i].shutdown();
-                if (m_workerThreads[i].joinable())
-                    m_workerThreads[i].join();
-                logging::info("Worker %u joined",i);
-            }
-            for(unsigned i=0; i<m_para.nCubeWorkers; i++) {
-                m_workerOutputQueues[i].shutdown();
-            }
-
-            m_terminate.store(true, std::memory_order_release);
-
-            if (m_collectorThread.joinable()) {
-                m_collectorThread.join();
-                logging::info("CollectorThread joined");
-            }
-
-            m_workerInputQueues.clear();
-            m_workerThreads.clear();
-            m_workerOutputQueues.clear();
-
-            for(unsigned i=0; i<m_cubedata.size(); i++)
-                delete m_cubedata[i];
-            m_cubedata.clear();
+            _stopThreads();
 
             // MEBs need the Unconfigure
             _monitorDgram(index, result, std::vector<unsigned>(0));
@@ -590,6 +566,42 @@ void CubeTebReceiver::_recordDgram(unsigned index, const ResultDgram& result, co
         memcpy(m_configureBuffer.data(), configDgram, size);
     }
 
+}
+
+// finalize() writes the files, so it stops before the base class closes them; a Reset
+// sends no Unconfigure datagram to stop it in complete()
+void CubeTebReceiver::unconfigure()
+{
+    _stopThreads();
+    TebReceiver::unconfigure();
+}
+
+void CubeTebReceiver::_stopThreads()
+{
+    for(unsigned i=0; i<m_workerInputQueues.size(); i++) {
+        m_workerInputQueues[i].shutdown();
+        if (m_workerThreads[i].joinable())
+            m_workerThreads[i].join();
+        logging::info("Worker %u joined",i);
+    }
+    for(unsigned i=0; i<m_workerOutputQueues.size(); i++) {
+        m_workerOutputQueues[i].shutdown();
+    }
+
+    m_terminate.store(true, std::memory_order_release);
+
+    if (m_collectorThread.joinable()) {
+        m_collectorThread.join();
+        logging::info("CollectorThread joined");
+    }
+
+    m_workerInputQueues.clear();
+    m_workerThreads.clear();
+    m_workerOutputQueues.clear();
+
+    for(unsigned i=0; i<m_cubedata.size(); i++)
+        delete m_cubedata[i];
+    m_cubedata.clear();
 }
 
 void CubeTebReceiver::finalize()

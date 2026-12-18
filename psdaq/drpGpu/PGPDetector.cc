@@ -57,7 +57,8 @@ TebReceiver::TebReceiver(const Parameters&        para,
   m_mon          (drp.mebContributor()),
   m_terminate    (terminate),
   m_stream       (0),
-  m_copyNext     (0),
+  m_relHead      (0),
+  m_relCount     (0),
   m_rawsHeld     (0),
   m_worker       (0),
   m_recordQueue  (drp.pool.nbuffers()),
@@ -125,7 +126,6 @@ int TebReceiver::setup(cudaExecutionContext_t green_ctx)
 
   // Set up the file writers
   // NB: this fails when done in _recorder() due to cuFileDriverOpen() hanging
-  auto bufSize = memPool.reduceBufsSize() + memPool.reduceBufsReserved();
   size_t maxBufSize = 256 * 1024 * 1024UL; // Writes this large reach the FFB's single-stream rate
   const unsigned nHostBufs = 4;
   // A datagram is written into a single buffer, so the largest of any kind must fit
@@ -144,7 +144,8 @@ int TebReceiver::setup(cudaExecutionContext_t green_ctx)
       m_fileWriter = std::make_unique<GdsFileWriter>(maxBufSize, dio);
     else
       m_fileWriter = std::make_unique<HostFileWriter>(maxBufSize, nHostBufs, dio);
-    m_smdWriter  = std::make_unique<SmdWriter>(bufSize, m_para.maxTrSize);
+    m_smdWriter  = std::make_unique<SmdWriter>(std::max(m_pool.pebble.bufferSize(), m_para.maxTrSize),
+                                               m_para.maxTrSize);
   }
 
   // Reset the record queue
@@ -156,11 +157,10 @@ int TebReceiver::setup(cudaExecutionContext_t green_ctx)
   return 0;
 }
 
-// The recorder writes the files, so it stops before the base class closes them
+// The recorder writes the files, so teardown() closes them once it has stopped
 void TebReceiver::unconfigure()
 {
-  teardown();
-  TebReceiverBase::unconfigure();
+  if (!m_recorderThread.joinable())  TebReceiverBase::unconfigure();
 }
 
 void TebReceiver::teardown()
@@ -173,19 +173,21 @@ void TebReceiver::teardown()
     m_recorderThread.join();
     logging::info("Recorder thread finished");
   }
+
+  TebReceiverBase::unconfigure();
 }
 
 // Release, oldest first, the events whose copies have landed; all of them when `all`
 void TebReceiver::_release(bool all)
 {
   auto& memPool = *m_pool.getAs<MemPoolGpu>();
-  while (!m_releases.empty()) {
-    const auto& rel = m_releases.front();
+  while (m_relCount) {
+    const auto& rel = m_releases[m_relHead];
     if (!all) {
       auto rc = cudaEventQuery(rel.copied);
       if (rc == cudaErrorNotReady) {
         // Wait for the oldest only when either pool runs short
-        if ((m_releases.size() < MaxReleases) &&
+        if ((m_relCount < MaxReleases) &&
             !(m_rawsHeld && m_rawsHeld >= memPool.prescaleBufCnt() / 2))  break;
         rc = cudaEventSynchronize(rel.copied);
       }
@@ -206,7 +208,8 @@ void TebReceiver::_release(bool all)
     ++m_metrics.freeCtr;
     nvtx3::mark("Pebble released", nvtx3::payload{rel.index});
     m_rawsHeld -= rel.raw;
-    m_releases.pop_front();
+    m_relHead = (m_relHead + 1) % MaxReleases;
+    --m_relCount;
   }
 }
 
@@ -364,11 +367,11 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
   CUcontext streamCtx, popped;
   chkFatal(cuStreamGetCtx(reinterpret_cast<CUstream>(m_stream), &streamCtx));
   chkFatal(cuCtxPushCurrent(streamCtx));
-  m_copyEvents.resize(MaxReleases);
-  for (auto& event : m_copyEvents)
-    chkFatal(cudaEventCreateWithFlags(&event, cudaEventDisableTiming));
+  for (auto& rel : m_releases)
+    chkFatal(cudaEventCreateWithFlags(&rel.copied, cudaEventDisableTiming));
   chkFatal(cuCtxPopCurrent(&popped));
-  m_copyNext = 0;
+  m_relHead  = 0;
+  m_relCount = 0;
 
   // Includes a raw block in pass-through; when prescaling, raw is in the prescale pool.
   auto maxSize = memPool.reduceBufsStride();
@@ -385,14 +388,18 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     lStateMon = 1;
     // Wait for a new Result to appear from the TEB via the complete() method above
     ResultTuple items;
-    if (!m_recordQueue.try_pop(items)) {
-      // Idle: let the last copies land, or a quiet spell would hold their buffers
-      if (!m_releases.empty()) {
+    bool popped = m_recordQueue.try_pop(items);
+    if (!popped && m_relCount) {
+      // Idle for 1 ms: let the last copies land, or a quiet spell would hold their buffers
+      auto t0 = Pds::fast_monotonic_clock::now(CLOCK_MONOTONIC); // The coarse clock steps ~1 ms
+      while (!(popped = m_recordQueue.try_pop(items)) &&
+             (Pds::fast_monotonic_clock::now(CLOCK_MONOTONIC) - t0 < std::chrono::milliseconds(1)));
+      if (!popped) {
         chkFatal(cudaStreamSynchronize(m_stream));
         _release(true);
       }
-      if (!m_recordQueue.pop(items))  break; // teardown()
     }
+    if (!popped && !m_recordQueue.pop(items))  break; // teardown()
     lStateMon = 2;
     ++m_metrics.recCtr;
     const auto index  = std::get<0>(items);
@@ -574,7 +581,7 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
 
       // Bound the header by its GPU reserve; a prescaled one is split around the raw block
       auto hdrBound = rawBytes
-                    ? memPool.prescaleBufsReserved() + memPool.prescaleBufsDscr()
+                    ? memPool.prescaleHdrSize() + memPool.prescaleDscrSize()
                     : memPool.reduceBufsReserved();
       if (size_t(headerSize) > hdrBound) {
         printf("*** TebRcvr::recorder: 3 payloadSz %u, length %p - %p - %zu = %zd\n",
@@ -585,8 +592,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
       }
       // In the pebble, a prescaled event's descriptors straddle a raw-sized hole that is
       // never written, so what must fit is their reach, not headerSize.
-      if (rawBytes)  hdrSplit = memPool.prescaleBufsReserved();
-      auto pblReach = hdrSplit ? hdrSplit + rawBytes + memPool.prescaleBufsDscr()
+      if (rawBytes)  hdrSplit = memPool.prescaleHdrSize();
+      auto pblReach = hdrSplit ? hdrSplit + rawBytes + memPool.prescaleDscrSize()
                                : size_t(headerSize);
       if (pblReach > memPool.pebble.bufferSize()) {
         logging::critical("Header reaches %zu B into the pebble buffer, which is only "
@@ -600,12 +607,12 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         // hdrSplit: the Dgram and raw descriptors precede the raw block, the reduced
         // ones follow it.  If the Xtc's offsets and the buffer's disagree, every size
         // check passes and the file reads back corrupt, so compare them.
-        if (size_t(headerSize) - hdrSplit != memPool.prescaleBufsDscr()) {
+        if (size_t(headerSize) - hdrSplit != memPool.prescaleDscrSize()) {
           logging::critical("Prescaled header splits as %zu + %zu around the raw block, "
                             "but its second descriptor block is %zu B: the reduced "
                             "payload would be described at the wrong offset",
                             hdrSplit, size_t(headerSize) - hdrSplit,
-                            memPool.prescaleBufsDscr());
+                            memPool.prescaleDscrSize());
           abort();
         }
         rawBuf  = &memPool.prescaleBuffers_d()[rawSlot * memPool.prescaleBufsStride()];
@@ -724,13 +731,13 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     lStateMon = 10;
 
     // Copies out of the event's buffers may be in flight: release them once they land.
-    // _release() keeps fewer than MaxReleases pending, so this ring slot is free.
-    bool raw = dgram->isEvent() && rawSlot != NoRawSlot;
-    auto copied = m_copyEvents[m_copyNext];
-    m_copyNext = (m_copyNext + 1) % MaxReleases;
-    chkFatal(cudaEventRecord(copied, m_stream));
-    m_releases.push_back({index, raw, dgram->isEvent() ? nullptr : dgram, copied});
-    m_rawsHeld += raw;
+    // _release() leaves fewer than MaxReleases pending, so this slot is free.
+    auto& rel   = m_releases[(m_relHead + m_relCount++) % MaxReleases];
+    rel.index   = index;
+    rel.raw     = dgram->isEvent() && rawSlot != NoRawSlot;
+    rel.trDgram = dgram->isEvent() ? nullptr : dgram;
+    chkFatal(cudaEventRecord(rel.copied, m_stream));
+    m_rawsHeld += rel.raw;
     lStateMon = 11;
     if (!dgram->isEvent()) {            // A quiet spell may follow a transition
       chkFatal(cudaStreamSynchronize(m_stream));
@@ -746,9 +753,8 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     _release(true);
     if (m_fileWriter)
       m_fileWriter->deregisterStream(m_stream);
-    for (auto event : m_copyEvents)
-      chkError(cudaEventDestroy(event));
-    m_copyEvents.clear();
+    for (auto& rel : m_releases)
+      chkError(cudaEventDestroy(rel.copied));
     chkError(cudaStreamDestroy(m_stream));
     m_stream = 0;
   }
@@ -994,6 +1000,7 @@ unsigned PGPDrp::unconfigure()
   chkError(cudaMemset(m_terminate_d, 1, sizeof(unsigned)));
   //printf("*** PGPDrp::unconfigure 2\n");
 
+  static_cast<TebReceiver&>(tebReceiver()).teardown();
 
   // Wait for the Collector thread to finish
   if (m_collectorThread.joinable()) {

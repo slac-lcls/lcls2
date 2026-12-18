@@ -175,14 +175,17 @@ namespace Pds
 namespace Pds
 {
   template <class T, class L = std::mutex>
-  class FifoW : public Fifo<T>
+  class FifoW : private Fifo<T>        // W = Waitable; locked, as other threads push and pop
   {
   public:
     FifoW(size_t size);
   public:
-    bool push(const T& item);
-    bool pop(T& item);
-    bool empty() const;                 // Locked: other threads push and pop
+    bool     push(const T& item);
+    bool     pop(T& item);
+    bool     empty() const;
+    T&       front()       { std::lock_guard<L> lock(_lock); return Fifo<T>::front(); }
+    size_t   count() const { std::lock_guard<L> lock(_lock); return Fifo<T>::count(); }
+    size_t   size()  const { return Fifo<T>::size(); } // Fixed at construction
     void pend() const;
     void pend(const std::chrono::milliseconds& tmo) const;
     void pendn() const;

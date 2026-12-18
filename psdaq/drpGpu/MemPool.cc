@@ -167,9 +167,9 @@ MemPoolGpu::MemPoolGpu(Parameters& para) :
   m_reduceBufsRsvd  (0),
   m_reduceBufsRaw   (0),
   m_reduceBuffers_d (nullptr),
-  m_prescaleBufsRsvd     (0),
+  m_prescaleHdrSize      (0),
   m_prescaleBufsRaw      (0),
-  m_prescaleBufsDscr     (0),
+  m_prescaleDscrSize     (0),
   m_prescaleBufsStride   (0),
   m_prescaleBufCnt       (0),
   m_prescaleBuffers_d    (nullptr),
@@ -565,9 +565,8 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
     return;
   }
 
-  // Only the raw block, so it isn't multiplied by nbuffers().  hdrBytes is the Dgram plus
-  // the raw descriptors; dscrBytes, the reduced ones, sits BETWEEN the payloads in the
-  // datagram (CreateData writes descriptors just before their bytes).
+  // Only the raw block, so it isn't multiplied by nbuffers().  hdrBytes and dscrBytes size
+  // the datagram around it (prescaleDgramSize()).
   auto reserved = hdrBytes;
   reserved  = sizeof(uint64_t)*((reserved  + sizeof(uint64_t)-1)/sizeof(uint64_t));
   dscrBytes = sizeof(uint64_t)*((dscrBytes + sizeof(uint64_t)-1)/sizeof(uint64_t));
@@ -577,9 +576,9 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
   chkMemory          ( m_prescaleBuffers_d,    nBufs,  stride, "rawBuffers");
   chkError(cudaMemset( m_prescaleBuffers_d, 0, nBufs * stride));
 
-  m_prescaleBufsRsvd = reserved;
+  m_prescaleHdrSize = reserved;
   m_prescaleBufsRaw  = nBytes;
-  m_prescaleBufsDscr = dscrBytes;
+  m_prescaleDscrSize = dscrBytes;
   m_prescaleBufsStride = stride;
   m_prescaleBufCnt   = nBufs;
 
@@ -609,9 +608,9 @@ void MemPoolGpu::destroyPrescaleBuffers()
     m_rawTicket_d  = nullptr;
     m_rawOverflow  = nullptr;
     m_rawReleased  = nullptr;
-    m_prescaleBufsRsvd  = 0;
+    m_prescaleHdrSize  = 0;
     m_prescaleBufsRaw   = 0;
-    m_prescaleBufsDscr  = 0;
+    m_prescaleDscrSize  = 0;
     m_prescaleBufsStride = 0;
     m_prescaleBufCnt    = 0;
   }

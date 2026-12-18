@@ -125,6 +125,8 @@ int GdsFileWriter::deregisterStream(cudaStream_t stream)
   int rc{0};
 
   if (m_stream) {
+    if (m_fd >= 0 && m_count)  _flush(); // The copies need the stream
+
     if (chkError(cuFileStreamDeregister(m_stream))) {
       logging::error("cuFile unable to deregister CUstream");
       rc = -1;

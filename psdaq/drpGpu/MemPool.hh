@@ -153,14 +153,14 @@ public:
   // Descriptors are interleaved: CreateData writes each array's Xtcs just before its
   // bytes.  One reserve ahead of both payloads leaves a hole that reads as corrupt data.
   const auto& prescaleBuffers_d()    const { return m_prescaleBuffers_d; }
-  size_t      prescaleBufsReserved() const { return m_prescaleBufsRsvd; }
+  size_t      prescaleHdrSize()      const { return m_prescaleHdrSize; }
   size_t      prescaleBufsRaw()      const { return m_prescaleBufsRaw; }
-  size_t      prescaleBufsDscr()     const { return m_prescaleBufsDscr; }
+  size_t      prescaleDscrSize()     const { return m_prescaleDscrSize; }
   unsigned    prescaleBufCnt()       const { return m_prescaleBufCnt; }
   size_t      prescaleBufsStride()   const { return m_prescaleBufsStride; }
   // The largest prescaled datagram
   size_t      prescaleDgramSize()    const
-    { return m_prescaleBufsRsvd + m_prescaleBufsRaw + m_prescaleBufsDscr + m_reduceBufsSize; }
+    { return m_prescaleHdrSize + m_prescaleBufsRaw + m_prescaleDscrSize + m_reduceBufsSize; }
   // The device claims a slot by atomicAdd on the ticket and, having no way to abort,
   // raises overflow when the ticket outruns released, which the recorder advances.
   unsigned*                    rawTicket_d() const { return m_rawTicket_d; }
@@ -189,9 +189,9 @@ private:
   size_t                       m_reduceBufsRsvd;
   size_t                       m_reduceBufsRaw;
   uint8_t*                     m_reduceBuffers_d;    // [nBuffers * nBytes]
-  size_t                       m_prescaleBufsRsvd;   // Dgram + the raw array's descriptors
+  size_t                       m_prescaleHdrSize;    // Dgram + the raw array's descriptors
   size_t                       m_prescaleBufsRaw;    // The raw block
-  size_t                       m_prescaleBufsDscr;   // The reduced array's descriptors
+  size_t                       m_prescaleDscrSize;   // The reduced array's descriptors
   size_t                       m_prescaleBufsStride; // The raw block, rounded up
   unsigned                     m_prescaleBufCnt;     // How many there are
   uint8_t*                     m_prescaleBuffers_d;  // [m_prescaleBufCnt * prescaleBufsStride()]

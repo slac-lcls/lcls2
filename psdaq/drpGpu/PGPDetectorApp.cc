@@ -196,7 +196,6 @@ PGPDetectorApp::PGPDetectorApp(Parameters& para) :
     m_pool       (para),
     m_det        (nullptr),
     m_unconfigure(false),
-    m_inRun      (false),
     m_enabled    (false)
 {
     Py_Initialize(); // for use by configuration
@@ -271,6 +270,7 @@ void PGPDetectorApp::_unconfigure()
     if (m_det)
         m_det->namesLookup().clear();   // erase all elements
 
+    m_enabled     = false;
     m_unconfigure = false;
 }
 
@@ -485,7 +485,6 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             _endrun(phase1Info);        // Ignore possible error
         }
 
-        m_inRun = true;
         RunInfo runInfo;
         std::string errorMsg = m_drp->beginrun(phase1Info, runInfo);
         if (!errorMsg.empty()) {
@@ -508,7 +507,6 @@ void PGPDetectorApp::handlePhase1(const json& msg)
         }
     }
     else if (key == "endrun") {
-        m_inRun = false;
         std::string errorMsg = _endrun(phase1Info);
         if (!errorMsg.empty()) {
             body["err_info"] = "Phase 1 error: " + errorMsg;
@@ -520,7 +518,6 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             _disable(xtc, bufEnd, phase1Info); // Ignore possible error
         }
 
-        m_enabled = true;
         bool chunkRequest;
         ChunkInfo chunkInfo;
         std::string errorMsg = m_drp->enable(phase1Info, chunkRequest, chunkInfo);
@@ -532,6 +529,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             m_drp->chunkInfoData(xtc, bufEnd, m_det->namesLookup(), chunkInfo);
         }
         unsigned error = m_det->enable(xtc, bufEnd, phase1Info);
+        m_enabled = !error;
         if (error) {
             std::string errorMsg = "Phase 1 error in Detector::enable()";
             body["err_info"] = errorMsg;
@@ -578,17 +576,15 @@ void PGPDetectorApp::handleReset(const json& msg)
 
     unsubscribePartition();    // ZMQ_UNSUBSCRIBE
 
-    // Reset may come from any state: first do what Disable and EndRun would have
-    if (m_enabled) {
-        Xtc& xtc = m_det->transitionXtc();
+    // Reset may come from Running: first do what Disable would have, but not when exiting.
+    // A scratch Xtc, since the reader may still be copying the transition one.
+    if (m_enabled && msg != json({})) {
+        std::vector<uint8_t> buffer(m_para.maxTrSize);
+        auto& xtc = *reinterpret_cast<Xtc*>(buffer.data());
         xtc = {{TypeId::Parent, 0}, {m_det->nodeId}};
-        _disable(xtc, m_det->trXtcBufEnd(), json({}));
-        m_enabled = false;
+        _disable(xtc, buffer.data() + buffer.size(), json({}));
     }
-    if (m_inRun) {
-        _endrun(json({}));
-        m_inRun = false;
-    }
+    m_enabled = false;
 
     _unconfigure();
     _disconnect();
