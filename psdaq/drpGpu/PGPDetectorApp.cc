@@ -838,6 +838,7 @@ int main(int argc, char* argv[])
         if (kwargs.first == "pinThreads")     continue;  // GPU DRP
         if (kwargs.first == "reducer")        continue;  // GPU DRP
         if (kwargs.first == "readerHist")     continue;  // GPU DRP
+        if (kwargs.first == "fileWriter")     continue;  // GPU DRP
         if (kwargs.first == "breakEvery")     continue;  // GPU DRP, broken-event test hook
         if (kwargs.first == "readerSMs")      continue;  // GPU DRP, green context SM counts
         if (kwargs.first == "trgInpGenSMs")   continue;  // GPU DRP
@@ -858,6 +859,13 @@ int main(int argc, char* argv[])
         if (kwargs.first == "sim_fault_first")  continue; // GPU DRP Simulator, JungfrauSim
         logging::critical("Unrecognized kwarg '%s=%s'\n",
                           kwargs.first.c_str(), kwargs.second.c_str());
+        return 1;
+    }
+
+    auto fileWriter = para.kwargs.find("fileWriter");
+    if (fileWriter != para.kwargs.end() && fileWriter->second != "host" && fileWriter->second != "gds")
+    {
+        logging::critical("-k fileWriter=%s: must be host or gds", fileWriter->second.c_str());
         return 1;
     }
 

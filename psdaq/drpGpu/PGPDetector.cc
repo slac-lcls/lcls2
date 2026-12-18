@@ -42,6 +42,13 @@ static bool getDioFlag(const Parameters& para)
        : true;
 }
 
+// host (the default) or gds; PGPDetectorApp has refused any other value
+static bool useGds(const Parameters& para)
+{
+  auto it = para.kwargs.find("fileWriter");
+  return it != para.kwargs.end() && it->second == "gds";
+}
+
 
 TebReceiver::TebReceiver(const Parameters&        para,
                          DrpBase&                 drp,
@@ -118,12 +125,15 @@ void TebReceiver::setup(cudaExecutionContext_t green_ctx)
   // NB: this fails when done in _recorder() due to cuFileDriverOpen() hanging
   auto bufSize = memPool.reduceBufsSize() + memPool.reduceBufsReserved();
   size_t maxBufSize = 256 * 1024 * 1024UL; // Writes this large reach the FFB's single-stream rate
+  const unsigned nHostBufs = 4;
   auto dio{getDioFlag(m_para)};
   // Reset first: assigning would construct the new writer while the old one still
-  // holds its cuFile buffer registration.
+  // holds its buffers (and for gds, their cuFile registration)
   m_fileWriter.reset();
-  m_fileWriter = std::make_unique<FileWriter>(maxBufSize, dio);
-  //m_fileWriter = std::make_unique<FileWriterAsync>(maxBufSize/2, dio); // For 2 ping pong buffers
+  if (useGds(m_para))
+    m_fileWriter = std::make_unique<GdsFileWriter>(maxBufSize, dio);
+  else
+    m_fileWriter = std::make_unique<HostFileWriter>(maxBufSize, nHostBufs, dio);
   m_smdWriter  = std::make_unique<SmdWriter>(bufSize, m_para.maxTrSize);
 
   // Reset the record queue
@@ -145,10 +155,10 @@ void TebReceiver::teardown()
   }
 }
 
-void TebReceiver::_writeDgram(Dgram* dgram, void* devPtr)
+void TebReceiver::_writeDgram(Dgram* dgram, const FileWriter::Part* parts, unsigned nParts)
 {
   size_t size = sizeof(*dgram) + dgram->xtc.sizeofPayload();
-  if (m_fileWriter)  m_fileWriter->writeEvent(devPtr, size, dgram->time);
+  if (m_fileWriter)  m_fileWriter->writeParts(parts, nParts, size, dgram->time);
 
   // small data writing
   Smd smd;
@@ -568,37 +578,6 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
     //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
     //printf("\n");
 
-    // An unbuilt L1Accept's buffer isn't stepped back: in CALIB its copy would overrun the slot
-    if ((built || (!dgram->isEvent() && !broken)) && (writing() || transitionId == TransitionId::Configure)) {
-      // Copy the dgram header to the GPU if it's an L1Accept or the whole datagram when it's a transition
-      if (hdrSplit) {
-        // The pebble holds [Dgram][raw descr][raw-sized hole][reduced descr] at the
-        // prescale buffer's offsets, so copy both parts and skip the hole (garbage).
-        chkError(cudaMemcpyAsync(buffer, (void*)((Dgram*)dgram), hdrSplit,
-                                 cudaMemcpyHostToDevice, m_stream));
-        chkError(cudaMemcpyAsync(buffer + hdrSplit + rawBytes,
-                                 (uint8_t*)((Dgram*)dgram) + hdrSplit + rawBytes,
-                                 cpSize - hdrSplit,
-                                 cudaMemcpyHostToDevice, m_stream));
-      } else {
-        chkError(cudaMemcpyAsync(buffer, (void*)((Dgram*)dgram), cpSize, cudaMemcpyHostToDevice, m_stream));
-      }
-      //if (dgram->isEvent()) {
-      //  const Xtc& parent = dgram->xtc;
-      //  const Xtc& shapesData = (Xtc&)*parent.payload();
-      //  auto p = (uint32_t*)&shapesData;
-      //  printf("*** 1st: %p: %08x %08x %08x\n", p, p[0], p[1], p[2]);
-      //  const Xtc& data = (Xtc&)*shapesData.payload();
-      //  p = (uint32_t*)&data;
-      //  printf("*** pld: %p: %08x %08x %08x %08x %08x %08x %08x %08x\n", p, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
-      //  const Xtc& shapes = *data.next();
-      //  p = (uint32_t*)&shapes;
-      //  printf("*** 2nd: %p: %08x %08x %08x\n", p, p[0], p[1], p[2]);
-      //  unsigned sz = sizeof(shapes) + shapes.sizeofPayload();
-      //  printf("*** shapes size %u, data size %u, total size %zu\n", sz, shapes.sizeofPayload(), (uint8_t*)shapes.next() - (uint8_t*)((Dgram*)dgram));
-      //}
-    }
-
     if (writing()) {                  // Won't ever be true for Configure
       //printf("*** TebRcvr::recorder: writing %zu bytes\n", dgSize);
       // write event to file if it passes event builder or if it's a transition.
@@ -609,7 +588,19 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
         //printf("l1:  ");
         //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
         //printf("\n");
-        _writeDgram(dgram, buffer);     // Only (some) L1Accepts written here
+        // The header is in the pebble; raw and reduced data are on the GPU
+        auto host = reinterpret_cast<const uint8_t*>((Dgram*)dgram);
+        if (hdrSplit) {                 // [Dgram][raw shapes][raw][reduced shapes][reduced]
+          FileWriter::Part parts[] = {{host,                       hdrSplit,          false},
+                                      {buffer + hdrSplit,          rawBytes,          true},
+                                      {host + hdrSplit + rawBytes, cpSize - hdrSplit, false},
+                                      {buffer + cpSize + rawBytes, dataSize,          true}};
+          _writeDgram(dgram, parts, 4); // Only (some) L1Accepts written here
+        } else {                        // [Dgram][reduced shapes][reduced]
+          FileWriter::Part parts[] = {{host,            cpSize,          false},
+                                      {buffer + cpSize, dgSize - cpSize, true}};
+          _writeDgram(dgram, parts, 2);
+        }
       }
       else if (transitionId != TransitionId::L1Accept && !broken) {
         //printf("*** TebRcvr::recorder: transitionId %u\n", transitionId);
@@ -620,29 +611,15 @@ void TebReceiver::_recorder(cudaExecutionContext_t green_ctx)
           //printf("*** TebRcvr::recorder: BeginRun 2 cfgDg %p\n", cfgDgram);
           auto cfgSize  = sizeof(*cfgDgram) + cfgDgram->xtc.sizeofPayload();
           //printf("*** TebRcvr::recorder: BeginRun 3 cfgSz %zu\n", cfgSize);
-          // Slot 0 as scratch for the cached Configure: Configure's own slot is long
-          // freed, and BeginRun is synchronous, so nothing else is in flight.
-          auto cfgBuf   = memPool.transitionBuffers_d();
-          //printf("*** TebRcvr::recorder: BeginRun 4 cfgBuf %p\n", cfgBuf);
-          if (cfgSize > memPool.trBufsSize()) {
-            logging::critical("Configure dgram (%zu) is too big for GPU's transition buffer (%zu)",
-                              cfgSize, memPool.trBufsSize());
-            abort();
-          }
-          //printf("*** TebRcvr::recorder: 4a idx %u, cfgBuf %p, cfgDg %p, sz %zu\n", m_configureIndex, cfgBuf, cfgDgram, cfgSize);
-          chkError(cudaMemcpyAsync((void*)cfgBuf, cfgDgram, cfgSize, cudaMemcpyHostToDevice, m_stream));
-          //printf("*** TebRcvr::recorder: 4b idx %u\n", m_configureIndex);
-          //uint32_t* p = (uint32_t*)cfgDgram;
-          //printf("cfg: ");
-          //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
-          //printf("\n");
-          _writeDgram(cfgDgram, cfgBuf);
+          FileWriter::Part cfgPart{cfgDgram, cfgSize, false};
+          _writeDgram(cfgDgram, &cfgPart, 1);
         }
         //uint32_t* p = (uint32_t*)dgram;
         //printf("%02d:  ", transitionId);
         //for (unsigned i = 0; i < 18; ++i)  printf("%08x ", p[i]);
         //printf("\n");
-        _writeDgram(dgram, buffer);
+        FileWriter::Part part{(Dgram*)dgram, dgSize, false}; // Transitions are wholly in the pebble
+        _writeDgram(dgram, &part, 1);
         if ((transitionId == TransitionId::Enable) && m_chunkRequest) {
           logging::debug("%s calling reopenFiles()", __PRETTY_FUNCTION__);
           reopenFiles();

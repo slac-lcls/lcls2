@@ -65,12 +65,11 @@ private:
   enum class Reduce { None, Data, Vetoed };
   Reduce _reduce(const Pds::Eb::ResultDgram& result, bool broken) const;
   void _recorder(cudaExecutionContext_t green_ctx);
-  void _writeDgram(XtcData::Dgram*, void* devPtr);
+  void _writeDgram(XtcData::Dgram*, const FileWriter::Part* parts, unsigned nParts);
 private:
   Pds::Eb::MebContributor&         m_mon;
   const std::atomic<bool>&         m_terminate;
   cudaStream_t                     m_stream;
-  //std::unique_ptr<FileWriterAsync> m_fileWriter;
   std::unique_ptr<FileWriter>      m_fileWriter;
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
