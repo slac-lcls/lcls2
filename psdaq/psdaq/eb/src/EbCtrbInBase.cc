@@ -123,6 +123,7 @@ EbCtrbInBase::EbCtrbInBase(const TebCtrbParams& prms) :
   _batchCount   (0),
   _eventCount   (0),
   _missing      (0),
+  _misReports   (0),
   _bypassCount  (0),
   _noProgCount  (0),
   _newestRcvd   {},
@@ -148,6 +149,7 @@ int EbCtrbInBase::resetCounters()
   _batchCount  = 0;
   _eventCount  = 0;
   _missing     = 0;
+  _misReports  = 0;
   _bypassCount = 0;
 
   _noProgCount = 0;
@@ -629,16 +631,28 @@ void EbCtrbInBase::_matchUp(TebContributor&    ctrb,
   _inputs = inputs;                       // Save any remaining Inputs for next time
 }
 
+// Unmatched Results are counted in TCtbI_MisCt; only the first few batches are logged
+bool EbCtrbInBase::_reportMissing()
+{
+  constexpr unsigned MaxReports = 10;
+  if (_misReports >= MaxReports)  return false;
+  if (++_misReports == MaxReports)
+    logging::error("Further unmatched Results are only counted, in TCtbI_MisCt");
+  return true;
+}
+
 void EbCtrbInBase::_defer(const ResultDgram* results)
 {
   // The TEB sends a DRP only its own Results, so one for none of our RoGs is a bug;
   // skip it anyway: heading the deferred list, it would stall delivery for ever
+  auto first = results;
   while (!(results->readoutGroups() & _prms.readoutGroup)) [[unlikely]]
   {
     ++_missing;
-    logging::error("%s:\n  Result %014lx is for RoGs %02hx, not ours (%02hx)",
-                   __PRETTY_FUNCTION__, results->pulseId(), results->readoutGroups(),
-                   _prms.readoutGroup);
+    if ((results == first) && _reportMissing())
+      logging::error("%s:\n  Result %014lx is for RoGs %02hx, not ours (%02hx)",
+                     __PRETTY_FUNCTION__, results->pulseId(), results->readoutGroups(),
+                     _prms.readoutGroup);
     if (results->isEOL())  return;
     results = (const ResultDgram*)((const char*)results + _maxResultSize);
   }
@@ -735,6 +749,15 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
   auto       iPid    = input->pulseId();
   unsigned   idx     = ctrb.index(inputs);
   unsigned   missing = _missing;
+  auto       report  = [&]()          // Before results and inputs move on
+  {
+    if ((_missing != missing) && _reportMissing()) [[unlikely]]
+    {
+      logging::error("%s:\n  No Inputs found for %lu Results, from %014lx",
+                     __PRETTY_FUNCTION__, _missing - missing, results->pulseId());
+      if (_misReports == 1)  _dump(ctrb, results, inputs);
+    }
+  };
 
   // This code expects to handle events in pulse ID order
   uint64_t rPidPrv = 0;
@@ -789,6 +812,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
 
       if (input->isEOL())
       {
+        report();
         inputs  = nullptr;
         results = result->isEOL() ? nullptr : reinterpret_cast<const ResultDgram*>(reinterpret_cast<const char*>(result) + rSize);
         return;
@@ -804,14 +828,11 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
 
       // The TEB sends a DRP Results only for the Inputs it got from it, so this is a bug
       ++_missing;
-
-      logging::error("%s:\n  No Input found for Result %014lx",
-                     __PRETTY_FUNCTION__, rPid);
-      _dump(ctrb, results, inputs);
     }
 
     if (result->isEOL())
     {
+      report();
       inputs  = input;
       results = nullptr;
       return;
@@ -826,12 +847,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
   // as can happen when multiple TEBs present Results out of order
   //logging::error("%s:\n  No Result found for Input %014lx",
   //               __PRETTY_FUNCTION__, iPid);
-  if (_missing != missing) [[unlikely]]
-  {
-    logging::error("%s:\n  No Inputs found for %d Results",
-                   __PRETTY_FUNCTION__, _missing - missing);
-    _dump(ctrb, results, inputs);
-  }
+  report();
 
   inputs  = input;
   results = result;

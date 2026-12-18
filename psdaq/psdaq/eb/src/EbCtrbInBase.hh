@@ -60,6 +60,7 @@ namespace Pds
                     const EbDgram*     inputs) const;
       void    _slotDump();
       bool    _orphaned(uint64_t iPid) const;
+      bool    _reportMissing();
       void    _checkOverlap(const ResultDgram* bdg, const void* end, unsigned src, uint64_t data);
       void    _orphanDump(TebContributor& ctrb, const EbDgram* inp);
     private:
@@ -72,6 +73,7 @@ namespace Pds
       uint64_t                      _batchCount;
       uint64_t                      _eventCount;
       uint64_t                      _missing;
+      unsigned                      _misReports;  // Unmatched-Result reports since the reset
       uint64_t                      _bypassCount;
       uint64_t                      _noProgCount;
       // Newest batch-head pulse ID and batch count per TEB, for _orphaned()

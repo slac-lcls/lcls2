@@ -797,6 +797,8 @@ size_t Teb::_resultSize(ResultDgram* rdg) const
                    TransitionId::name(rdg->service()), size, limit);
     rdg->xtc.extent -= size - limit;
     size = limit;
+    if (limit > _maxResultSize)         // Keep a string payload terminated
+      reinterpret_cast<char*>(rdg)[limit - 1] = '\0';
   }
   return std::max(size, _maxResultSize);
 }
@@ -839,11 +841,13 @@ void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg, size_t siz
     abort();
   }
 
-  if (idx * _maxResultSize + size > _prms.numBuffers[dst] * _maxResultSize) [[unlikely]]
+  // Configure checked that an oversized Result fits from index 0, where Configure lands
+  bool truncated = (size > _maxResultSize) && idx;
+  if (truncated) [[unlikely]]
   {
-    logging::critical("%s:\n  %s Result of %zu B at index %u overruns the Results region of DRP %u",
-                      __PRETTY_FUNCTION__, TransitionId::name(rdg->service()), size, idx, dst);
-    abort();
+    logging::error("%s Result of %zu B for DRP %u is at index %u, not 0: truncated",
+                   TransitionId::name(rdg->service()), size, dst, idx);
+    size = _maxResultSize;
   }
 
   // A span is posted as one write, so it holds consecutive indices only
@@ -857,7 +861,10 @@ void Teb::_append(unsigned dst, unsigned idx, const ResultDgram* rdg, size_t siz
     _spanDsts |= bit;
   }
 
-  memcpy(_mirrors[dst] + idx * _maxResultSize, rdg, size);
+  auto mirror = _mirrors[dst] + idx * _maxResultSize;
+  memcpy(mirror, rdg, size);
+  if (truncated) [[unlikely]]
+    reinterpret_cast<ResultDgram*>(mirror)->xtc.extent = size - sizeof(EbDgram) + sizeof(XtcData::Xtc);
   ++span.count;
   span.tail = size - _maxResultSize;
 }
