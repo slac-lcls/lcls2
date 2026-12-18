@@ -303,7 +303,9 @@ PGPDetectorApp::PGPDetectorApp(Parameters& para) :
     m_para       (para),
     m_pool       (para),
     m_det        (nullptr),
-    m_unconfigure(false)
+    m_unconfigure(false),
+    m_inRun      (false),
+    m_enabled    (false)
 {
     Py_Initialize(); // for use by configuration
     m_pysave = PY_RELEASE_GIL; // Py_BEGIN_ALLOW_THREADS
@@ -637,6 +639,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             _endrun(phase1Info);        // Ignore possible error
         }
 
+        m_inRun = true;
         RunInfo runInfo;
         std::string errorMsg = m_drp->beginrun(phase1Info, runInfo);
         if (!errorMsg.empty()) {
@@ -654,6 +657,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
         }
     }
     else if (key == "endrun") {
+        m_inRun = false;
         std::string errorMsg = _endrun(phase1Info);
         if (!errorMsg.empty()) {
             body["err_info"] = "Phase 1 error: " + errorMsg;
@@ -665,6 +669,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             _disable(xtc, bufEnd, phase1Info); // Ignore possible error
         }
 
+        m_enabled = true;
         bool chunkRequest;
         ChunkInfo chunkInfo;
         std::string errorMsg = m_drp->enable(phase1Info, chunkRequest, chunkInfo);
@@ -684,6 +689,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
         logging::debug("handlePhase1 enable complete");
     }
     else if (key == "disable") {
+        m_enabled = false;
         std::string errorMsg = _disable(xtc, bufEnd, phase1Info);
         if (!errorMsg.empty()) {
             body["err_info"] = "Phase 1 error: " + errorMsg;
@@ -705,6 +711,19 @@ void PGPDetectorApp::handleReset(const json& msg)
     PY_ACQUIRE_GIL_GUARD(m_pysave);  // Py_END_ALLOW_THREADS
 
     unsubscribePartition();    // ZMQ_UNSUBSCRIBE
+
+    // Reset may come from any state: first do what Disable and EndRun would have
+    if (m_enabled) {
+        Xtc& xtc = m_det->transitionXtc();
+        xtc = {{TypeId::Parent, 0}, {m_det->nodeId}};
+        _disable(xtc, m_det->trXtcBufEnd(), json({}));
+        m_enabled = false;
+    }
+    if (m_inRun) {
+        _endrun(json({}));
+        m_inRun = false;
+    }
+
     _unconfigure();
     _disconnect();
     connectionShutdown();

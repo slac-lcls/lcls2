@@ -99,7 +99,7 @@ protected:
 public:
     void resetCounters(bool all);
     int  connect(const std::shared_ptr<Pds::MetricExporter>);
-    void unconfigure();
+    virtual void unconfigure();
     std::string openFiles(const RunInfo& runInfo);
     bool advanceChunkId();
     std::string reopenFiles();

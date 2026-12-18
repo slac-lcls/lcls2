@@ -128,8 +128,6 @@ public:
   void destroyCalibBuffers();
   void createReduceBuffers(size_t nBytes, size_t reserved, size_t rawBytes = 0);
   void destroyReduceBuffers();
-  void createTransitionBuffers(size_t nBytes, unsigned nBufs);
-  void destroyTransitionBuffers();
   void createPrescaleBuffers(size_t nBytes, unsigned nBufs, size_t hdrBytes, size_t dscrBytes);
   void destroyPrescaleBuffers();
   using vecpu32_t = std::vector<uint32_t*>;
@@ -147,16 +145,10 @@ public:
   // Index reduceBuffers_d() with this, not a sum of the parts.
   size_t reduceBufsStride()      const
     { return m_reduceBufsRsvd + m_reduceBufsRaw + m_reduceBufsSize; }
-  // Transitions have their own buffers, so the largest isn't multiplied by nbuffers().
-  // The whole datagram comes from the host, so the Dgram starts at the buffer.
-  const auto& transitionBuffers_d() const { return m_trBuffers_d; }
-  size_t      trBufsSize()          const { return m_trBufsSize; }
-  unsigned    trBufCnt()            const { return m_trBufCnt; }
-  // A prescaled event's whole datagram, contiguous for a single write; there are far
-  // fewer of these than nbuffers() (createPrescaleBuffers()).  Laid out as
+  // A prescaled event's raw block; there are far fewer of these than nbuffers().  The
+  // event's datagram, written in parts from the pebble, this and its reduce buffer, is
   //
-  //   [ Dgram ][ raw descr ][ raw ][ reduced descr ][ reduced copy ]
-  //                          ^ rawOffset()           ^ redOffset()
+  //   [ Dgram ][ raw descr ][ raw ][ reduced descr ][ reduced ]
   //
   // Descriptors are interleaved: CreateData writes each array's Xtcs just before its
   // bytes.  One reserve ahead of both payloads leaves a hole that reads as corrupt data.
@@ -164,13 +156,11 @@ public:
   size_t      prescaleBufsReserved() const { return m_prescaleBufsRsvd; }
   size_t      prescaleBufsRaw()      const { return m_prescaleBufsRaw; }
   size_t      prescaleBufsDscr()     const { return m_prescaleBufsDscr; }
-  size_t      prescaleBufsSize()     const { return m_prescaleBufsSize; }
   unsigned    prescaleBufCnt()       const { return m_prescaleBufCnt; }
-  size_t      prescaleRawOffset()    const { return m_prescaleBufsRsvd; }
-  size_t      prescaleRedOffset()    const
-    { return m_prescaleBufsRsvd + m_prescaleBufsRaw + m_prescaleBufsDscr; }
-  size_t      prescaleBufsStride()   const
-    { return prescaleRedOffset() + m_prescaleBufsSize; }
+  size_t      prescaleBufsStride()   const { return m_prescaleBufsStride; }
+  // The largest prescaled datagram
+  size_t      prescaleDgramSize()    const
+    { return m_prescaleBufsRsvd + m_prescaleBufsRaw + m_prescaleBufsDscr + m_reduceBufsSize; }
   // The device claims a slot by atomicAdd on the ticket and, having no way to abort,
   // raises overflow when the ticket outruns released, which the recorder advances.
   unsigned*                    rawTicket_d() const { return m_rawTicket_d; }
@@ -199,13 +189,10 @@ private:
   size_t                       m_reduceBufsRsvd;
   size_t                       m_reduceBufsRaw;
   uint8_t*                     m_reduceBuffers_d;    // [nBuffers * nBytes]
-  size_t                       m_trBufsSize;         // Bytes per transition buffer
-  unsigned                     m_trBufCnt;           // How many there are
-  uint8_t*                     m_trBuffers_d;        // [m_trBufCnt * m_trBufsSize]
   size_t                       m_prescaleBufsRsvd;   // Dgram + the raw array's descriptors
   size_t                       m_prescaleBufsRaw;    // The raw block
   size_t                       m_prescaleBufsDscr;   // The reduced array's descriptors
-  size_t                       m_prescaleBufsSize;   // Room for the reduced payload copy
+  size_t                       m_prescaleBufsStride; // The raw block, rounded up
   unsigned                     m_prescaleBufCnt;     // How many there are
   uint8_t*                     m_prescaleBuffers_d;  // [m_prescaleBufCnt * prescaleBufsStride()]
   unsigned*                    m_rawTicket_d;        // Monotonic claim counter, device

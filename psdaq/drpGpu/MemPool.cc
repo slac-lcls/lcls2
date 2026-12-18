@@ -167,13 +167,10 @@ MemPoolGpu::MemPoolGpu(Parameters& para) :
   m_reduceBufsRsvd  (0),
   m_reduceBufsRaw   (0),
   m_reduceBuffers_d (nullptr),
-  m_trBufsSize      (0),
-  m_trBufCnt        (0),
-  m_trBuffers_d     (nullptr),
   m_prescaleBufsRsvd     (0),
   m_prescaleBufsRaw      (0),
   m_prescaleBufsDscr     (0),
-  m_prescaleBufsSize     (0),
+  m_prescaleBufsStride   (0),
   m_prescaleBufCnt       (0),
   m_prescaleBuffers_d    (nullptr),
   m_rawTicket_d     (nullptr),
@@ -420,7 +417,6 @@ MemPoolGpu::~MemPoolGpu()
   if (m_panel->dmaBuffers_d)  chkError(cudaFree(m_panel->dmaBuffers_d));
   m_panel->dmaBuffers_d = nullptr;
 
-  destroyTransitionBuffers();
   destroyReduceBuffers();
   destroyCalibBuffers();
   destroyHostBuffers();
@@ -561,41 +557,6 @@ void MemPoolGpu::destroyReduceBuffers()
   }
 }
 
-void MemPoolGpu::createTransitionBuffers(size_t nBytes, unsigned nBufs)
-{
-  if (m_trBufsSize) {
-    logging::error("Attempt to reallocate TransitionBuffers");
-    return;
-  }
-
-  // Round up for buffer alignment, as the other regions do
-  nBytes = sizeof(uint64_t)*((nBytes + sizeof(uint64_t)-1)/sizeof(uint64_t));
-
-  // Separate from the reduce buffers so the largest transition isn't multiplied by
-  // nbuffers().  A slot per transition, as Drp::MemPool's m_transitionBuffers, and no
-  // reserve: the whole datagram is copied from the host.
-  auto size = nBufs * nBytes;
-  chkError(cudaMalloc(&m_trBuffers_d,    size));
-  chkMemory          ( m_trBuffers_d,    nBufs, nBytes, "transitionBuffers");
-  chkError(cudaMemset( m_trBuffers_d, 0, size));
-
-  m_trBufsSize = nBytes;
-  m_trBufCnt   = nBufs;
-
-  logging::info("Transition buffers: %p : %p, size %u * %zu B\n",
-                &m_trBuffers_d[0], &m_trBuffers_d[(nBufs-1) * nBytes], nBufs, nBytes);
-}
-
-void MemPoolGpu::destroyTransitionBuffers()
-{
-  if (m_trBufsSize) {
-    chkError(cudaFree(m_trBuffers_d));
-    m_trBuffers_d = nullptr;
-    m_trBufsSize  = 0;
-    m_trBufCnt    = 0;
-  }
-}
-
 void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
                                   size_t hdrBytes, size_t dscrBytes)
 {
@@ -604,21 +565,13 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
     return;
   }
 
-  // A prescaled event's whole datagram, so the raw block isn't multiplied by nbuffers():
-  //
-  //   [ Dgram ][ raw descr ][ raw ][ reduced descr ][ reduced copy ]
-  //
-  // hdrBytes is the Dgram plus the raw descriptors; dscrBytes, the reduced ones, sits
-  // BETWEEN the payloads (CreateData writes descriptors just before their bytes).
+  // Only the raw block, so it isn't multiplied by nbuffers().  hdrBytes is the Dgram plus
+  // the raw descriptors; dscrBytes, the reduced ones, sits BETWEEN the payloads in the
+  // datagram (CreateData writes descriptors just before their bytes).
   auto reserved = hdrBytes;
-  auto redSize  = reduceBufsSize();
-  // The raw block keeps its exact size: the reduced descriptors must follow it with no
-  // gap, as in the file.  The reduced copy's room absorbs the padding to the stride.
   reserved  = sizeof(uint64_t)*((reserved  + sizeof(uint64_t)-1)/sizeof(uint64_t));
   dscrBytes = sizeof(uint64_t)*((dscrBytes + sizeof(uint64_t)-1)/sizeof(uint64_t));
-  auto stride = reserved + nBytes + dscrBytes + redSize;
-  stride    = sizeof(uint64_t)*((stride    + sizeof(uint64_t)-1)/sizeof(uint64_t));
-  redSize   = stride - (reserved + nBytes + dscrBytes);
+  auto stride = sizeof(uint64_t)*((nBytes + sizeof(uint64_t)-1)/sizeof(uint64_t));
 
   chkError(cudaMalloc(&m_prescaleBuffers_d,    nBufs * stride));
   chkMemory          ( m_prescaleBuffers_d,    nBufs,  stride, "rawBuffers");
@@ -627,7 +580,7 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
   m_prescaleBufsRsvd = reserved;
   m_prescaleBufsRaw  = nBytes;
   m_prescaleBufsDscr = dscrBytes;
-  m_prescaleBufsSize = redSize;
+  m_prescaleBufsStride = stride;
   m_prescaleBufCnt   = nBufs;
 
   // The ticket is advanced by the _event kernel; released by the recorder.  Released
@@ -640,9 +593,9 @@ void MemPoolGpu::createPrescaleBuffers(size_t nBytes, unsigned nBufs,
   new (m_rawOverflow) cuda::std::atomic<unsigned>{0};
   new (m_rawReleased) cuda::std::atomic<unsigned>{0};
 
-  logging::info("Prescale buffers: %p : %p, size %u * (%zu + %zu + %zu + %zu) B\n",
+  logging::info("Prescale buffers: %p : %p, size %u * %zu B\n",
                 &m_prescaleBuffers_d[0], &m_prescaleBuffers_d[(nBufs-1) * stride],
-                nBufs, reserved, nBytes, dscrBytes, redSize);
+                nBufs, stride);
 }
 
 void MemPoolGpu::destroyPrescaleBuffers()
@@ -659,7 +612,7 @@ void MemPoolGpu::destroyPrescaleBuffers()
     m_prescaleBufsRsvd  = 0;
     m_prescaleBufsRaw   = 0;
     m_prescaleBufsDscr  = 0;
-    m_prescaleBufsSize  = 0;
+    m_prescaleBufsStride = 0;
     m_prescaleBufCnt    = 0;
   }
 }

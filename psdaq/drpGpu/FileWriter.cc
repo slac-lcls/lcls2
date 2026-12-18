@@ -43,7 +43,7 @@ GdsFileWriter::GdsFileWriter(size_t bufferSize, bool dio) :
   m_buffer_d       (nullptr),
   m_fileOffset     (0),
   m_bufferSize     (bufferSize),
-  m_fd             (0),
+  m_fd             (-1),
   m_dio            (dio),
   m_count          (0)
 {
@@ -172,7 +172,7 @@ int GdsFileWriter::open(const std::string& fileName)
 {
   int rc;
 
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     logging::warning("open() closed an already open file");
     close();
   }
@@ -204,8 +204,9 @@ int GdsFileWriter::open(const std::string& fileName)
   if (rc<0) {
     // %m will be replaced by the string strerror(errno)
     logging::error("Error locking file %s: %m", fileName.c_str());
-  } else {
-    rc = 0;                           // return OK
+    ::close(m_fd);
+    m_fd = -1;
+    return rc;
   }
 
   // Register the file descriptor with cuFile
@@ -216,7 +217,8 @@ int GdsFileWriter::open(const std::string& fileName)
   descr.type = CU_FILE_HANDLE_TYPE_OPAQUE_FD;
   if ( (rc = chkError(cuFileHandleRegister(&m_handle, &descr))) ) {
     logging::error("Failed to register file handle for fd %d", m_fd);
-    close();
+    ::close(m_fd);                      // Not close(): no handle to deregister
+    m_fd = -1;
     return rc;
   }
 
@@ -230,7 +232,7 @@ int GdsFileWriter::open(const std::string& fileName)
 int GdsFileWriter::close()
 {
   int rc = 0;
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     _flush();
 
     // Undo the handle registration before closing the file it was made against
@@ -242,7 +244,7 @@ int GdsFileWriter::close()
       // %m will be replaced by the string strerror(errno)
       logging::error("Error closing fd %d: %m", m_fd);
     }
-    m_fd = 0;
+    m_fd = -1;
   }
 
   return rc;
@@ -449,7 +451,7 @@ HostFileWriter::HostFileWriter(size_t bufferSize, unsigned nBuffers, bool dio) :
   m_bufferSize     (bufferSize),
   m_free           (nBuffers),
   m_pend           (nBuffers),
-  m_fd             (0),
+  m_fd             (-1),
   m_dio            (dio),
   m_terminate      (false)
 {
@@ -492,7 +494,7 @@ int HostFileWriter::deregisterStream(cudaStream_t stream)
 
 int HostFileWriter::open(const std::string& fileName)
 {
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     logging::warning("open() closed an already open file");
     close();
   }
@@ -522,7 +524,7 @@ int HostFileWriter::open(const std::string& fileName)
     // %m will be replaced by the string strerror(errno)
     logging::error("Error locking file %s: %m", fileName.c_str());
     ::close(m_fd);
-    m_fd = 0;
+    m_fd = -1;
     return rc;
   }
 
@@ -534,7 +536,7 @@ int HostFileWriter::open(const std::string& fileName)
 int HostFileWriter::close()
 {
   int rc = 0;
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     _flush();
 
     logging::debug("Closing fd %d", m_fd);
@@ -543,7 +545,7 @@ int HostFileWriter::close()
       // %m will be replaced by the string strerror(errno)
       logging::error("Error closing fd %d: %m", m_fd);
     }
-    m_fd = 0;
+    m_fd = -1;
   }
 
   return rc;
@@ -619,7 +621,12 @@ void HostFileWriter::_writer()
     while (written < buffer.count) {
       auto rc = ::write(m_fd, buffer.data + written, buffer.count - written);
       if (rc < 0) {
-        logging::critical("Writing %zu B to fd %d failed: %m", buffer.count - written, m_fd);
+        // Batches have arbitrary lengths; file systems enforcing O_DIRECT alignment refuse them
+        if (errno == EINVAL && m_dio)
+          logging::critical("Direct I/O write of %zu B refused (%m): use -k directIO=no on this file system",
+                            buffer.count - written);
+        else
+          logging::critical("Writing %zu B to fd %d failed: %m", buffer.count - written, m_fd);
         abort();
       }
       written += rc;
