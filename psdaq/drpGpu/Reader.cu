@@ -632,7 +632,6 @@ cudaGraph_t Reader::_recordGraph(unsigned reader)
   auto const rawBufsCnt     = passthru ? m_pool.reduceBufsRaw() : m_pool.prescaleBufsRaw();
   auto const rawStride      = passthru ? m_pool.reduceBufsStride() : m_pool.prescaleBufsStride();
   auto const rawBufCnt      = passthru ? 0u : m_pool.prescaleBufCnt();
-  auto const rawBufsRsvd    = passthru ? 0ul : m_pool.prescaleRawOffset();
   auto const prescaleBuffers_d   = passthru
                             ? m_pool.reduceBuffers_d() - m_pool.reduceBufsRaw()
                             : m_pool.prescaleBuffers_d();
@@ -695,7 +694,6 @@ cudaGraph_t Reader::_recordGraph(unsigned reader)
                              rawStride,
                              rawBufsCnt,
                              rawBufCnt,
-                             rawBufsRsvd,
                              m_pool.rawTicket_d(),
                              m_pool.rawOverflow(),
                              m_pool.rawReleased(),

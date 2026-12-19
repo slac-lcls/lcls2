@@ -303,7 +303,8 @@ PGPDetectorApp::PGPDetectorApp(Parameters& para) :
     m_para       (para),
     m_pool       (para),
     m_det        (nullptr),
-    m_unconfigure(false)
+    m_unconfigure(false),
+    m_enabled    (false)
 {
     Py_Initialize(); // for use by configuration
     m_pysave = PY_RELEASE_GIL; // Py_BEGIN_ALLOW_THREADS
@@ -425,6 +426,7 @@ void PGPDetectorApp::_unconfigure()
     if (m_det)
         m_det->namesLookup().clear();   // erase all elements
 
+    m_enabled     = false;
     m_unconfigure = false;
 }
 
@@ -676,6 +678,7 @@ void PGPDetectorApp::handlePhase1(const json& msg)
             m_drp->chunkInfoData(xtc, bufEnd, m_det->namesLookup(), chunkInfo);
         }
         unsigned error = m_det->enable(xtc, bufEnd, phase1Info);
+        m_enabled = !error;
         if (error) {
             std::string errorMsg = "Phase 1 error in Detector::enable()";
             body["err_info"] = errorMsg;
@@ -685,7 +688,8 @@ void PGPDetectorApp::handlePhase1(const json& msg)
     }
     else if (key == "disable") {
         std::string errorMsg = _disable(xtc, bufEnd, phase1Info);
-        if (!errorMsg.empty()) {
+        if (errorMsg.empty())  m_enabled = false;
+        else {
             body["err_info"] = "Phase 1 error: " + errorMsg;
         }
         logging::debug("handlePhase1 disable complete");
@@ -705,6 +709,17 @@ void PGPDetectorApp::handleReset(const json& msg)
     PY_ACQUIRE_GIL_GUARD(m_pysave);  // Py_END_ALLOW_THREADS
 
     unsubscribePartition();    // ZMQ_UNSUBSCRIBE
+
+    // Reset may come from Running: first do what Disable would have, but not when exiting.
+    // A scratch Xtc, since the reader may still be copying the transition one.
+    if (m_enabled && msg != json({})) {
+        std::vector<uint8_t> buffer(m_para.maxTrSize);
+        auto& xtc = *reinterpret_cast<Xtc*>(buffer.data());
+        xtc = {{TypeId::Parent, 0}, {m_det->nodeId}};
+        _disable(xtc, buffer.data() + buffer.size(), json({}));
+    }
+    m_enabled = false;
+
     _unconfigure();
     _disconnect();
     connectionShutdown();

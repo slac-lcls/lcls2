@@ -7,6 +7,9 @@
 #include <assert.h>
 #include <string.h>
 #include <unistd.h>
+#include <chrono>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 
 using logging = psalg::SysLog;
 using namespace XtcData;
@@ -33,14 +36,14 @@ int checkError(CUfileError_t status, const char* const func, const char* const f
 }
 
 
-FileWriter::FileWriter(size_t bufferSize, bool dio) :
-  FileWriterBase   (),
+GdsFileWriter::GdsFileWriter(size_t bufferSize, bool dio) :
+  FileWriter       (),
   m_stream         (0),
   m_batch_starttime(0, 0),
   m_buffer_d       (nullptr),
   m_fileOffset     (0),
   m_bufferSize     (bufferSize),
-  m_fd             (0),
+  m_fd             (-1),
   m_dio            (dio),
   m_count          (0)
 {
@@ -59,17 +62,18 @@ FileWriter::FileWriter(size_t bufferSize, bool dio) :
     logging::error("Cannot read cuFile capabilities.");
     return;
   }
-  if (m_bufferSize > devProps.max_device_pinned_mem_size) {
-    logging::warning("cuFile Buffer size is limited to max_device_pinned_mem_size %u; request was %zu",
-                     devProps.max_device_pinned_mem_size, m_bufferSize);
-    m_bufferSize = devProps.max_device_pinned_mem_size;
+  auto maxPinned = size_t(devProps.max_device_pinned_mem_size) * 1024; // cuFile reports KB
+  if (m_bufferSize > maxPinned) {
+    logging::warning("cuFile Buffer size is limited to max_device_pinned_mem_size %zu B; request was %zu",
+                     maxPinned, m_bufferSize);
+    m_bufferSize = maxPinned;
   }
 
   if (chkError(cudaMalloc(&m_buffer_d, m_bufferSize))) {
     logging::error("Failed to allocate GPU buffer of size %zu", m_bufferSize);
     m_buffer_d = nullptr;
   }
-  logging::debug("FileWriter: cuFile buffer: %p, size %zu\n", m_buffer_d, m_bufferSize);
+  logging::debug("GdsFileWriter: cuFile buffer: %p, size %zu\n", m_buffer_d, m_bufferSize);
 
   // Pin once, here, not per file: (de)registration needs an idle device, which the
   // self-relaunching Reader graphs deny from startup() until Unconfigure.
@@ -81,7 +85,7 @@ FileWriter::FileWriter(size_t bufferSize, bool dio) :
   }
 }
 
-FileWriter::~FileWriter()
+GdsFileWriter::~GdsFileWriter()
 {
   close();
 
@@ -103,7 +107,7 @@ FileWriter::~FileWriter()
 }
 
 // This must be called from the thread doing the file writing
-int FileWriter::registerStream(cudaStream_t stream)
+int GdsFileWriter::registerStream(cudaStream_t stream)
 {
   m_stream = stream;
 
@@ -116,11 +120,13 @@ int FileWriter::registerStream(cudaStream_t stream)
   return 0;
 }
 
-int FileWriter::deregisterStream(cudaStream_t stream)
+int GdsFileWriter::deregisterStream(cudaStream_t stream)
 {
   int rc{0};
 
   if (m_stream) {
+    if (m_fd >= 0 && m_count)  _flush(); // The copies need the stream
+
     if (chkError(cuFileStreamDeregister(m_stream))) {
       logging::error("cuFile unable to deregister CUstream");
       rc = -1;
@@ -130,7 +136,7 @@ int FileWriter::deregisterStream(cudaStream_t stream)
   return rc;
 }
 
-void FileWriter::dumpProperties()
+void GdsFileWriter::dumpProperties()
 {
   CUfileDrvProps_t devProps;
   if (chkError(cuFileDriverGetProperties(&devProps))) {
@@ -164,11 +170,11 @@ void FileWriter::dumpProperties()
   logging::info("   Max batch IO timeout ms:  %u",   devProps.max_batch_io_timeout_msecs);
 }
 
-int FileWriter::open(const std::string& fileName)
+int GdsFileWriter::open(const std::string& fileName)
 {
   int rc;
 
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     logging::warning("open() closed an already open file");
     close();
   }
@@ -200,8 +206,9 @@ int FileWriter::open(const std::string& fileName)
   if (rc<0) {
     // %m will be replaced by the string strerror(errno)
     logging::error("Error locking file %s: %m", fileName.c_str());
-  } else {
-    rc = 0;                           // return OK
+    ::close(m_fd);
+    m_fd = -1;
+    return rc;
   }
 
   // Register the file descriptor with cuFile
@@ -212,21 +219,22 @@ int FileWriter::open(const std::string& fileName)
   descr.type = CU_FILE_HANDLE_TYPE_OPAQUE_FD;
   if ( (rc = chkError(cuFileHandleRegister(&m_handle, &descr))) ) {
     logging::error("Failed to register file handle for fd %d", m_fd);
-    close();
+    ::close(m_fd);                      // Not close(): no handle to deregister
+    m_fd = -1;
     return rc;
   }
 
-  // The buffer itself is registered for the FileWriter's lifetime, in the ctor
+  // The buffer itself is registered for the GdsFileWriter's lifetime, in the ctor
 
   _reset();
 
   return rc;
 }
 
-int FileWriter::close()
+int GdsFileWriter::close()
 {
   int rc = 0;
-  if (m_fd > 0) {
+  if (m_fd >= 0) {
     _flush();
 
     // Undo the handle registration before closing the file it was made against
@@ -238,22 +246,22 @@ int FileWriter::close()
       // %m will be replaced by the string strerror(errno)
       logging::error("Error closing fd %d: %m", m_fd);
     }
-    m_fd = 0;
+    m_fd = -1;
   }
 
   return rc;
 }
 
-void FileWriter::_reset()
+void GdsFileWriter::_reset()
 {
   m_count           = 0;
   m_fileOffset      = 0;
   m_batch_starttime = TimeStamp(0,0);
 }
 
-void FileWriter::_flush()
+void GdsFileWriter::_flush()
 {
-  logging::debug("FileWriter flushing %zu bytes to fd %d", m_count, m_fd);
+  logging::debug("GdsFileWriter flushing %zu bytes to fd %d", m_count, m_fd);
   m_writing += 2;
   auto rc = _write();
   m_writing -= 2;
@@ -266,11 +274,11 @@ void FileWriter::_flush()
   m_batch_starttime = TimeStamp(0,0);
 }
 
-ssize_t FileWriter::_write()
+ssize_t GdsFileWriter::_write()
 {
   ssize_t rc = 0;
   if (m_count) {
-    // writeEvent() fills the buffer with async copies, so wait for them to land
+    // writeParts() fills the buffer with async copies, so wait for them to land
     // before handing it to cuFile, which would otherwise write bytes that have
     // not arrived yet
     chkError(cudaStreamSynchronize(m_stream));
@@ -292,7 +300,16 @@ ssize_t FileWriter::_write()
   return rc;
 }
 
-void FileWriter::writeEvent(const void* devPtr, size_t size, const TimeStamp timestamp)
+void GdsFileWriter::_copyParts(uint8_t* dst, const Part* parts, unsigned nParts)
+{
+  for (unsigned i = 0; i < nParts; ++i) {
+    auto kind = parts[i].onGpu ? cudaMemcpyDeviceToDevice : cudaMemcpyHostToDevice;
+    chkFatal(cudaMemcpyAsync(dst, parts[i].ptr, parts[i].size, kind, m_stream));
+    dst += parts[i].size;
+  }
+}
+
+void GdsFileWriter::writeParts(const Part* parts, unsigned nParts, size_t size, const TimeStamp timestamp)
 {
   // triggered only when starting from scratch
   if (m_batch_starttime.value()==0) m_batch_starttime = timestamp;
@@ -322,16 +339,14 @@ void FileWriter::writeEvent(const void* devPtr, size_t size, const TimeStamp tim
                       m_bufferSize - m_count, size);
     exit(EXIT_FAILURE);
   }
-  //printf("*** writeEvent: buffer %p + count %zu: %p, devPtr %p, sz %zu\n",
-  //       m_buffer_d, m_count, m_buffer_d + m_count, devPtr, size);
-  chkFatal(cudaMemcpyAsync(m_buffer_d + m_count, devPtr, size, cudaMemcpyDeviceToDevice, m_stream));
+  _copyParts(m_buffer_d + m_count, parts, nParts);
   m_count += size;
 }
 
 // ---
 
-FileWriterAsync::FileWriterAsync(size_t bufferSize, bool dio) :
-  FileWriter    (2 * bufferSize, dio),
+GdsFileWriterAsync::GdsFileWriterAsync(size_t bufferSize, bool dio) :
+  GdsFileWriter (2 * bufferSize, dio),
   m_counts      {0, 0},
   m_bufOffset   {0, off_t(bufferSize)},
   m_index       (0),
@@ -339,7 +354,7 @@ FileWriterAsync::FileWriterAsync(size_t bufferSize, bool dio) :
 {
 }
 
-void FileWriterAsync::_reset()
+void GdsFileWriterAsync::_reset()
 {
   m_counts[0]       = 0;
   m_counts[1]       = 0;
@@ -349,9 +364,9 @@ void FileWriterAsync::_reset()
   m_batch_starttime = TimeStamp(0,0);
 }
 
-void FileWriterAsync::_flush()
+void GdsFileWriterAsync::_flush()
 {
-  logging::debug("FileWriterAsync flushing %zu bytes to fd %d", m_counts[m_index], m_fd);
+  logging::debug("GdsFileWriterAsync flushing %zu bytes to fd %d", m_counts[m_index], m_fd);
   m_writing += 2;
   _write();
   m_writing -= 2;
@@ -372,7 +387,7 @@ void FileWriterAsync::_flush()
   m_batch_starttime = TimeStamp(0,0);
 }
 
-void FileWriterAsync::_write()
+void GdsFileWriterAsync::_write()
 {
   // Wait for the previous write to complete and check its completion status
   chkError(cudaStreamSynchronize(m_stream));
@@ -398,7 +413,7 @@ void FileWriterAsync::_write()
   m_index = (m_index + 1) & 0x1;
 }
 
-void FileWriterAsync::writeEvent(const void* devPtr, size_t size, const TimeStamp timestamp)
+void GdsFileWriterAsync::writeParts(const Part* parts, unsigned nParts, size_t size, const TimeStamp timestamp)
 {
   // triggered only when starting from scratch
   if (m_batch_starttime.value()==0) m_batch_starttime = timestamp;
@@ -425,9 +440,208 @@ void FileWriterAsync::writeEvent(const void* devPtr, size_t size, const TimeStam
                       bufferSize - m_counts[m_index], size);
     exit(EXIT_FAILURE);
   }
-  //printf("*** writeEvent: buffer %p + offset[%lu] %zu + counts[%lu] %zu: %p, devPtr %p, sz %zu\n",
-  //       m_buffer_d, m_index, m_bufOffset[m_index], m_index, m_counts[m_index],
-  //       m_buffer_d + m_bufOffset[m_index] + m_counts[m_index], devPtr, size);
-  chkError(cudaMemcpyAsync(m_buffer_d + m_bufOffset[m_index] + m_counts[m_index], devPtr, size, cudaMemcpyDeviceToDevice, m_stream));
+  _copyParts(m_buffer_d + m_bufOffset[m_index] + m_counts[m_index], parts, nParts);
   m_counts[m_index] += size;
+}
+
+// ---
+
+HostFileWriter::HostFileWriter(size_t bufferSize, unsigned nBuffers, bool dio) :
+  FileWriter       (),
+  m_stream         (0),
+  m_batch_starttime(0, 0),
+  m_bufferSize     (bufferSize),
+  m_free           (nBuffers),
+  m_pend           (nBuffers),
+  m_fd             (-1),
+  m_dio            (dio),
+  m_terminate      (false)
+{
+  for (unsigned i = 0; i < nBuffers; ++i) {
+    uint8_t* buffer;
+    if (chkError(hostAlloc(&buffer, m_bufferSize))) {
+      logging::critical("Failed to allocate %zu B of pinned host memory for file writing",
+                        m_bufferSize);
+      abort();
+    }
+    m_buffers.push_back(buffer);
+    m_free.push({buffer, 0});
+  }
+  logging::info("Allocated %.1f GB for %u buffers of %zu B in HostFileWriter",
+                double(nBuffers * m_bufferSize)/1e9, nBuffers, m_bufferSize);
+
+  m_thread = std::thread(&HostFileWriter::_writer, this);
+}
+
+HostFileWriter::~HostFileWriter()
+{
+  close();
+  m_terminate = true;
+  m_thread.join();
+  for (auto buffer : m_buffers)  hostFree(buffer);
+}
+
+int HostFileWriter::registerStream(cudaStream_t stream)
+{
+  m_stream = stream;
+  return 0;
+}
+
+int HostFileWriter::deregisterStream(cudaStream_t stream)
+{
+  if (!m_free.empty() && m_free.front().count)  _queue(); // The copies need the stream
+  m_stream = 0;
+  return 0;
+}
+
+int HostFileWriter::open(const std::string& fileName)
+{
+  if (m_fd >= 0) {
+    logging::warning("open() closed an already open file");
+    close();
+  }
+
+  auto oFlags = O_CREAT | O_WRONLY | O_TRUNC;
+  if (m_dio)  oFlags |= O_DIRECT;
+  logging::debug("Opening %s with direct I/O %s", fileName.c_str(), m_dio ? "on" : "off");
+  int rc = ::open(fileName.c_str(), oFlags, S_IRUSR | S_IRGRP);
+  if (rc == -1) {
+    // %m will be replaced by the string strerror(errno)
+    logging::error("Error creating file %s: %m", fileName.c_str());
+    return rc;
+  }
+  m_fd = rc;
+
+  // Establish write lock on the file
+  struct flock flk;
+  flk.l_type   = F_WRLCK;
+  flk.l_whence = SEEK_SET;
+  flk.l_start  = 0;
+  flk.l_len    = 0;
+
+  do {
+    rc = fcntl(m_fd, F_SETLKW, &flk);
+  } while (rc<0 && errno==EINTR);
+  if (rc<0) {
+    // %m will be replaced by the string strerror(errno)
+    logging::error("Error locking file %s: %m", fileName.c_str());
+    ::close(m_fd);
+    m_fd = -1;
+    return rc;
+  }
+
+  m_batch_starttime = TimeStamp(0,0);
+
+  return 0;
+}
+
+int HostFileWriter::close()
+{
+  int rc = 0;
+  if (m_fd >= 0) {
+    _flush();
+
+    logging::debug("Closing fd %d", m_fd);
+    rc = ::close(m_fd);
+    if (rc == -1) {
+      // %m will be replaced by the string strerror(errno)
+      logging::error("Error closing fd %d: %m", m_fd);
+    }
+    m_fd = -1;
+  }
+
+  return rc;
+}
+
+// Hand the buffer being filled to the writer thread once the copies into it have landed
+void HostFileWriter::_queue()
+{
+  chkError(cudaStreamSynchronize(m_stream));
+  Buffer buffer;
+  m_free.pop(buffer);
+  m_pend.push(buffer);
+}
+
+void HostFileWriter::_flush()
+{
+  if (!m_free.empty() && m_free.front().count)  _queue();
+  m_pend.pendn();                       // Until the writer thread has written them all
+  m_batch_starttime = TimeStamp(0,0);
+}
+
+void HostFileWriter::writeParts(const Part* parts, unsigned nParts, size_t size, const TimeStamp timestamp)
+{
+  // triggered only when starting from scratch
+  if (m_batch_starttime.value()==0) m_batch_starttime = timestamp;
+
+  // rough calculation: ignore nanoseconds
+  unsigned age_seconds = timestamp.seconds()-m_batch_starttime.seconds();
+  // write out data if buffer full or batch is too old
+  // can't be 1 second without a more precise age calculation, since
+  // the seconds field could have "rolled over" since the last event
+  m_free.pend();                        // Blocks while the writer thread holds every buffer
+  if ((size > (m_bufferSize - m_free.front().count)) || age_seconds>2) {
+    if (m_free.front().count)  _queue();
+    m_batch_starttime = timestamp;
+    m_free.pend();
+  }
+
+  auto& buffer = m_free.front();
+  if (size > (m_bufferSize - buffer.count)) {
+    logging::critical("Buffer size %zu is too small for dgram of size %zu",
+                      m_bufferSize - buffer.count, size);
+    abort();
+  }
+  auto dst = buffer.data + buffer.count;
+  for (unsigned i = 0; i < nParts; ++i) {
+    if (parts[i].onGpu)
+      chkFatal(cudaMemcpyAsync(dst, parts[i].ptr, parts[i].size, cudaMemcpyDeviceToHost, m_stream));
+    else
+      memcpy(dst, parts[i].ptr, parts[i].size);
+    dst += parts[i].size;
+  }
+  buffer.count += size;
+}
+
+void HostFileWriter::_writer()
+{
+  logging::info("HostFileWriter is starting with process ID %ld", syscall(SYS_gettid));
+  if (prctl(PR_SET_NAME, "drp/FileWriter", 0, 0, 0) == -1) {
+    perror("prctl");
+  }
+
+  while (true) {
+    m_pend.pend(std::chrono::milliseconds{100});
+    if (m_pend.empty()) {
+      if (m_terminate.load(std::memory_order_relaxed))  break;
+      continue;
+    }
+
+    auto& buffer = m_pend.front();
+    m_writing += 1;
+    size_t written = 0;
+    while (written < buffer.count) {
+      auto rc = ::write(m_fd, buffer.data + written, buffer.count - written);
+      if (rc < 0 && errno == EINTR)  continue; // Shutdown signals don't restart it
+      if (rc < 0) {
+        // Batches have arbitrary lengths; file systems enforcing O_DIRECT alignment refuse them
+        if (errno == EINVAL && m_dio)
+          logging::critical("Direct I/O write of %zu B refused (%m): use -k directIO=no on this file system",
+                            buffer.count - written);
+        else
+          logging::critical("Writing %zu B to fd %d failed: %m", buffer.count - written, m_fd);
+        abort();
+      }
+      written += rc;
+    }
+    m_writing -= 1;
+
+    // Popped only now, so _flush()'s pendn() returns once the write is done
+    Buffer done;
+    m_pend.pop(done);
+    done.count = 0;
+    m_free.push(done);
+  }
+
+  logging::info("HostFileWriter is exiting");
 }

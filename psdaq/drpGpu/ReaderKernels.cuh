@@ -42,7 +42,6 @@ struct EventKernelArgs
   size_t                       rawBufsCnt;
   unsigned                     rawBufCnt;     // Pool slots; 0 in pass-through, where
                                               // the slot is the pebble index
-  size_t                       rawBufsRsvd;   // Bytes before the raw block in a buffer
   unsigned*                    rawTicket;     // Claim counter, device memory
   cuda::std::atomic<unsigned>*       rawOverflow; // Raised here, acted on by the host
   cuda::std::atomic<unsigned> const* rawReleased; // Pinned; advanced by the recorder
@@ -176,7 +175,7 @@ void _event(EventKernelArgs const args, Calib const calib)
       rawPtr = &args.rawBuffers[pblBufIdx * args.rawStride];
     } else if (keepRaw) {               // Prescaling: the claimed slot's raw region
       auto const slot = hdr[rawSlotIndex(args.hdrBufsCnt)];
-      rawPtr = &args.rawBuffers[slot * args.rawStride + args.rawBufsRsvd];
+      rawPtr = &args.rawBuffers[slot * args.rawStride];
     }
   }
 

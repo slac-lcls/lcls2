@@ -299,14 +299,6 @@ void CubeTebReceiver::_queueDgram(unsigned index, const Pds::Eb::ResultDgram& re
     if (transitionId != TransitionId::L1Accept) {
         auto dgram = m_pool.transitionDgrams[index];
 
-	// pass everything except L1 accepts and slow updates to control level
-	if (transitionId != TransitionId::SlowUpdate) {
-	    // send pulseId to inproc so it gets forwarded to the collection
-	    uint64_t pulseId = dgram->pulseId();
-	    json msg = createPulseIdMsg(pulseId);
-	    m_inprocSend.send(msg.dump());
-	}
-	
         if (transitionId == TransitionId::Configure) {
             //  Interpret the configure dgram for Nbins and result type
             const CubeConfigDgram& config = reinterpret_cast<const CubeConfigDgram&>(result);
@@ -360,31 +352,11 @@ void CubeTebReceiver::_queueDgram(unsigned index, const Pds::Eb::ResultDgram& re
             }
         }
         else if (transitionId == TransitionId::Unconfigure) {
-            //  Stop threads
-            for(unsigned i=0; i<m_para.nCubeWorkers; i++) {
-                m_workerInputQueues[i].shutdown();
-                if (m_workerThreads[i].joinable())
-                    m_workerThreads[i].join();
-                logging::info("Worker %u joined",i);
-            }
-            for(unsigned i=0; i<m_para.nCubeWorkers; i++) {
-                m_workerOutputQueues[i].shutdown();
-            }
+            _stopThreads();
 
-            m_terminate.store(true, std::memory_order_release);
-
-            if (m_collectorThread.joinable()) {
-                m_collectorThread.join();
-                logging::info("CollectorThread joined");
-            }
-
-            m_workerInputQueues.clear();
-            m_workerThreads.clear();
-            m_workerOutputQueues.clear();
-
-            for(unsigned i=0; i<m_cubedata.size(); i++)
-                delete m_cubedata[i];
-            m_cubedata.clear();
+            // finalize() passes the other transitions to control once written
+            json msg = createPulseIdMsg(dgram->pulseId());
+            m_inprocSend.send(msg.dump());
 
             // MEBs need the Unconfigure
             _monitorDgram(index, result, std::vector<unsigned>(0));
@@ -394,9 +366,6 @@ void CubeTebReceiver::_queueDgram(unsigned index, const Pds::Eb::ResultDgram& re
             
             // Free the pebble datagram buffer
             m_pool.freePebble(index);
-
-            m_current    = -1;
-            m_last       = -1;
             return;
         }
         else if (transitionId == TransitionId::BeginRun) {
@@ -592,6 +561,45 @@ void CubeTebReceiver::_recordDgram(unsigned index, const ResultDgram& result, co
 
 }
 
+// finalize() writes the files, so it stops before the base class closes them; a Reset
+// sends no Unconfigure datagram to stop it in complete()
+void CubeTebReceiver::unconfigure()
+{
+    _stopThreads();
+    TebReceiver::unconfigure();
+}
+
+void CubeTebReceiver::_stopThreads()
+{
+    for(unsigned i=0; i<m_workerInputQueues.size(); i++) {
+        m_workerInputQueues[i].shutdown();
+        if (m_workerThreads[i].joinable())
+            m_workerThreads[i].join();
+        logging::info("Worker %u joined",i);
+    }
+    for(unsigned i=0; i<m_workerOutputQueues.size(); i++) {
+        m_workerOutputQueues[i].shutdown();
+    }
+
+    m_terminate.store(true, std::memory_order_release);
+
+    if (m_collectorThread.joinable()) {
+        m_collectorThread.join();
+        logging::info("CollectorThread joined");
+    }
+
+    m_workerInputQueues.clear();
+    m_workerThreads.clear();
+    m_workerOutputQueues.clear();
+
+    for(unsigned i=0; i<m_cubedata.size(); i++)
+        delete m_cubedata[i];
+    m_cubedata.clear();
+
+    m_current    = -1;
+    m_last       = -1;
+}
+
 void CubeTebReceiver::finalize()
 {
     logging::info("CubeTebReceiver::finalize is starting with finalize ID %lu", syscall(SYS_gettid));
@@ -636,6 +644,13 @@ void CubeTebReceiver::finalize()
             TransitionId::Value transitionId = result.service();
 	    auto dgram = transitionId == TransitionId::L1Accept ? (EbDgram*)m_pool.pebble[index]
                 : m_pool.transitionDgrams[index];
+
+            // Pass transitions but SlowUpdate to control, only once written: a BeginRun
+            // could otherwise open files before EndRun closed them
+            if (!dgram->isEvent() && (transitionId != TransitionId::SlowUpdate)) {
+                json msg = createPulseIdMsg(dgram->pulseId());
+                m_inprocSend.send(msg.dump());
+            }
 
             if (!dgram->isEvent()) {
                 m_pool.freeTr(dgram);

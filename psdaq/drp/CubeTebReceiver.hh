@@ -13,9 +13,11 @@ public:
     CubeTebReceiver(const Parameters&, DrpBase&);
 public:
     void finalize();
+    void unconfigure() override;
 protected:
     virtual void complete(unsigned index, const Pds::Eb::ResultDgram&) override;
 private:
+    void            _stopThreads();
     void            _queueDgram(unsigned index,   const Pds::Eb::ResultDgram& result);
     Pds::EbDgram*   _binDgram  (Pds::EbDgram* dg, const std::vector<unsigned>& bins);
     void            _monitorDgram(unsigned index, const Pds::Eb::ResultDgram&, const std::vector<unsigned>& bins);

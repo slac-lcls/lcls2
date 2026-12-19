@@ -50,7 +50,7 @@ long long option_1(const void* data_d,
                    size_t& totSize)
 {
     const bool dio = true;               // Use Direct IO
-    FileWriter fileWriter(recSize, dio);
+    GdsFileWriter fileWriter(recSize, dio);
     TimeStamp ts(0, 0);
 
     unlink(filename.c_str());           // Delete file
@@ -87,7 +87,7 @@ long long option_2(const void* data_d,
                    size_t& totSize)
 {
     const bool dio = true;               // Use Direct IO
-    FileWriterAsync fileWriter(recSize, dio);
+    GdsFileWriterAsync fileWriter(recSize, dio);
     TimeStamp ts(0, 0);
 
     unlink(filename.c_str());           // Delete file
@@ -180,7 +180,7 @@ int main(int argc, char* argv[])
       size_t totSize;
       auto dt = option_1(data_d, base + "1_gpu.bin", recSz, bufSz, durationS, totSize);
 
-      std::cout << "FileWriter(" << recSz/MB << "MB), "
+      std::cout << "GdsFileWriter(" << recSz/MB << "MB), "
                 << durationS << "s @ "
                 << (bufSz > 1000 ? bufSz / kB : bufSz) << (bufSz > 1000 ? " kB: " : " B: ")
                 << dt << " us, "
@@ -195,7 +195,7 @@ int main(int argc, char* argv[])
       size_t totSize;
       auto dt = option_2(data_d, base + "2_gpu.bin", recSz, bufSz, durationS, totSize);
 
-      std::cout << "FileWriterAsync(" << recSz/MB << "MB), "
+      std::cout << "GdsFileWriterAsync(" << recSz/MB << "MB), "
                 << durationS << "s @ "
                 << (bufSz > 1000 ? bufSz / kB : bufSz) << (bufSz > 1000 ? " kB: " : " B: ")
                 << dt << " us, "
