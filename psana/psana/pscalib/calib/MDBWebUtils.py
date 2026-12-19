@@ -797,7 +797,7 @@ def deploy_constants(data, exp, detname_long, **kwa):
     detname = pro_detector_name(detname_long, add_shortname=False)
     ctype = kwa.get('ctype','')
     dbsuffix = kwa.get('dbsuffix','')
-    if not instance(dbsuffix, str): dbsuffix = ''
+    if not isinstance(dbsuffix, str): dbsuffix = ''
 
     resp = add_data_and_doc_to_detdb_extended(data, exp, detname_long, **kwa) if dbsuffix else\
            add_data_and_two_docs(data, exp, detname_long, **kwa)
