@@ -17,18 +17,19 @@ namespace Drp {
 
 static inline ssize_t _write(int fd, const void* buffer, size_t count)
 {
-    auto sz = write(fd, buffer, count);
-
-    while (size_t(sz) != count) {
+    auto data = static_cast<const uint8_t*>(buffer);
+    size_t written = 0;
+    while (written < count) {
+        auto sz = write(fd, data + written, count - written);
         if (sz < 0) {
+            if (errno == EINTR)  continue; // Shutdown signals don't restart it
             // %m will be replaced by the string strerror(errno)
             logging::error("write error: %m");
             return sz;
         }
-        count -= sz;
-        sz = write(fd, (uint8_t*)buffer + sz, count);
+        written += sz;
     }
-    return sz;
+    return written;
 }
 
 

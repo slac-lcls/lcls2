@@ -622,6 +622,7 @@ void HostFileWriter::_writer()
     size_t written = 0;
     while (written < buffer.count) {
       auto rc = ::write(m_fd, buffer.data + written, buffer.count - written);
+      if (rc < 0 && errno == EINTR)  continue; // Shutdown signals don't restart it
       if (rc < 0) {
         // Batches have arbitrary lengths; file systems enforcing O_DIRECT alignment refuse them
         if (errno == EINVAL && m_dio)

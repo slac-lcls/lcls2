@@ -366,9 +366,6 @@ void CubeTebReceiver::_queueDgram(unsigned index, const Pds::Eb::ResultDgram& re
             
             // Free the pebble datagram buffer
             m_pool.freePebble(index);
-
-            m_current    = -1;
-            m_last       = -1;
             return;
         }
         else if (transitionId == TransitionId::BeginRun) {
@@ -598,6 +595,9 @@ void CubeTebReceiver::_stopThreads()
     for(unsigned i=0; i<m_cubedata.size(); i++)
         delete m_cubedata[i];
     m_cubedata.clear();
+
+    m_current    = -1;
+    m_last       = -1;
 }
 
 void CubeTebReceiver::finalize()

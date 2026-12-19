@@ -31,6 +31,7 @@ public:
   virtual int deregisterStream(cudaStream_t) = 0;
   // Writes the datagram of size bytes that parts make up, in order
   virtual void writeParts(const Part* parts, unsigned nParts, size_t size, const XtcData::TimeStamp) = 0;
+  virtual size_t bufferSize() const = 0; // The largest datagram it can write
   void writeEvent(const void* devPtr, size_t size, const XtcData::TimeStamp ts) override
   {
     Part part{devPtr, size, true};
@@ -44,6 +45,7 @@ class GdsFileWriter : public FileWriter
 public:
   GdsFileWriter(size_t bufferSize, bool dio);
   ~GdsFileWriter() override;
+  size_t bufferSize() const override { return m_bufferSize; } // cuFile may have clamped it
   static void dumpProperties();
   int registerStream(cudaStream_t) override;
   int deregisterStream(cudaStream_t) override;
@@ -73,6 +75,7 @@ class GdsFileWriterAsync : public GdsFileWriter
 {
 public:
   GdsFileWriterAsync(size_t bufferSize, bool dio);
+  size_t bufferSize() const override { return m_bufferSize / 2; } // Two ping-pong halves
   void writeParts(const Part* parts, unsigned nParts, size_t size, const XtcData::TimeStamp) override;
 protected:
   void _reset() override;
@@ -92,6 +95,7 @@ class HostFileWriter : public FileWriter
 public:
   HostFileWriter(size_t bufferSize, unsigned nBuffers, bool dio);
   ~HostFileWriter() override;
+  size_t bufferSize() const override { return m_bufferSize; }
   int registerStream(cudaStream_t) override;
   int deregisterStream(cudaStream_t) override;
   int open(const std::string& fileName) override;

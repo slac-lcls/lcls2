@@ -687,9 +687,9 @@ void PGPDetectorApp::handlePhase1(const json& msg)
         logging::debug("handlePhase1 enable complete");
     }
     else if (key == "disable") {
-        m_enabled = false;
         std::string errorMsg = _disable(xtc, bufEnd, phase1Info);
-        if (!errorMsg.empty()) {
+        if (errorMsg.empty())  m_enabled = false;
+        else {
             body["err_info"] = "Phase 1 error: " + errorMsg;
         }
         logging::debug("handlePhase1 disable complete");

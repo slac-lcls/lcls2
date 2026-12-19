@@ -128,15 +128,6 @@ int TebReceiver::setup(cudaExecutionContext_t green_ctx)
   // NB: this fails when done in _recorder() due to cuFileDriverOpen() hanging
   size_t maxBufSize = 256 * 1024 * 1024UL; // Writes this large reach the FFB's single-stream rate
   const unsigned nHostBufs = 4;
-  // A datagram is written into a single buffer, so the largest of any kind must fit
-  auto evtBound = memPool.prescaleBufCnt() ? memPool.prescaleDgramSize()
-                                           : memPool.reduceBufsStride();
-  auto dgBound  = std::max(evtBound, m_para.maxTrSize);
-  if (dgBound > maxBufSize) {
-    logging::error("Datagrams of up to %zu B exceed the file writer's %zu B buffer",
-                   dgBound, maxBufSize);
-    return 1;
-  }
   // Kept across Configures: the kind comes from kwargs, and buffer sizes only batch writes
   if (!m_fileWriter) {
     auto dio{getDioFlag(m_para)};
@@ -146,6 +137,15 @@ int TebReceiver::setup(cudaExecutionContext_t green_ctx)
       m_fileWriter = std::make_unique<HostFileWriter>(maxBufSize, nHostBufs, dio);
     m_smdWriter  = std::make_unique<SmdWriter>(std::max(m_pool.pebble.bufferSize(), m_para.maxTrSize),
                                                m_para.maxTrSize);
+  }
+  // A datagram is written into a single buffer, so the largest of any kind must fit
+  auto evtBound = memPool.prescaleBufCnt() ? memPool.prescaleDgramSize()
+                                           : memPool.reduceBufsStride();
+  auto dgBound  = std::max(evtBound, m_para.maxTrSize);
+  if (dgBound > m_fileWriter->bufferSize()) {
+    logging::error("Datagrams of up to %zu B exceed the file writer's %zu B buffer",
+                   dgBound, m_fileWriter->bufferSize());
+    return 1;
   }
 
   // Reset the record queue
