@@ -1539,6 +1539,25 @@ def issue_2026_11_20(args):
         print(info_ndarr(det.raw.raw(evt),   'ev: %03d raw' % ievt))
         print(info_ndarr(det.raw.calib(evt), '      calib'))
 
+
+def issue_2026_12_14(args):
+    """ISSUE: PR #368
+              datinfo -k exp=rixx45619,run=122,dir=/sdf/data/lcls/ds/prj/public01/xtc/ -d epixhr
+       PROBLEM:
+    """
+    from psana.detector.NDArrUtils import info_ndarr
+
+    isubtest = 0 if args.subtest is None else int(args.subtest)
+
+    ds,run,det = ds_run_det(exp='rixx45619', run=122, dir='/sdf/data/lcls/ds/prj/public01/xtc/', detname='epixhr', max_events=5)
+
+    print('CALIBCONST_KEYS', sorted(det.raw._calibconst.keys()))
+    print('CALIBCONST_INFO', det.raw._info_calibconst())
+
+    for ievt,evt in enumerate(run.events()):
+        print(info_ndarr(det.raw.raw(evt),   'ev: %03d raw' % ievt))
+        print(info_ndarr(det.raw.calib(evt), '      calib'))
+
 #===
 
 def issue_2026_MM_DD(args):
@@ -1614,6 +1633,7 @@ def selector():
     elif TNAME in ('27',):issue_2026_11_04(args) # test epics2d.py for axis, alvium, etc.
     elif TNAME in ('28',):issue_2026_11_16(args) # PR #315-calib-legacy-detname-fallback
     elif TNAME in ('29',):issue_2026_11_20(args) # PR #352-cpo/AI single/double panel epixuhr3x2. -s 0/1 = run 16/18
+    elif TNAME in ('30',):issue_2026_12_14(args) # PR #368
 
     elif TNAME in ('99',):issue_2026_MM_DD(args) # template
     else:
