@@ -761,13 +761,11 @@ def detector_dbname(detname_short, **kwargs):
        returns 'cdb_epixhr2x2_000001_mytestdb'
     """
     dbsuffix = kwargs.get('dbsuffix','')
-    #logger.debug('detector_dbname detname: %s dbsuffix: %s' % (detname_short, dbsuffix))
-    assert isinstance(dbsuffix, str)
+    if not isinstance(dbsuffix, str): dbsuffix = ''
     dbname_det = mu.db_prefixed_name(detname_short)
-    logger.info('dbname_det: %s dbsuffix: %s' % (dbname_det, dbsuffix))
-    if dbsuffix: dbname_det += '_%s'% dbsuffix
+    if dbsuffix: dbname_det += f'_{dbsuffix}'
     assert len(dbname_det) < 50
-    logger.debug('detector_dbname detname: %s dbsuffix: %s returns: %s' % (detname_short, dbsuffix, dbname_det))
+    logger.info(f'detname_short: {detname_short}  dbsuffix: {dbsuffix}  dbname_det: {dbname_det}')
     return dbname_det
 
 
@@ -776,7 +774,7 @@ def add_data_and_doc_to_detdb_extended(data, exp, detname_long, **kwargs):
     Data and associated document added to the detector db with extended name, e.g. epix10ka_000001_mysandbox
     All document fields stay unchanged.
     """
-    logger.debug('add_data_and_doc_to_detdb_extended kwargs: %s' % str(kwargs))
+    logger.debug(f'add_data_and_doc_to_detdb_extended kwargs: {str(kwargs)}')
 
     short = pro_detector_name(detname_long, add_shortname=True)
 
@@ -799,6 +797,7 @@ def deploy_constants(data, exp, detname_long, **kwa):
     detname = pro_detector_name(detname_long, add_shortname=False)
     ctype = kwa.get('ctype','')
     dbsuffix = kwa.get('dbsuffix','')
+    if not isinstance(dbsuffix, str): dbsuffix = ''
 
     resp = add_data_and_doc_to_detdb_extended(data, exp, detname_long, **kwa) if dbsuffix else\
            add_data_and_two_docs(data, exp, detname_long, **kwa)
