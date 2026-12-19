@@ -259,9 +259,22 @@ class WinProcStat(QtWidgets.QMainWindow, ui_procStat.Ui_mainWindow):
         elif self.iShowConsole == 2:
             self.runner.spawnLogfile(showId, self.ldProcStatus, False)
         elif self.iShowConsole == 3:
-            # override cursor
+            # override cursor; restart now waits (up to STOP_WAIT_SECONDS) for the old
+            # job to leave squeue before starting its replacement
             QApplication.setOverrideCursor(QCursor(Qt.WaitCursor))
-            self.runner.restart(unique_ids=showId)
+            try:
+                self.runner.restart(unique_ids=showId)
+            except Exception as exc:
+                # stop() raises if the old job outlives the wait, and start() refuses
+                # while it is still listed.  Report either instead of letting the
+                # exception escape the slot.
+                QApplication.restoreOverrideCursor()
+                QMessageBox.critical(
+                    self,
+                    "Restart Failed",
+                    "<p><i>%s</i><p>Restart of %s did not complete." % (exc, showId),
+                )
+                return
             # restore cursor
             QApplication.restoreOverrideCursor()
         return
