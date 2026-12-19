@@ -277,7 +277,6 @@ private:
     size_t m_collectionId;
     Pds::Trg::Factory<Pds::Trg::TriggerPrimitive> m_trigPrimFactory;
     Pds::Trg::TriggerPrimitive* m_triggerPrimitive;
-    unsigned m_numTebBuffers;
     unsigned m_xpmPort;
     std::shared_ptr<PV> m_deadtimePv;
     std::string m_supervisorIpPort;

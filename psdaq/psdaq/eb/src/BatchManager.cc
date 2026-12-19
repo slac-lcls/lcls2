@@ -82,7 +82,7 @@ void Pds::Eb::dumpEntries(const void* first, size_t entrySize, unsigned count,
   {
     auto dg  = reinterpret_cast<const EbDgram*>(entry);
     auto pid = dg->pulseId();
-    fprintf(stderr, "  [%8u] pid %014lx, %-10s src %2u%s%s\n", firstIdx + i, pid,
+    fprintf(stderr, "  [%8u] pid %014lx, %-12s src %2u%s%s\n", firstIdx + i, pid,
             XtcData::TransitionId::name(dg->service()), dg->xtc.src.value(),
             dg->isEOL() ? ", EOL" : "", (i && (pid <= pidPrv)) ? "  <-- pid did not advance" : "");
     pidPrv = pid;

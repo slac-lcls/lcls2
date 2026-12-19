@@ -708,7 +708,7 @@ void Meb::process(EbEvent* event)
     unsigned    src = dg->xtc.src.value();
     const char* svc = TransitionId::name(dg->service());
     auto        cnt = dg->isEvent() ? _eventCount : _trCount;
-    fprintf(stderr, "MEB processed %5lu %15s  [%8u] @ "
+    fprintf(stderr, "MEB processed %5lu %12s  [%8u] @ "
             "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, src %2u, ts %u.%09u\n",
             cnt, svc, idx, dg, ctl, pid, env, sz, src, dg->time.seconds(), dg->time.nanoseconds());
   }
@@ -717,7 +717,7 @@ void Meb::process(EbEvent* event)
     auto svc = dg->service();
     if ((svc != TransitionId::L1Accept) && (svc != TransitionId::SlowUpdate))
     {
-      logging::info("MEB built      %15s @ %u.%09u (%014lx) from buffer %2u @ %16p",
+      logging::info("MEB built      %12s @ %u.%09u (%014lx) from buffer %2u @ %16p",
                     TransitionId::name(svc),
                     dg->time.seconds(), dg->time.nanoseconds(),
                     pid, dg->xtc.src.value(), dg);
@@ -1042,7 +1042,6 @@ int MebApp::_parseConnectionParams(const json& body)
     _prms.receivers[rog]    = 0;      // Unused by MEB
 
     _prms.numBuffers[drpId] = _prms.maxBuffers;
-    _prms.indexSources      = ULLONG_MAX; // All DRPs provide an index in immData
 
     _prms.maxTrSize[drpId] = size_t(it.value()["connect_info"]["max_tr_size"]);
     maxTrSize             += _prms.maxTrSize[drpId];

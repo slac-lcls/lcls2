@@ -49,8 +49,9 @@ TebContributor::TebContributor(const TebCtrbParams& prms,
   _id         (-1),
   _numEbs     (0),
   _pending    (numBuffers),
-  _batch      {nullptr, false},
+  _batch      {nullptr},
   _previousPid(0),
+  _pidErrors  (0),
   _eventCount (0),
   _batchCount (0),
   _latPid     (0),
@@ -185,6 +186,8 @@ int TebContributor::configure()
   const EbDgram* dg;
   while (_pending.try_pop(dg));
   _pending.startup();
+  _previousPid = 0;
+  _pidErrors   = 0;
 
   // maxInputSize becomes known during Configure, so reinitialize BatchManager now
   auto numBatches = _pending.size() / _prms.maxEntries;
@@ -218,12 +221,11 @@ int TebContributor::configure()
   return 0;
 }
 
-CtrbBatch::CtrbBatch(const Pds::EbDgram* dgram, bool contractor_) :
+CtrbBatch::CtrbBatch(const Pds::EbDgram* dgram) :
   entries   (dgram ? 1 : 0),
   tStart    (Pds::fast_monotonic_clock::now(CLOCK_MONOTONIC)),
   start     (dgram),
-  end       (dgram),
-  contractor(contractor_)
+  end       (dgram)
 {
 }
 
@@ -260,8 +262,14 @@ void TebContributor::process(const EbDgram* dgram)
     _latency = latency<us_t>(dgram->time);
     _latPid  = dgram->pulseId();
   }
-  auto rogs       = dgram->readoutGroups();
-  bool contractor = rogs & _prms.contractor; // T if providing TEB input
+  auto rogs = dgram->readoutGroups();
+
+  // One sequence for L1Accepts and transitions alike: the mix must advance too
+  auto pid = dgram->pulseId();
+  if ((pid <= _previousPid) && (_pidErrors++ < 5)) [[unlikely]]
+    logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx for %s",
+                   __PRETTY_FUNCTION__, pid, _previousPid, TransitionId::name(dgram->service()));
+  _previousPid = pid;
 
   if (rogs & (1 << _prms.partition)) [[likely]] // Common RoG triggered
   {
@@ -278,12 +286,11 @@ void TebContributor::process(const EbDgram* dgram)
     {
       if (_batch.start) [[likely]]           // Append dgram to batch
       {
-        _batch.end         = dgram;
-        _batch.contractor |= contractor;
+        _batch.end = dgram;
         _batch.entries++;
       }
       else                              // Create a new batch
-        _batch = {dgram, contractor};   // Start a new batch with dgram
+        _batch = {dgram};               // Start a new batch with dgram
     }
     else
     {
@@ -294,7 +301,7 @@ void TebContributor::process(const EbDgram* dgram)
       {
         _post(_batch);                  // The batch end is the previous Dgram
 
-        _batch = {dgram, contractor};   // Start a new batch with dgram
+        _batch = {dgram};               // Start a new batch with dgram
       }
 
       if (doFlush)                      // Post the batch + transition
@@ -303,13 +310,12 @@ void TebContributor::process(const EbDgram* dgram)
         {
           if (!expired)                 // Don't redo when expired
           {
-            _batch.end         = dgram;
-            _batch.contractor |= contractor;
+            _batch.end = dgram;
             _batch.entries++;
           }
         }
         else                            // Create a new batch
-          _batch = {dgram, contractor}; // Start a new batch with dgram
+          _batch = {dgram};             // Start a new batch with dgram
         _post(_batch);
 
         _batch.start = nullptr;         // Start a new batch
@@ -321,11 +327,8 @@ void TebContributor::process(const EbDgram* dgram)
     // currently have in-progress.  If no non-selected TEBs exist, this is a noop.
     if (!dgram->isEvent())    // Also capture the most recent SlowUpdate
     {
-      if (contractor)
-      {
-        // This dgram is also in a batch, so EOL must NOT be additionally set
-        _post(dgram);         // Post, if contributor is providing trigger input
-      }
+      // This dgram is also in a batch, so EOL must NOT be additionally set
+      _post(dgram);
 
       for (auto link : _links)  link->drain("TEB"); // A transition may be followed by nothing
     }
@@ -360,101 +363,91 @@ void TebContributor::_post(const CtrbBatch& batch)
     abort();
   }
 
-  if (batch.contractor) // Send to TEB if contributor is providing trigger input
+  uint64_t     pid    = batch.start->pulseId();
+  unsigned     dst    = (pid / _prms.maxEntries) % _numEbs;
+  if (dst >= _links.size()) [[unlikely]]
   {
-    uint64_t     pid    = batch.start->pulseId();
-    unsigned     dst    = (pid / _prms.maxEntries) % _numEbs;
-    if (dst >= _links.size()) [[unlikely]]
-    {
-      logging::error("Ignoring invalid TEB destination %u (>= %zu)", dst, _links.size());
-      return;
-    }
-    EbLfCltLink* link   = _links[dst];
-    size_t       offset = link->lclOfs(batch.start);
-    uint32_t     idx    = offset / _prms.maxInputSize;
-    if (offset >= _batMan.batchRegionSize()) [[unlikely]]
-    {
-      logging::error("Ignoring out-of-bounds buffer index %u (>= %u) for TEB %u",
-                     idx, _batMan.batchRegionSize() / _prms.maxInputSize, dst);
-      return;
-    }
-    size_t       extent = (reinterpret_cast<const char*>(batch.end) -
-                           reinterpret_cast<const char*>(batch.start)) + _prms.maxInputSize;
-    uint32_t     data   = ImmData::value(ImmData::Response_Buffer, _id, idx);
-    _entries = extent / _prms.maxInputSize;
+    logging::error("Ignoring invalid TEB destination %u (>= %zu)", dst, _links.size());
+    return;
+  }
+  EbLfCltLink* link   = _links[dst];
+  size_t       offset = link->lclOfs(batch.start);
+  uint32_t     idx    = offset / _prms.maxInputSize;
+  if (offset >= _batMan.batchRegionSize()) [[unlikely]]
+  {
+    logging::error("Ignoring out-of-bounds buffer index %u (>= %u) for TEB %u",
+                   idx, _batMan.batchRegionSize() / _prms.maxInputSize, dst);
+    return;
+  }
+  size_t       extent = (reinterpret_cast<const char*>(batch.end) -
+                         reinterpret_cast<const char*>(batch.start)) + _prms.maxInputSize;
+  uint32_t     data   = ImmData::value(ImmData::Response_Buffer, _id, idx);
+  _entries = extent / _prms.maxInputSize;
 
-    bool         print  = false;
-    if (batch.entries != _entries) [[unlikely]]
-    {
-      logging::error("%s:\n  Bad batch entry count: %u vs %lu", __PRETTY_FUNCTION__, batch.entries, _entries);
-      print = true;
-    }
-    if (extent != batch.entries * _prms.maxInputSize) [[unlikely]]
-    {
-      logging::error("%s:\n  Batch extent does not match entry count: %zu vs %u * %zu = %zu",
-                     __PRETTY_FUNCTION__, extent,
-                     batch.entries, _prms.maxInputSize, batch.entries * _prms.maxInputSize);
-      print = true;
-    }
-    if ((batch.start < _batMan.batchRegion()) ||
-        ((char*)(batch.start) + extent > (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize())) [[unlikely]]
-    {
-      logging::error("%s:\n  Batch %p:%p falls outide of region limits %p:%p",
-                     __PRETTY_FUNCTION__, batch.start, (char*)(batch.start) + extent,
-                     _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize());
-      print = true;
-    }
-    if (pid <= _previousPid) [[unlikely]]
-    {
-      logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx, ts %u.%09u",
-                     __PRETTY_FUNCTION__, pid, _previousPid, batch.start->time.seconds(), batch.start->time.nanoseconds());
-      print = true;
-    }
-    _previousPid = pid;
+  bool         print  = false;
+  if (batch.entries != _entries) [[unlikely]]
+  {
+    logging::error("%s:\n  Bad batch entry count: %u vs %lu", __PRETTY_FUNCTION__, batch.entries, _entries);
+    print = true;
+  }
+  if (extent != batch.entries * _prms.maxInputSize) [[unlikely]]
+  {
+    logging::error("%s:\n  Batch extent does not match entry count: %zu vs %u * %zu = %zu",
+                   __PRETTY_FUNCTION__, extent,
+                   batch.entries, _prms.maxInputSize, batch.entries * _prms.maxInputSize);
+    print = true;
+  }
+  if ((batch.start < _batMan.batchRegion()) ||
+      ((char*)(batch.start) + extent > (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize())) [[unlikely]]
+  {
+    logging::error("%s:\n  Batch %p:%p falls outide of region limits %p:%p",
+                   __PRETTY_FUNCTION__, batch.start, (char*)(batch.start) + extent,
+                   _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize());
+    print = true;
+  }
 
-    if (print || (_prms.verbose >= VL_BATCH)) [[unlikely]]
-    {
+  if (print || (_prms.verbose >= VL_BATCH)) [[unlikely]]
+  {
+    void* rmtAdx = (void*)link->rmtAdx(offset);
+    fprintf(stderr, "CtrbOut posts %9lu    batch[%8u]    @ "
+            "%16p,         pid %014lx,               sz %6zd, TEB %2u @ %16p, data %08x\n",
+            _batchCount, idx, batch.start, pid, extent, dst, rmtAdx, data);
+    // A slot the DRP never wrote shows as a stale pid
+    if (print)  dumpEntries(batch.start, _prms.maxInputSize, std::min(_entries, 2ul * _prms.maxEntries),
+                            _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize(), idx);
+  }
+  else
+  {
+    auto dgram = batch.end;
+    auto svc   = dgram->service();
+    if (svc != TransitionId::L1Accept) {
       void* rmtAdx = (void*)link->rmtAdx(offset);
-      fprintf(stderr, "CtrbOut posts %9lu    batch[%8u]    @ "
-              "%16p,         pid %014lx,               sz %6zd, TEB %2u @ %16p, data %08x\n",
-              _batchCount, idx, batch.start, pid, extent, dst, rmtAdx, data);
-      // A slot the DRP never wrote shows as a stale pid
-      if (print)  dumpEntries(batch.start, _prms.maxInputSize, std::min(_entries, 2ul * _prms.maxEntries),
-                              _batMan.batchRegion(), (char*)(_batMan.batchRegion()) + _batMan.batchRegionSize(), idx);
-    }
-    else
-    {
-      auto dgram = batch.end;
-      auto svc   = dgram->service();
-      if (svc != TransitionId::L1Accept) {
-        void* rmtAdx = (void*)link->rmtAdx(offset);
-        if (svc != TransitionId::SlowUpdate) {
-          logging::info("TebCtrb   sent %12s @ %u.%09u (%014lx) to TEB ID %u @ %16p (%08x + %u * %08zx)",
-                        TransitionId::name(svc),
-                        dgram->time.seconds(), dgram->time.nanoseconds(),
-                        dgram->pulseId(), dst, rmtAdx, 0, idx, _prms.maxInputSize);
-        }
-        else {
-          logging::debug("TebCtrb   sent %12s @ %u.%09u (%014lx) to TEB ID %u @ %16p (%08x + %u * %08zx)",
-                         TransitionId::name(svc),
-                         dgram->time.seconds(), dgram->time.nanoseconds(),
-                         dgram->pulseId(), dst, rmtAdx, 0, idx, _prms.maxInputSize);
-        }
+      if (svc != TransitionId::SlowUpdate) {
+        logging::info("TebCtrb   sent %12s @ %u.%09u (%014lx) to TEB ID %u @ %16p (%08x + %u * %08zx)",
+                      TransitionId::name(svc),
+                      dgram->time.seconds(), dgram->time.nanoseconds(),
+                      dgram->pulseId(), dst, rmtAdx, 0, idx, _prms.maxInputSize);
+      }
+      else {
+        logging::debug("TebCtrb   sent %12s @ %u.%09u (%014lx) to TEB ID %u @ %16p (%08x + %u * %08zx)",
+                       TransitionId::name(svc),
+                       dgram->time.seconds(), dgram->time.nanoseconds(),
+                       dgram->pulseId(), dst, rmtAdx, 0, idx, _prms.maxInputSize);
       }
     }
+  }
 
-    int rc = link->post(batch.start, extent, offset, data);
-    if (rc < 0)
-    {
-      uint64_t pid    = batch.start->pulseId();
-      unsigned ctl    = batch.start->control();
-      uint32_t env    = batch.start->env;
-      void*    rmtAdx = (void*)link->rmtAdx(offset);
-      logging::critical("%s:\n  Failed to post batch  [%8u]  @ "
-                        "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u @ %16p, data %08x, rc %d",
-                        __PRETTY_FUNCTION__, idx, batch.start, ctl, pid, env, extent, dst, rmtAdx, data, rc);
-      abort();
-    }
+  int rc = link->post(batch.start, extent, offset, data);
+  if (rc < 0)
+  {
+    uint64_t pid    = batch.start->pulseId();
+    unsigned ctl    = batch.start->control();
+    uint32_t env    = batch.start->env;
+    void*    rmtAdx = (void*)link->rmtAdx(offset);
+    logging::critical("%s:\n  Failed to post batch  [%8u]  @ "
+                      "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u @ %16p, data %08x, rc %d",
+                      __PRETTY_FUNCTION__, idx, batch.start, ctl, pid, env, extent, dst, rmtAdx, data, rc);
+    abort();
   }
 
   progressNext(_links, _sweepIdx);      // Another TEB may get nothing more for a while
@@ -532,13 +525,6 @@ void TebContributor::_post(const EbDgram* dgram)
                       TransitionId::name(svc), dgram->xtc.sizeofPayload());
     abort();
   }
-  if (pid <= _previousPid) [[unlikely]]
-  {
-    logging::error("%s:\n  Pulse ID did not advance: %014lx <= %014lx, ts %u.%09u",
-                   __PRETTY_FUNCTION__, pid, _previousPid, dgram->time.seconds(), dgram->time.nanoseconds());
-    print = true;
-  }
-  _previousPid = pid;
 
   for (auto link : _links)
   {
@@ -566,7 +552,7 @@ void TebContributor::_post(const EbDgram* dgram)
         unsigned    ctl    = dgram->control();
         const char* svc    = TransitionId::name(dgram->service());
         void*       rmtAdx = (void*)link->rmtAdx(offset);
-        fprintf(stderr, "CtrbOut posts    %15s              @ "
+        fprintf(stderr, "CtrbOut posts    %12s              @ "
                 "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u @ %16p, data %08x\n",
                 svc, dgram, ctl, pid, env, sz, src, rmtAdx, data);
         print = false;                  // Just once for now

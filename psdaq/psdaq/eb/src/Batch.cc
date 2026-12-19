@@ -38,7 +38,7 @@ void Batch::dump() const
       unsigned       src = dg->xtc.src.value();
       unsigned       env = dg->env;
       uint32_t*      inp = (uint32_t*)dg->xtc.payload();
-      fprintf(stderr, "  %2u, %15s  dg @ "
+      fprintf(stderr, "  %2u, %12s  dg @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, src %2u, inp [%08x, %08x]\n",
               cnt, svc, dg, ctl, pid, env, sz, src, inp[0], inp[1]);
 

@@ -52,6 +52,7 @@ int EventBuilder::initialize(unsigned epochs,
   }
   _mask = ~PulseId(duration - 1).pulseId();
   _maxEntries = entries;
+  _sources    = sources;
 
   // Revisit the factor of 2: it seems like the sum of the values over all RoGs
   // may be closer to the right answer
@@ -228,6 +229,8 @@ EbEvent* EventBuilder::_event(EbEpoch*            epoch,
   if (buffer) [[likely]]
   {
     EbEvent* event = ::new(buffer) EbEvent(contract(ctrb),
+                                           inputs(ctrb),
+                                           _sources,
                                            after,
                                            ctrb,
                                            imm,
@@ -240,7 +243,7 @@ EbEvent* EventBuilder::_event(EbEpoch*            epoch,
     return event;
   }
 
-  fprintf(stderr, "%s:\n  Unable to allocate event: %15s %014lx\n",
+  fprintf(stderr, "%s:\n  Unable to allocate event: %12s %014lx\n",
           __PRETTY_FUNCTION__, TransitionId::name(ctrb->service()), ctrb->pulseId());
   fprintf(stderr, "  eventFreelist:\n");
   _eventFreelist->dump();
@@ -309,14 +312,14 @@ void EventBuilder::_fixup(EbEvent*             event,
   if (_fixupCnt + _tmoEvtCnt < 50)
   {
     const EbDgram* dg = event->creator();
-    fprintf(stderr, "%-10s %15s %014lx, size %5zu, for  remaining %016lx, RoGs %04hx, contract %016lx, age %ld ms, latency %ld ms\n",
+    fprintf(stderr, "%-10s %12s %014lx, size %5zu, for  remaining %016lx, RoGs %04hx, contract %016lx, age %ld ms, latency %ld ms\n",
             age < _eventTimeout ? "Fixed-up" : "Timed-out",
             TransitionId::name(dg->service()), event->sequence(), event->_size,
             event->_remaining, dg->readoutGroups(), event->_contract,
             std::chrono::duration_cast<ms_t>(age).count(),
             latency<ms_t>(dg->time));
     if (age < _eventTimeout)
-      fprintf(stderr, "Flushed by %15s %014lx, size %5zu, with remaining %016lx, RoGs %04hx, contract %016lx, latency %ld ms\n",
+      fprintf(stderr, "Flushed by %12s %014lx, size %5zu, with remaining %016lx, RoGs %04hx, contract %016lx, latency %ld ms\n",
               TransitionId::name(due->creator()->service()), due->sequence(),
               due->_size, due->_remaining, dg->readoutGroups(), due->_contract,
               latency<ms_t>(due->creator()->time));

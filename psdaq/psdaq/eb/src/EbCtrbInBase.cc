@@ -82,7 +82,7 @@ void EbCtrbInBase::_slotDump()
     auto d = int64_t(r->pulseId() - iPid) / 68;    // Events from the stuck one
     if ((d < -8) || (d > 8))  continue;            // Only the neighbourhood
     fprintf(stderr, "***   idx %4u, pid %014lx, %+4ld events, RoG %02hx, "
-            "%-10s%s%s\n",
+            "%-12s%s%s\n",
             i, r->pulseId(), d, r->readoutGroups(),
             TransitionId::name(r->service()),
             r->isEOL() ? " EOL" : "",
@@ -107,7 +107,7 @@ static void dumpBatch(const TebContributor& ctrb,
     auto svc = TransitionId::name(dg->service());
     auto rog = dg->readoutGroups();
     auto dmg = dg->xtc.damage.value();
-    fprintf(stderr, "  %2u: %16p, %15s, pid %014lx, diff %016lx, RoG %2hx, dmg %04x, idx %u %s\n",
+    fprintf(stderr, "  %2u: %16p, %12s, pid %014lx, diff %016lx, RoG %2hx, dmg %04x, idx %u %s\n",
             i, dg, svc, pid, pid - bPid, rog, dmg, index, dg->isEOL() ? "EOL" : "");
     if (dg->isEOL())  return;
     dg = reinterpret_cast<const EbDgram*>(reinterpret_cast<const char*>(dg) + size);
@@ -123,9 +123,9 @@ EbCtrbInBase::EbCtrbInBase(const TebCtrbParams& prms) :
   _batchCount   (0),
   _eventCount   (0),
   _missing      (0),
+  _misReports   (0),
   _bypassCount  (0),
   _noProgCount  (0),
-  _prvNPCnt     (0),
   _newestRcvd   {},
   _rcvdFrom     {},
   _orphanCount  (0),
@@ -133,6 +133,7 @@ EbCtrbInBase::EbCtrbInBase(const TebCtrbParams& prms) :
                  prms.kwargs.at("eb_slot_check") != "0"),
   _prms         (prms),
   _regSize      (0),
+  _regAlloc     (0),
   _region       (nullptr)
 {
 }
@@ -148,10 +149,10 @@ int EbCtrbInBase::resetCounters()
   _batchCount  = 0;
   _eventCount  = 0;
   _missing     = 0;
+  _misReports  = 0;
   _bypassCount = 0;
 
   _noProgCount = 0;
-  _prvNPCnt    = 0;
   _orphanCount = 0;
 
   // Not the per-TEB state: batches before an Enable still show what a TEB delivered
@@ -265,14 +266,17 @@ int EbCtrbInBase::_linksConfigure(std::vector<EbLfSvrLink*>& links,
     }
 
     unsigned rmtId = link->id();
+    if (regSize % numTebBuffers) [[unlikely]]
+    {
+      logging::error("%s:\n  Results MR size (%zd) from %s ID %u is not a multiple of "
+                     "our %u buffers", __PRETTY_FUNCTION__, regSize, peer, rmtId, numTebBuffers);
+      return -1;
+    }
     if (!size)
     {
-      // Reallocate the region if the required size has changed.
-      // The Results region size must match that on the TEB since it may produce
-      // results batches that contain entries not meant for this particular
-      // contributor (e.g., due to its being in a slower RoG) and these will
-      // take up space not taken into account by the MemPool::nbuffers() value.
-      if (regSize != _regSize)
+      // It holds one Result per pebble buffer, at that buffer's index.  Only grow:
+      // a freed region reallocated at the same address would keep its stale MR
+      if (regSize > _regAlloc)
       {
         if (_region)  free(_region);
 
@@ -282,13 +286,15 @@ int EbCtrbInBase::_linksConfigure(std::vector<EbLfSvrLink*>& links,
           logging::error("%s:\n  "
                          "No memory found for Result MR for %s ID %d of size %zd",
                          __PRETTY_FUNCTION__, peer, rmtId, regSize);
+          _regAlloc = 0;
           return ENOMEM;
         }
-        _regSize = regSize;
+        _regAlloc = regSize;
 
         logging::info("Allocated %.1f GB region for %u result buffers of %zu B for inbound link with %3s ID %d",
                       double(regSize)/1e9, numTebBuffers, regSize/numTebBuffers, peer, rmtId);
       }
+      _regSize       = regSize;
       _numBuffers    = numTebBuffers;
       _maxResultSize = regSize / numTebBuffers;
       size           = regSize;
@@ -422,8 +428,6 @@ int EbCtrbInBase::_process(TebContributor& ctrb)
     print = true;
   }
 
-  // The head's pulse ID, before _defer's RoG walk passes it: a Result for our Input
-  // can sit behind a head that isn't ours, so the walked-to entry would misjudge loss.
   _newestRcvd[src] = bdg->pulseId();
   ++_rcvdFrom[src];
 
@@ -609,41 +613,6 @@ void EbCtrbInBase::_matchUp(TebContributor&    ctrb,
     // arrives (according to the Input), it will be handled in the proper order
     if ((results == res) && (inputs == inp))
     {
-      // Report the onset once; otherwise the log shows only the consequence,
-      // up to _numBuffers events later
-      if (_noProgCount == _prvNPCnt)
-      {
-        unsigned rIdx = ((char*)res - (char*)_region) / _maxResultSize;
-        fprintf(stderr, "*** No progress begins: res idx %u pid %014lx %s RoG %02hx%s, "
-                "inp pid %014lx %s RoG %02hx, input is %s, my RoG %02hx, defSz %zu\n",
-                rIdx, res->pulseId(), TransitionId::name(res->service()),
-                res->readoutGroups(),
-                (res->readoutGroups() & _prms.readoutGroup) ? "" : " NOMATCH",
-                inp->pulseId(), TransitionId::name(inp->service()),
-                inp->readoutGroups(),
-                inp->pulseId() == res->pulseId() ? "EQUAL" :
-                inp->pulseId() <  res->pulseId() ? "OLDER" : "NEWER",
-                _prms.readoutGroup, _deferred.size());
-      }
-      //if (_noProgCount - _prvNPCnt < 5)
-      //{
-      //  unsigned rIdx = (reinterpret_cast<const char*>(res) -
-      //                   static_cast<const char*>(_region)) / _maxResultSize;
-      //  unsigned iIdx = ctrb.index(inp);
-      //  printf("*** No progress %ld: res %u %014lx %s, inp %u %014lx %s\n",
-      //         _noProgCount - _prvNPCnt,
-      //         rIdx, res->pulseId(), TransitionId::name(res->service()),
-      //         iIdx, inp->pulseId(), TransitionId::name(inp->service()));
-      //  _dump(ctrb, results, inputs);
-      //  printf("deferred:\n");
-      //  for (const auto& batch : _deferred)
-      //  {
-      //    unsigned index = (reinterpret_cast<const char*>(batch) -
-      //                      static_cast<const char*>(_region)) / _maxResultSize;
-      //    printf("  %014lx %s:\n", batch->pulseId(), TransitionId::name(batch->service()));
-      //    dumpBatch(ctrb, batch, _maxResultSize, index);
-      //  }
-      //}
       // The trap: no progress is legitimate only while this Input's Result might
       // still arrive.  Fires at the first loss, not when the region laps.
       if (_orphaned(inp->pulseId())) [[unlikely]]
@@ -658,19 +627,33 @@ void EbCtrbInBase::_matchUp(TebContributor&    ctrb,
       ++_noProgCount;
       break;                              // Exit loop on no progress
     }
-    _prvNPCnt = _noProgCount;
   }                                       // Loop for a newer Inputs batch
   _inputs = inputs;                       // Save any remaining Inputs for next time
 }
 
+// Unmatched Results are counted in TCtbI_MisCt; only the first few batches are logged
+bool EbCtrbInBase::_reportMissing()
+{
+  constexpr unsigned MaxReports = 10;
+  if (_misReports >= MaxReports)  return false;
+  if (++_misReports == MaxReports)
+    logging::error("Further unmatched Results are only counted, in TCtbI_MisCt");
+  return true;
+}
+
 void EbCtrbInBase::_defer(const ResultDgram* results)
 {
-  // A Result for none of our RoGs must not head a deferred batch: if it is newer
-  // than the pending Input, _deliver's loop never runs and the list grows for ever.
-  // Advance to our first entry; a batch can carry several readout groups.
-  while (!(results->readoutGroups() & _prms.readoutGroup))
+  // The TEB sends a DRP only its own Results, so one for none of our RoGs is a bug;
+  // skip it anyway: heading the deferred list, it would stall delivery for ever
+  auto first = results;
+  while (!(results->readoutGroups() & _prms.readoutGroup)) [[unlikely]]
   {
-    if (results->isEOL())  return;      // No entry in this batch is ours
+    ++_missing;
+    if ((results == first) && _reportMissing())
+      logging::error("%s:\n  Result %014lx is for RoGs %02hx, not ours (%02hx)",
+                     __PRETTY_FUNCTION__, results->pulseId(), results->readoutGroups(),
+                     _prms.readoutGroup);
+    if (results->isEOL())  return;
     results = (const ResultDgram*)((const char*)results + _maxResultSize);
   }
 
@@ -766,6 +749,15 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
   auto       iPid    = input->pulseId();
   unsigned   idx     = ctrb.index(inputs);
   unsigned   missing = _missing;
+  auto       report  = [&]()          // Before results and inputs move on
+  {
+    if ((_missing != missing) && _reportMissing()) [[unlikely]]
+    {
+      logging::error("%s:\n  No Inputs found for %lu Results, from %014lx",
+                     __PRETTY_FUNCTION__, _missing - missing, results->pulseId());
+      if (_misReports == 1)  _dump(ctrb, results, inputs);
+    }
+  };
 
   // This code expects to handle events in pulse ID order
   uint64_t rPidPrv = 0;
@@ -785,12 +777,6 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
     }
     rPidPrv = rPid;
 
-    // Ignore Results for which there is no Input
-    // This can happen due to this DRP being in a different readout group than
-    // the one for which the result is for, or somehow having missed a
-    // contribution that was subsequently fixed up by the TEB.  In both cases
-    // there is validly no Input corresponding to the Result.
-
     if (_prms.verbose >= VL_EVENT) [[unlikely]]
     {
       auto env    = result->env;
@@ -798,7 +784,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
       auto ctl    = result->control();
       auto svc    = TransitionId::name(result->service());
       auto extent = sizeof(*result) + result->xtc.sizeofPayload();
-      fprintf(stderr, "CtrbIn  found  %15s  [%8u]    @ "
+      fprintf(stderr, "CtrbIn  found  %12s  [%8u]    @ "
               "%16p, ctl %02x, pid %014lx, env %08x, sz %6zd, TEB %2u, dlvr %c [%014lx], res %08x, %08x\n",
               svc, idx, result, ctl, rPid, env, extent, src, rPid == iPid ? 'Y' : 'N', iPid, result->data(), result->monBufNo());
     }
@@ -826,6 +812,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
 
       if (input->isEOL())
       {
+        report();
         inputs  = nullptr;
         results = result->isEOL() ? nullptr : reinterpret_cast<const ResultDgram*>(reinterpret_cast<const char*>(result) + rSize);
         return;
@@ -839,26 +826,13 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
     {
       assert (rPid < iPid);        // rPid > iPid would have caused loop to end
 
-      if (result->readoutGroups() & _prms.readoutGroup) // Is a match expected?
-      {
-        if (!(result->readoutGroups() & _prms.contractor)) [[unlikely]] // Are we Receiver-only?
-        {
-          // Inputs are pending in pulse ID order, so a Result ahead of its Input
-          // waits in _deferred; here this DRP dropped or bypassed the Input
-
-          ++_missing;
-
-          logging::error("%s:\n  No Input found for Result %014lx",
-                         __PRETTY_FUNCTION__, rPid);
-          _dump(ctrb, results, inputs);
-        }
-        // else Result was fixed up and Input is missing, so discard Result
-      }
-      // else no match is expected, so discard Result
+      // The TEB sends a DRP Results only for the Inputs it got from it, so this is a bug
+      ++_missing;
     }
 
     if (result->isEOL())
     {
+      report();
       inputs  = input;
       results = nullptr;
       return;
@@ -873,12 +847,7 @@ void EbCtrbInBase::_deliver(TebContributor&     ctrb,
   // as can happen when multiple TEBs present Results out of order
   //logging::error("%s:\n  No Result found for Input %014lx",
   //               __PRETTY_FUNCTION__, iPid);
-  if (_missing != missing) [[unlikely]]
-  {
-    logging::error("%s:\n  No Inputs found for %d Results",
-                   __PRETTY_FUNCTION__, _missing - missing);
-    _dump(ctrb, results, inputs);
-  }
+  report();
 
   inputs  = input;
   results = result;

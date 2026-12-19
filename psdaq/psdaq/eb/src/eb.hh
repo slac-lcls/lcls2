@@ -87,7 +87,7 @@ namespace Pds {
       mutable
       unsigned verbose;            // Level of detail to print
       uint16_t readoutGroup;       // RO group receiving trigger result data
-      uint16_t contractor;         // RO group supplying trigger input  data
+      uint16_t contractor;         // RO group supplying trigger input data (informational)
       unsigned maxEntries;         // Set to 1 to disable batching
       kwmap_t  kwargs;             // Keyword arguments
     };
@@ -134,14 +134,13 @@ namespace Pds {
       unsigned  id;                // EB instance identifier
       unsigned  rogs;              // Bit list of all readout groups in use
       uint64_t  contributors;      // ID bit list of contributors
-      uint64_t  indexSources;      // Sources providing buffer index for Results
       u64arr_t  contractors;       // Ctrbs providing Inputs  per readout group
       u64arr_t  receivers;         // Ctrbs expecting Results per readout group
       vecstr_t  addrs;             // Contributor addresses
       vecstr_t  ports;             // Contributor ports
       vecsize_t maxTrSize;         // Max non-event EbDgram size for each Ctrb
       unsigned  maxEntries;        // Max number of entries per batch
-      unsigned  maxBuffers;        // Limit of Results buffer index range
+      unsigned  maxBuffers;        // Largest numBuffers value
       vecuint_t numBuffers;        // Number of Inputs buffers for each DRP
       unsigned  numMrqs;           // Number of Mon request servers
       vecuint_t numMebEvBufs;      // Number of Mon event buffers for each MEB

@@ -104,6 +104,7 @@ void EbAppBase::disconnect()
 
   _id           = -1;
   _contract     .fill(0);
+  _inputs       .fill(0);
   _bufRegSize   .clear();
   _maxBufSize   .clear();
   _maxTrSize    .clear();
@@ -181,8 +182,8 @@ int EbAppBase::connect(unsigned maxEvBuffers, unsigned maxTrBuffers, const Metri
   _maxBufSize   .resize(nCtrbs);
   _lastPid      .resize(nCtrbs);
   _id           = _prms.id;
-  _idxSrcs      = _prms.indexSources;
   _contract     = _prms.contractors;
+  _inputs       = _prms.contractors;
 
   // Initialize the event builder
   auto duration = _prms.maxEntries;
@@ -410,7 +411,7 @@ int EbAppBase::process()
     uint64_t    pid = idg->pulseId();
     unsigned    ctl = idg->control();
     const char* svc = TransitionId::name(idg->service());
-    fprintf(stderr, "EbAp rcvd %9lu %15s[%8u]   @ "
+    fprintf(stderr, "EbAp rcvd %9lu %12s[%8u]   @ "
             "%16p, ctl %02x, pid %014lx, env %08x,            src %2u, data %08lx, lnk[%2u] %p, ID %2u\n",
             _bufferCnt, svc, idx, idg, ctl, pid, env, idg->xtc.src.value(), data, src, lnk, lnk->id());
     if (print)
@@ -426,13 +427,13 @@ int EbAppBase::process()
     auto base = (ImmData::buf(flg) == ImmData::Buffer) ?           0      : _bufRegSize[src];
     auto size = (ImmData::buf(flg) == ImmData::Buffer) ? _maxBufSize[src] : _maxTrSize[src];
     if (svc != XtcData::TransitionId::SlowUpdate) {
-      logging::info("EbAppBase  saw %15s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
+      logging::info("EbAppBase  saw %12s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
                     XtcData::TransitionId::name(svc),
                     idg->time.seconds(), idg->time.nanoseconds(),
                     idg->pulseId(), src, idg, base, idx, size);
     }
     else {
-      logging::debug("EbAppBase  saw %15s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
+      logging::debug("EbAppBase  saw %12s @ %u.%09u (%014lx) from DRP ID %2u @ %16p (%08zx + %2u * %08zx)",
                      XtcData::TransitionId::name(svc),
                      idg->time.seconds(), idg->time.nanoseconds(),
                      idg->pulseId(), src, idg, base, idx, size);
@@ -447,7 +448,6 @@ int EbAppBase::process()
   if (_slotCheck)  _claim(src, idg, end, data);
 
   // Tr space bufSize value is irrelevant since idg has EOL set in that case
-  if ((_idxSrcs & (1ull << src)) == 0)  data = 0;
   EventBuilder::process(idg, _maxBufSize[src], data, end);
 
   ++_bufferCnt;
@@ -498,7 +498,7 @@ void EbAppBase::retiring(const EbEvent* event)
   if (!_slotCheck)  return;
 
   auto pid = event->sequence();
-  for (auto ctrb = event->begin(); ctrb != event->end(); ++ctrb)
+  auto chk = [&](const EbDgram* const* ctrb)
   {
     auto dg   = *ctrb;
     auto src  = dg->xtc.src.value();
@@ -518,7 +518,9 @@ void EbAppBase::retiring(const EbEvent* event)
       _slots.dump(_pfx.c_str());
       throw "Fatal: slot claimed by another event";
     }
-  }
+  };
+  for (auto ctrb = event->begin();  ctrb != event->end();  ++ctrb)  chk(ctrb);
+  for (auto ctrb = event->obegin(); ctrb != event->oend(); ++ctrb)  chk(ctrb);
 }
 
 void EbAppBase::post(const EbDgram* const* begin, const EbDgram** const end)
@@ -587,6 +589,14 @@ void EbAppBase::dumpNeighbors(const EbDgram* contrib) const
   dumpEntries(base + first * _maxBufSize[src], _maxBufSize[src], 2 * _maxEntries + 1, base, end, first);
 }
 
+uint64_t EbAppBase::inputs(const EbDgram* ctrb) const
+{
+  uint64_t inputs = 0;
+  for (uint16_t groups = ctrb->readoutGroups(); groups; groups &= groups - 1)
+    inputs |= _inputs[__builtin_ctz(groups)];
+  return inputs;
+}
+
 uint64_t EbAppBase::contract(const EbDgram* ctrb) const
 {
   // This method is called when the event is created, which happens when the event
@@ -612,7 +622,8 @@ uint64_t EbAppBase::contract(const EbDgram* ctrb) const
 
 void EbAppBase::fixup(EbEvent* event, unsigned srcId)
 {
-  event->damage(Damage::DroppedContribution);
+  // A missing contributor that isn't trigger input leaves the trigger decision intact
+  if (event->inputs() & (1ull << srcId))  event->damage(Damage::DroppedContribution);
 
   // Alert user to missing contribution(s) for one event only
   if (!_notifyPid)

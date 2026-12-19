@@ -28,18 +28,24 @@ using namespace Pds::Eb;
 */
 
 EbEvent::EbEvent(uint64_t            contract,
+                 uint64_t            inputs,
+                 unsigned            sources,
                  EbEvent*            after,
                  const EbDgram*      cdg,
                  unsigned            immData,
                  const time_point_t& t0) :
   _pid     (cdg->pulseId()),
   _contract(contract),
+  _inputs  (inputs),
   _t0      (t0),
   _immData (immData),                   // May be 0 (invalid), else valid
   _damage  (0),
-  _last    (_contributions)
+  _creator (cdg),
+  _last    (_contributions),
+  _first   (_contributions + sources),
+  _end     (_contributions + sources)
 {
-  *_last++   = cdg;
+  _place(cdg);
 
   _size      = cdg->xtc.sizeofPayload();
 
@@ -76,7 +82,7 @@ EbEvent* EbEvent::_add(const EbDgram* cdg, unsigned immData)
   if (immData > MAX_ENTRIES)            // Require some upper bits to be set
     _immData = immData;                 // Don't overwrite a valid value with 0
 
-  *_last++   = cdg;
+  _place(cdg);
 
   _size     += cdg->xtc.sizeofPayload();
 
@@ -110,8 +116,7 @@ void EbEvent::dump(unsigned detail, int number)
 {
   using ms_t = std::chrono::milliseconds;
 
-  const EbDgram*  const* current = begin();
-  const EbDgram*         contrib = *current;
+  const EbDgram* contrib = creator();
 
   auto svc = contrib->service();
   auto ctl = contrib->control();
@@ -121,7 +126,7 @@ void EbEvent::dump(unsigned detail, int number)
   auto age   {now - _t0};
 
   if (!detail)
-    fprintf(stderr, "  %15s seq %014lx ctl %02x env %08x sz %6zd src %2u rem %016lx con %016lx age %ld ms latency %ld ms\n",
+    fprintf(stderr, "  %12s seq %014lx ctl %02x env %08x sz %6zd src %2u rem %016lx con %016lx age %ld ms latency %ld ms\n",
             TransitionId::name(svc), sequence(), ctl, env, _size, src, _remaining, _contract,
             std::chrono::duration_cast<ms_t>(age).count(),
             latency<ms_t>(contrib->time));
