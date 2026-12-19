@@ -1558,6 +1558,25 @@ def issue_2026_12_14(args):
         print(info_ndarr(det.raw.raw(evt),   'ev: %03d raw' % ievt))
         print(info_ndarr(det.raw.calib(evt), '      calib'))
 
+
+def issue_2026_12_17(args):
+    """ISSUE: README-2026-12-17-philip-testing-private-db
+              PR #420
+              cdb2 add -k exp=xpp102335627,run=54 -d epixuhr1M_0 -c geometry -f rot_z_21.3mm_geometry-def-epixuhr3x2-02.data --dbsuffix philiph
+              datinfo -k exp=xpp102335627,run=54 -d epixuhr1M_0
+       PROBLEM:
+    """
+    from psana import DataSource
+    isubtest = 0 if args.subtest is None else int(args.subtest)
+    dbsuffix='philiph' if isubtest == 0 else ''
+    detname='epixuhr1M_0'
+    print(f'dbsuffix: {dbsuffix} detname: {detname}')
+    ds = DataSource(exp='xpp102335627', run=54, detname=detname, max_events=5, dbsuffix=dbsuffix, skip_calib_load=['epixuhr1M_0hw', 'epix100'])
+    orun = next(ds.runs())
+    det = orun.Detector(detname)
+    print('CALIBCONST_KEYS', sorted(det.raw._calibconst.keys()))
+    print('CALIBCONST_INFO', det.raw._info_calibconst())
+
 #===
 
 def issue_2026_MM_DD(args):
@@ -1634,6 +1653,7 @@ def selector():
     elif TNAME in ('28',):issue_2026_11_16(args) # PR #315-calib-legacy-detname-fallback
     elif TNAME in ('29',):issue_2026_11_20(args) # PR #352-cpo/AI single/double panel epixuhr3x2. -s 0/1 = run 16/18
     elif TNAME in ('30',):issue_2026_12_14(args) # PR #368
+    elif TNAME in ('31',):issue_2026_12_17(args) # PR #420 - Philip - issue in test of private DB
 
     elif TNAME in ('99',):issue_2026_MM_DD(args) # template
     else:
