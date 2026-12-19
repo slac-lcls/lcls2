@@ -18,8 +18,8 @@ Options:
                           minsize, or plain (default: debugoptimized)
   -j, --jobs N            Parallel build jobs (default: nproc or 4)
       --build-dir DIR     Meson build directory (default: <repo>/builddir_psana)
-      --clean             Remove the selected install and build directories
-                          before building
+  -f, --clean             Force clean: Remove the selected install and build
+                          directories before building
       --python-only       Refresh installed Python files and entry points from
                           an existing native build without compiling
       --with-cuda         Allow nvcc detection and CUDA subprojects
@@ -176,7 +176,7 @@ while [[ $# -gt 0 ]]; do
       build_dir="$2"
       shift 2
       ;;
-    --clean)
+    -f|--clean)
       clean_first=1
       shift
       ;;
@@ -211,6 +211,10 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${ENV_TYPE:-}" == "daq" ]]; then
+  die "ENV_TYPE is 'daq'. Use build_daq.sh for building the daq."
+fi
 
 if [[ -z "$jobs" ]]; then
   if command -v nproc >/dev/null 2>&1; then
@@ -267,7 +271,7 @@ esac
 if [[ "$clean_first" -eq 1 ]]; then
   validate_clean_targets
   log "Cleaning previous build outputs"
-  rm -rf "$install_prefix" "$build_dir"
+  rm -rf "$install_prefix" "$build_dir" "$repo_dir/build"
 fi
 
 if [[ "$python_only" -eq 1 ]]; then

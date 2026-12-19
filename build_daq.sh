@@ -2,7 +2,7 @@
 
 set -e
 
-BUILDDIR=builddir
+BUILDDIR=builddir_daq
 
 # choose local directory where packages will be installed
 if [ -z "$TESTRELDIR" ]; then
@@ -14,28 +14,29 @@ fi
 build_type="debugoptimized"           # debug, debugoptimized, release, minsize
 force_clean=0
 compile_only=0
-build_daq=0
 build_jobs=8
+reconfigure=0
 
 if [[ -z "${ENV_TYPE+x}" ]]; then
-  echo "Please source setup_env.sh or setup_daq.sh"
+  echo "Please source setup_env_daq.sh"
   echo "Exiting"
   exit 1
 fi
 
-echo "Building analysis software"
 if [[ "${ENV_TYPE:-}" == "daq" ]]; then
-  build_daq=1
   echo "Building DAQ software"
+else
+  echo "Source setup_env_daq.sh to build daq."
+  exit 1
 fi
 
-while getopts "fdcj:" opt; do
+while getopts "fcrj:" opt; do
   case $opt in
-    d) build_daq=1
-    ;;
     f) force_clean=1                  # Force clean is required building between rhel6&7
     ;;
     c) compile_only=1
+    ;;
+    r) reconfigure=1                  # Apply changes to options
     ;;
     j) build_jobs="$OPTARG"
     ;;
@@ -55,8 +56,8 @@ if [ $force_clean == 1 ]; then
   if [ -d build ]; then
     rm -rf build
   fi
-  if [ -d builddir ]; then
-    rm -rf builddir
+  if [ -d $BUILDDIR ]; then
+    rm -rf $BUILDDIR
   fi
 fi
 
@@ -69,12 +70,8 @@ OPTIONS="-Dconda_prefix=$CONDA_PREFIX \
 # When building for a release (debug is default)
 #OPTIONS="$OPTIONS -Dbuildtype=release"
 OPTIONS="$OPTIONS -Dbuildtype=$build_type"
-
-if [ $build_daq == 1 ]; then
-  OPTIONS="$OPTIONS -Dbuild_daq=true"
-else
-  OPTIONS="$OPTIONS -Dbuild_daq=false"
-fi
+OPTIONS="$OPTIONS -Dbuild_daq=true"
+OPTIONS="$OPTIONS -Dbuild_ana=false"
 
 # Avoid 'plugin needed to handle lto object' with static libraries
 export AR=gcc-ar
@@ -94,8 +91,10 @@ fi
 #########
 # Build #
 #########
-if [ ! -d "$BUILDDIR" ]; then
+if [ ! -d "$BUILDDIR/meson-info" ]; then
   meson setup "$BUILDDIR" $OPTIONS
+elif [ $reconfigure == 1 ]; then
+  meson setup --reconfigure "$BUILDDIR" $OPTIONS
 fi
 meson compile -C "$BUILDDIR" -j$build_jobs
 meson install --only-changed --no-rebuild --quiet -C "$BUILDDIR"
@@ -105,27 +104,15 @@ if [ $compile_only == 0 ]; then
     --no-compile \
     --no-deps \
     --no-build-isolation \
-    --prefix=$INSTDIR \
-    --config-settings setup-args="$OPTIONS" \
-    --config-settings compile-args="-j8" \
-    --config-settings install-args="--only-changed --no-rebuild"
-    #-v
-    #--no-index
+    --prefix=$INSTDIR
 
-  if [ $build_daq == 1 ]; then
-    cd psdaq
-      uv pip install . \
-        --no-compile \
-        --no-deps \
-        --no-build-isolation \
-        --prefix=$INSTDIR \
-        --config-settings setup-args="$OPTIONS" \
-        --config-settings compile-args="-j8" \
-        --config-settings install-args="--only-changed --no-rebuild"
-      # -v
-      #--no-index
-    cd ..
-  fi
+  cd psdaq
+    uv pip install . \
+      --no-compile \
+      --no-deps \
+      --no-build-isolation \
+      --prefix=$INSTDIR
+  cd ..
 fi
 
 if command -v nvcc >/dev/null 2>&1; then

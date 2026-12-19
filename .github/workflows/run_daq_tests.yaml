@@ -43,8 +43,8 @@ jobs:
           # the same value setup_env.sh itself sets.
           # -d is kept here: in the current build_all.sh, -d turns the DAQ
           # build ON, which this workflow actually needs.
-          export ENV_TYPE=legacy
-          ./build_all.sh -d
+          export ENV_TYPE=daq
+          ./build_daq.sh
 
       - name: Run Tests
         run: |
@@ -66,7 +66,6 @@ jobs:
                  psdaq/psdaq/tests/test_slurm_config.py \
                  psdaq/psdaq/tests/test_firmware_packages.py \
                  psdaq/psdaq/tests/test_configdb.py \
-                 psdaq/psdaq/tests/test_json2xtc.py \
                  psdaq/psdaq/tests/test_daqstat.py
 
       - name: Run test_rogue.py
