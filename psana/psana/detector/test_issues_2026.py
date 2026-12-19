@@ -1561,7 +1561,7 @@ def issue_2026_12_14(args):
 
 def issue_2026_12_17(args):
     """ISSUE: README-2026-12-17-philip-testing-private-db
-              PR #
+              PR #420
               cdb2 add -k exp=xpp102335627,run=54 -d epixuhr1M_0 -c geometry -f rot_z_21.3mm_geometry-def-epixuhr3x2-02.data --dbsuffix philiph
               datinfo -k exp=xpp102335627,run=54 -d epixuhr1M_0
        PROBLEM:
@@ -1653,7 +1653,7 @@ def selector():
     elif TNAME in ('28',):issue_2026_11_16(args) # PR #315-calib-legacy-detname-fallback
     elif TNAME in ('29',):issue_2026_11_20(args) # PR #352-cpo/AI single/double panel epixuhr3x2. -s 0/1 = run 16/18
     elif TNAME in ('30',):issue_2026_12_14(args) # PR #368
-    elif TNAME in ('31',):issue_2026_12_17(args) # PR #
+    elif TNAME in ('31',):issue_2026_12_17(args) # PR #420 - Philip - issue in test of private DB
 
     elif TNAME in ('99',):issue_2026_MM_DD(args) # template
     else:
