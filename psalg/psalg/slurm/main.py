@@ -13,6 +13,22 @@ import tempfile
 
 LOCALHOST = socket.gethostname()
 MAX_RETRIES = 30
+# How long stop() waits for cancelled jobs to leave squeue.  This has to sit inside a
+# window bounded on both sides:
+#
+#   lower -- after scancel, Slurm gives a step up to KillWait (30 s on the DAQ nodes) to
+#     exit before SIGKILL, and the job stays in squeue (COMPLETING) until it has.  The
+#     slowest of 8150 cancelled DAQ jobs since 2026-10 took 36 s, measured from each
+#     job's last step ending in sacct; 35 s would have been too short for more than half
+#     of the jobs that needed the SIGKILL.
+#   upper -- it must stay BELOW UnkillableStepTimeout (60 s).  Past that Slurm gives up
+#     on an unkillable step, drains the node and lets the job go terminal, so the job
+#     leaves squeue while the process may still hold its device.  stop() would then read
+#     that absence as success and start()'s check would have nothing left to see.
+#
+# Raising this to "be safer" breaks the guarantee: giving up while the job is still in
+# squeue is exactly what lets start() refuse.
+STOP_WAIT_SECONDS = 40
 DAQMGR_DEBUG_TRACEBACK = "DAQMGR_DEBUG_TRACEBACK"
 DAQMGR_DEBUG_TRACEBACK_TRUE_VALUES = {"1", "true", "yes", "on"}
 
@@ -237,12 +253,16 @@ class Runner:
     def _cancel(self, slurm_job_ids):
         run_slurm("scancel", *slurm_job_ids)
 
-    def start(self, unique_ids=None, skip_check_exist=False, verbose=False):
+    def start(self, unique_ids=None, verbose=False):
+        """Submit the selected jobs.
+
+        Refuses if any of them are still listed by squeue.  COMPLETING counts as listed:
+        the process may still hold its device, so starting a replacement now is what lets
+        two of them open the same /dev/datadev_N."""
         self._check_unique_ids(unique_ids)
-        if not skip_check_exist:
-            if self._exists(unique_ids=unique_ids, strict=True):
-                msg = "Error: found one or more running jobs using the same resources"
-                raise RuntimeError(msg)
+        if self._exists(unique_ids=unique_ids, strict=True):
+            msg = "Error: found one or more running jobs using the same resources"
+            raise RuntimeError(msg)
         if self.sbman.as_step:
             self.sbman.generate_as_step(self.sbjob, self.node_features)
             if self.submit(verbose=verbose) != 0:
@@ -288,7 +308,10 @@ class Runner:
 
         Each job is submitted with their unique comment. We can stop all the processes
         by looking at the given cnf and match the comment (see below for detail) with
-        comment returned by slurm."""
+        comment returned by slurm.
+
+        Unless skip_wait is set, waits up to STOP_WAIT_SECONDS for the cancelled jobs to
+        leave squeue and raises RuntimeError if any are still there afterwards."""
         self._check_unique_ids(unique_ids)
         job_details = self.sbman.get_job_info(strict=True)
 
@@ -305,12 +328,16 @@ class Runner:
             ):
                 job_ids.append(str(job_detail["job_id"]))
         if len(job_ids) == 0:
-            print("Error: Found no jobs to cancel")
+            # Not an error: restarting a process that already died is a normal no-op.
+            if verbose:
+                print("No matching jobs to cancel")
             return
         self._cancel(job_ids)
 
         if not skip_wait:
-            for i in range(MAX_RETRIES):
+            deadline = time.monotonic() + STOP_WAIT_SECONDS
+            i = 0
+            while True:
                 result = run_slurm("squeue",
                                    "--noheader",
                                    "--jobs",
@@ -318,7 +345,7 @@ class Runner:
                                    "--format=%i|%T",
                                    check=True,
                                    capture_output=True)
-                if verbose and result.returncode == 0:
+                if verbose:
                     if i == 0:
                         print("Waiting for job IDs:")
                     print([x.split('|')[0] for x in result.stdout.splitlines()])
@@ -334,12 +361,39 @@ class Runner:
                 if not active:
                     return
 
+                if time.monotonic() >= deadline:
+                    # Raise rather than warn: a job that outlives the wait still holds
+                    # its device, so 'daqmgr stop' must exit nonzero and daqstat must
+                    # show it.  restart() relies on this too -- it is the only report
+                    # that names the jobs; start()'s check only says that some job is
+                    # in the way.
+                    remaining = ", ".join(
+                        f"{job_id} ({state})" for job_id, state in sorted(active.items())
+                    )
+                    raise RuntimeError(
+                        f"jobs still active {STOP_WAIT_SECONDS} s after scancel: "
+                        f"{remaining}"
+                    )
+
+                i += 1
                 time.sleep(1.0)
 
 
     def restart(self, unique_ids=None, verbose=False):
-        self.stop(unique_ids=unique_ids, skip_wait=True, verbose=verbose)
-        self.start(unique_ids=unique_ids, skip_check_exist=True)
+        """Stop the selected jobs, wait for them to leave squeue, then start them again.
+
+        Both safeguards stay on: stop() waits for the old jobs to finish exiting, and
+        start() refuses if any are still listed.  Skipping them lets the new job open a
+        device -- e.g. a KCU's /dev/datadev_N, and reset its timing link -- while the old
+        process still has it open.
+
+        This is not interchangeable with running 'daqmgr stop' and 'daqmgr start' by
+        hand.  start()'s check can only see a job while it is still in squeue, and an
+        unkillable step leaves squeue once UnkillableStepTimeout expires; calling start()
+        on the next line keeps the check inside that window, whereas an operator typing
+        the second command may not be."""
+        self.stop(unique_ids=unique_ids, verbose=verbose)
+        self.start(unique_ids=unique_ids, verbose=verbose)
 
     def get_statusdict(self, config_id, ldProcStatus):
         """Uses exclusively by spawnX definitions to retreive slurm jobid
