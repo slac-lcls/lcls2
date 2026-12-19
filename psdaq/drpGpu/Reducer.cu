@@ -90,9 +90,6 @@ Reducer::Reducer(const Parameters&                  para,
   // The application sees only the pointer to the data buffer.
   m_pool.createReduceBuffers(payloadSize, headerSize, redRaw);
 
-  // As many as the CPU pool: only SlowUpdates, being unacknowledged, can accumulate
-  m_pool.createTransitionBuffers(m_para.maxTrSize, m_pool.pebble.nTrBuffers());
-
   // BEAM only.  A prescaled event describes two arrays, so it carries a second
   // descriptor block, between the payloads (MemPoolGpu::createPrescaleBuffers()).
   if (rawSize && !det.passthru())
@@ -224,7 +221,6 @@ Reducer::~Reducer()
   m_dl.close();
 
   m_pool.destroyPrescaleBuffers();
-  m_pool.destroyTransitionBuffers();
   m_pool.destroyReduceBuffers();
 
   for (unsigned i = 0; i < m_para.nworkers; ++i) {

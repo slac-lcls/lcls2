@@ -7,6 +7,7 @@ See [docs/CHANGELOG_GUIDE.md](docs/CHANGELOG_GUIDE.md) for how to add entries.
 
 ### Added
 
+- Added `-k fileWriter=host|gds` to the GPU DRP: the new default, host, copies data to pinned host buffers written by a thread of its own, about 2-3x the cuFile writer's rate to the FFB; also fixed the cuFile buffer clamp's units and a pebble released before its asynchronous copy completed. @rclaus2 [#418](https://github.com/slac-lcls/lcls2/pull/418)
 - Added a simple self-contained python script for controlling the small Jungfrau power supply @ddamiani [#405](https://github.com/slac-lcls/lcls2/pull/405)
 - Added Jungfrau support to the GPU DRP: calibration constants from calibdb at BeginRun, CALIB recording of one module's raw data as the CPU DRP records it, and per-event packet damage. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)
 - Added JungfrauSim, a GPU DRP simulator of one or more Jungfrau modules, verifiable with `sim_l1_verify`, with packet faults on demand (`sim_bad_packet`, `sim_packet_fault`, `sim_fault_first`); both GPU simulators now mark an L1Accept keepRaw every `sim_keep_raw` seconds (default 1, 0 for none) to exercise raw prescaling. @rclaus2 [#391](https://github.com/slac-lcls/lcls2/pull/391)

@@ -35,6 +35,7 @@ private:
     Detector* m_det;
     std::unique_ptr<PGPDrp> m_drp;
     bool m_unconfigure;
+    bool m_enabled;                     // The detector is enabled, for Reset
     std::string m_lastKey;
     PyThreadState* m_pysave;
     int* m_inpMqId;

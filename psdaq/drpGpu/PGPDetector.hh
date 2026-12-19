@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <thread>
 #include <atomic>
@@ -55,8 +56,9 @@ public:
   ~TebReceiver() override;
   FileWriterBase& fileWriter() override { return *m_fileWriter; }
   SmdWriterBase& smdWriter() override { return *m_smdWriter; };
-  void setup(cudaExecutionContext_t green_ctx);
+  int setup(cudaExecutionContext_t green_ctx);
   void teardown();
+  void unconfigure() override;
 protected:
   int setupMetrics(const std::shared_ptr<Pds::MetricExporter>,
                    std::map<std::string, std::string>& labels) override;
@@ -65,13 +67,25 @@ private:
   enum class Reduce { None, Data, Vetoed };
   Reduce _reduce(const Pds::Eb::ResultDgram& result, bool broken) const;
   void _recorder(cudaExecutionContext_t green_ctx);
-  void _writeDgram(XtcData::Dgram*, void* devPtr);
+  void _writeDgram(XtcData::Dgram*, const FileWriter::Part* parts, unsigned nParts);
+  void _release(bool all);
 private:
+  struct Release
+  {
+    unsigned       index;
+    bool           raw;                 // Holds a prescale slot
+    Pds::EbDgram*  trDgram;             // Transition buffer, or nullptr
+    cudaEvent_t    copied;              // Recorded after the copies out of it; kept per slot
+  };
+  static constexpr size_t MaxReleases = 64;
   Pds::Eb::MebContributor&         m_mon;
   const std::atomic<bool>&         m_terminate;
   cudaStream_t                     m_stream;
-  //std::unique_ptr<FileWriterAsync> m_fileWriter;
   std::unique_ptr<FileWriter>      m_fileWriter;
+  std::array<Release, MaxReleases> m_releases;    // A ring awaiting the copies out of them
+  unsigned                         m_relHead;     // The oldest
+  unsigned                         m_relCount;
+  unsigned                         m_rawsHeld;    // Prescale slots among m_releases
   std::unique_ptr<Drp::SmdWriter>  m_smdWriter;
   unsigned                         m_worker;      // For cycling through reducers
   SPSCQueue<ResultTuple>           m_recordQueue;
